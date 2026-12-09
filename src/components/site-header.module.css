@@ -1,0 +1,134 @@
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  backdrop-filter: saturate(180%) blur(12px);
+  border-bottom: 1px solid var(--border);
+}
+
+.inner { display: flex; align-items: center; gap: var(--space-8); height: 64px; }
+
+.logo { display: flex; align-items: center; gap: var(--space-2); font-weight: 800; letter-spacing: -0.03em; }
+
+.mark {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, var(--brand), var(--accent));
+}
+
+.nav { display: flex; gap: var(--space-6); font-size: var(--text-sm); font-weight: 500; color: var(--text-muted); }
+.nav a:hover { color: var(--text); }
+
+.actions { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
+
+.iconBtn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--text-muted);
+}
+.iconBtn { position: relative; }
+.iconBtn:hover { background: var(--surface-2); color: var(--text); }
+.bellCount {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--radius-full);
+  background: var(--danger);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+.iconBtn svg { width: 20px; height: 20px; }
+
+/* ---- account menu ---- */
+.menu { position: relative; }
+.menu summary { list-style: none; cursor: pointer; border-radius: 50%; }
+.menu summary::-webkit-details-marker { display: none; }
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--brand-contrast);
+  background: var(--brand);
+}
+
+.dropdown {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  display: grid;
+  min-width: 230px;
+  padding: var(--space-2);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  font-size: var(--text-sm);
+}
+
+.dropdown a, .dropdown button { display: flex; align-items: center; gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.dropdown a:hover, .dropdown button:hover { background: var(--surface-2); }
+.dropdown button { color: var(--danger); }
+
+.who {
+  display: grid;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  margin-bottom: var(--space-1);
+  border-bottom: 1px solid var(--border);
+}
+.who span { font-size: var(--text-xs); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; }
+
+@media (max-width: 720px) {
+  .inner { gap: var(--space-4); }
+  .nav { gap: var(--space-4); }
+  .nav a:nth-child(3) { display: none; }
+}
+@media (max-width: 560px) {
+  .nav { display: none; }
+}
+/* Auth buttons never break onto two lines. */
+.actions :global(.btn) { white-space: nowrap; }
+
+.searchPill {
+  display: flex; align-items: center; gap: var(--space-2);
+  height: 38px; padding: 0 var(--space-2) 0 var(--space-3);
+  border: 1px solid var(--border); border-radius: var(--radius-full);
+  background: var(--surface-2); color: var(--text-muted); font-size: var(--text-sm);
+  transition: border-color 0.15s, color 0.15s;
+}
+.searchPill:hover { border-color: var(--text-muted); color: var(--text); }
+.searchPill span { min-width: 90px; }
+button.iconBtn { border: 0; background: none; cursor: pointer; }
+@media (max-width: 760px) {
+  .searchPill { width: 38px; padding: 0; justify-content: center; }
+  .searchPill span, .searchPill kbd { display: none; }
+}
+
+
+/* On wide screens the AppShell's left sidebar carries the navigation. */
+@media (min-width: 1201px) {
+  :global(body:has([data-shell])) .nav { display: none; }
+}

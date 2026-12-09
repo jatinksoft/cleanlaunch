@@ -1,0 +1,37 @@
+import Link from "next/link";
+import { NewsletterForm } from "./newsletter-form";
+import styles from "./site-footer.module.css";
+
+export function SiteFooter() {
+  return (
+    <footer className={styles.footer}>
+      <div className={`container ${styles.inner}`}>
+        <div className={styles.brand}>
+          <strong>CleanLaunch</strong>
+          <p className="muted">Launch, discover &amp; get discovered.</p>
+          <p className={styles.nlLabel}>Get the best new launches in your inbox.</p>
+          <NewsletterForm />
+        </div>
+        <nav className={styles.cols} aria-label="Footer">
+          <div>
+            <h3>Discover</h3>
+            <Link href="/launches">Launches</Link>
+            <Link href="/explore">Explore</Link>
+            <Link href="/pricing">Pricing</Link>
+          </div>
+          <div>
+            <h3>Makers</h3>
+            <Link href="/submit">Launch a product</Link>
+            <Link href="/dashboard">Dashboard</Link>
+          </div>
+          <div>
+            <h3>Legal</h3>
+            <Link href="/terms">Terms</Link>
+            <Link href="/privacy">Privacy</Link>
+          </div>
+        </nav>
+      </div>
+      <div className={`container ${styles.bottom}`}>© {new Date().getFullYear()} CleanLaunch</div>
+    </footer>
+  );
+}

@@ -1,0 +1,29 @@
+.btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s, transform 0.1s;
+}
+.btn:hover { border-color: var(--brand); color: var(--brand); }
+.btn:active { transform: scale(0.95); }
+.btn:disabled { cursor: progress; }
+
+.btn svg { width: 14px; height: 14px; fill: currentColor; }
+
+.btn[data-active="true"] {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--brand-contrast);
+}
+
+.md { width: 56px; height: 60px; font-size: var(--text-sm); }
+.lg { width: 72px; height: 76px; font-size: var(--text-lg); }
+.lg svg { width: 18px; height: 18px; }

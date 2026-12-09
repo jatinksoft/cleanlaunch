@@ -1,0 +1,34 @@
+import type { MetadataRoute } from "next";
+import { getAllApprovedSlugs } from "@/lib/products";
+import { createClient } from "@/lib/supabase/server";
+
+const base = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const [products, makers] = await Promise.all([getAllApprovedSlugs().catch(() => []), getMakerUsernames()]);
+  return [
+    { url: `${base}/`, changeFrequency: "daily", priority: 1 },
+    { url: `${base}/launches`, changeFrequency: "hourly", priority: 0.9 },
+    { url: `${base}/explore`, changeFrequency: "daily", priority: 0.7 },
+    { url: `${base}/pricing`, changeFrequency: "monthly", priority: 0.5 },
+    ...products.map((p) => ({
+      url: `${base}/p/${p.slug}`,
+      lastModified: p.updated_at,
+      changeFrequency: "weekly" as const,
+      priority: 0.6,
+    })),
+    ...makers.map((u) => ({ url: `${base}/u/${u}`, changeFrequency: "weekly" as const, priority: 0.4 })),
+  ];
+}
+
+/** Founders with at least one live product (profiles without launches are thin content). */
+async function getMakerUsernames(): Promise<string[]> {
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase.from("products").select("maker:profiles!products_maker_id_fkey(username)").eq("status", "approved").limit(5000);
+    const names = (data ?? []).map((r) => (r.maker as unknown as { username: string | null } | null)?.username).filter(Boolean) as string[];
+    return [...new Set(names)];
+  } catch {
+    return [];
+  }
+}

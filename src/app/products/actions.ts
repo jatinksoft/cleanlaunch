@@ -1,0 +1,264 @@
+"use server";
+
+import { z } from "zod";
+import { redirect } from "next/navigation";
+import { revalidatePath, updateTag } from "next/cache";
+import { TAGS } from "@/lib/cache-tags";
+import { createClient } from "@/lib/supabase/server";
+import { getProfileRole } from "@/lib/products";
+import { getUser } from "@/lib/auth";
+import { slugify } from "@/lib/format";
+import { alertAdmin, notifyUser } from "@/lib/notify";
+import { commentSchema, readProductForm, validateLogo } from "@/lib/validation/product";
+
+export type ActionState = {
+  error?: string;
+  success?: string;
+  fieldErrors?: Record<string, string[] | undefined>;
+  /** Echo of submitted text values so the form can be refilled after an error. */
+  values?: Record<string, string>;
+};
+
+// ---------------------------------------------------------------- submit
+export async function submitProduct(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await getUser();
+  if (!user) redirect("/login?next=/submit");
+
+  const { values: raw, parsed } = readProductForm(formData);
+  const fail = (s: ActionState): ActionState => ({ ...s, values: raw });
+  if (!parsed.success) return fail({ fieldErrors: z.flattenError(parsed.error).fieldErrors });
+
+  const logo = formData.get("logo");
+  const logoFile = logo instanceof File && logo.size > 0 ? logo : null;
+  if (logoFile) {
+    const logoError = await validateLogo(logoFile);
+    if (logoError) return fail({ fieldErrors: { logo: [logoError] } });
+  }
+
+  const supabase = await createClient();
+
+  // Upload logo into the user's own folder (enforced by storage RLS).
+  let logo_url: string | null = null;
+  if (logoFile) {
+    const ext = logoFile.type === "image/png" ? "png" : logoFile.type === "image/webp" ? "webp" : "jpg";
+    const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
+    const { error: upErr } = await supabase.storage
+      .from("product-logos")
+      .upload(path, logoFile, { contentType: logoFile.type, cacheControl: "31536000", upsert: false });
+    if (upErr) {
+      console.error("[product.upload]", upErr.message);
+      return fail({ error: "Logo upload failed. Please try again." });
+    }
+    logo_url = supabase.storage.from("product-logos").getPublicUrl(path).data.publicUrl;
+  }
+
+  // Unique slug: try the clean one first, then add a short random suffix.
+  const base = slugify(parsed.data.name) || "product";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const slug = attempt === 0 ? base : `${base}-${crypto.randomUUID().slice(0, 4)}`;
+    const { error } = await supabase.from("products").insert({
+      ...parsed.data,
+      description: parsed.data.description || null,
+      slug,
+      logo_url,
+      maker_id: user.id,
+      status: "pending",
+    });
+    if (!error) {
+      const name = parsed.data.name;
+      await notifyUser(user.id, null, {
+        template: "product-submitted",
+        vars: { PRODUCT: name, DASHBOARD_URL: "/dashboard" },
+        key: `submitted-${user.id}-${slug}`,
+      });
+      alertAdmin("admin-submission", { PRODUCT: name, SUBMITTER: user.email ?? user.id, REVIEW_URL: "/admin/review" }, `admin-submitted-${slug}`);
+      revalidatePath("/dashboard");
+      redirect("/dashboard?submitted=1");
+    }
+    if (error.code === "P0001") {
+      return fail({ error: error.message.includes("waiting") ? "You already have 3 products waiting for review. Please wait for a decision first." : "You've hit today's submission limit. Try again tomorrow." });
+    }
+    if (error.code !== "23505") {
+      console.error("[product.insert]", error.code, error.message);
+      return fail({ error: "Could not submit your product. Please try again." });
+    }
+  }
+  return fail({ error: "That name is taken. Try a slightly different one." });
+}
+
+// ---------------------------------------------------------------- edit
+export async function updateProduct(productId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await getUser();
+  if (!user) redirect("/login");
+  if (!z.uuid().safeParse(productId).success) return { error: "Invalid product" };
+
+  const { values: raw, parsed } = readProductForm(formData);
+  const fail = (s: ActionState): ActionState => ({ ...s, values: raw });
+  if (!parsed.success) return fail({ fieldErrors: z.flattenError(parsed.error).fieldErrors });
+
+  const supabase = await createClient();
+  const { data: current } = await supabase
+    .from("products")
+    .select("id, slug, maker_id, status, name, website_url")
+    .eq("id", productId)
+    .maybeSingle();
+  const isOwner = current?.maker_id === user.id;
+  const isAdmin = current && !isOwner ? (await getProfileRole(user.id))?.role === "admin" : false;
+  if (!current || (!isOwner && !isAdmin)) return { error: "You can only edit your own products." };
+  if (current.status === "rejected" && !isAdmin) return { error: "Rejected products can't be edited. Submit a new product instead." };
+  // Review loop: a maker editing after "changes requested" sends it straight back into the queue.
+  // Admin fixes to a live listing never change its status.
+  const resubmit = isOwner && (current.status === "changes_requested" || current.status === "draft");
+
+  const logo = formData.get("logo");
+  const logoFile = logo instanceof File && logo.size > 0 ? logo : null;
+  let logo_url: string | undefined;
+  if (logoFile) {
+    const logoError = await validateLogo(logoFile);
+    if (logoError) return fail({ fieldErrors: { logo: [logoError] } });
+    const ext = logoFile.type === "image/png" ? "png" : logoFile.type === "image/webp" ? "webp" : "jpg";
+    const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
+    const { error: upErr } = await supabase.storage
+      .from("product-logos")
+      .upload(path, logoFile, { contentType: logoFile.type, cacheControl: "31536000", upsert: false });
+    if (upErr) return fail({ error: "Logo upload failed. Please try again." });
+    logo_url = supabase.storage.from("product-logos").getPublicUrl(path).data.publicUrl;
+  }
+
+  const { error } = await supabase
+    .from("products")
+    .update({
+      ...parsed.data,
+      description: parsed.data.description || null,
+      ...(logo_url ? { logo_url } : {}),
+      ...(resubmit ? { status: "pending" } : {}),
+    })
+    .eq("id", productId);
+  if (error) {
+    console.error("[product.update]", error.code, error.message);
+    return fail({ error: "Could not save changes." });
+  }
+
+  if (isAdmin) {
+    await notifyUser(
+      current.maker_id,
+      { kind: "admin_message", title: "The CleanLaunch team updated your listing", body: "We made a small fix to keep it accurate. Have a look.", link: `/p/${current.slug}` },
+      { template: "team-edited", vars: { PRODUCT: parsed.data.name, PRODUCT_URL: `/p/${current.slug}` } },
+    );
+  }
+  // A live listing changed its name or outbound link without review: flag it for a human look.
+  if (isOwner && current.status === "approved" && (current.website_url !== parsed.data.website_url || current.name !== parsed.data.name)) {
+    alertAdmin("admin-listing-edited", {
+      PRODUCT: parsed.data.name,
+      CHANGES: [
+        ...(current.name !== parsed.data.name ? [`Name: ${current.name} → ${parsed.data.name}`] : []),
+        ...(current.website_url !== parsed.data.website_url ? [`Website: ${current.website_url} → ${parsed.data.website_url}`] : []),
+      ].join("\n"),
+      PRODUCT_URL: `/p/${current.slug}`,
+    });
+  }
+  if (resubmit) {
+    alertAdmin("admin-resubmitted", { PRODUCT: parsed.data.name, REVIEW_URL: "/admin/review" });
+  }
+  revalidatePath(`/p/${current.slug}`);
+  revalidatePath("/dashboard", "layout");
+  revalidatePath("/admin", "layout");
+  redirect(resubmit ? "/dashboard?resubmitted=1" : `/p/${current.slug}?saved=1`);
+}
+
+// ---------------------------------------------------------------- upvote
+export async function toggleUpvote(productId: string): Promise<{ ok: boolean; error?: string }> {
+  if (!z.uuid().safeParse(productId).success) return { ok: false, error: "Invalid product" };
+  const user = await getUser();
+  if (!user) return { ok: false, error: "auth" };
+
+  const supabase = await createClient();
+  const { data: existing } = await supabase
+    .from("upvotes")
+    .select("product_id")
+    .eq("user_id", user.id)
+    .eq("product_id", productId)
+    .maybeSingle();
+
+  const { error } = existing
+    ? await supabase.from("upvotes").delete().eq("user_id", user.id).eq("product_id", productId)
+    : await supabase.from("upvotes").insert({ user_id: user.id, product_id: productId });
+
+  // 23505 = double click raced an insert; the vote exists, which is what the user wanted.
+  if (error?.code === "P0001") return { ok: false, error: "You're voting too fast. Take a short break." };
+  if (error && error.code !== "23505") {
+    console.error("[upvote]", error.code);
+    return { ok: false, error: "Could not save your vote" };
+  }
+  // Only the board ranking depends on votes. Never revalidatePath("/", "layout") here:
+  // at launch-day vote rates that would wipe every shared cache on every click.
+  updateTag(TAGS.board);
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------- comments
+export async function addComment(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await getUser();
+  if (!user) return { error: "Please log in to comment." };
+
+  const parsed = commentSchema.safeParse({ product_id: formData.get("product_id"), body: formData.get("body") });
+  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
+
+  const supabase = await createClient();
+  const { data: inserted, error } = await supabase.from("comments").insert({ ...parsed.data, user_id: user.id }).select("id").single();
+  if (error) {
+    if (error.code === "P0001") return { error: "You're commenting too fast. Take a short break." };
+    console.error("[comment]", error.code);
+    return { error: "Could not post your comment." };
+  }
+
+  const slug = formData.get("slug");
+  if (typeof slug === "string") revalidatePath(`/p/${slug}`);
+
+  const [{ data: product }, { data: me }] = await Promise.all([
+    supabase.from("products").select("name, slug, maker_id").eq("id", parsed.data.product_id).maybeSingle(),
+    supabase.from("profiles").select("full_name, username").eq("id", user.id).maybeSingle(),
+  ]);
+  if (!product) return { success: "Posted" };
+  const who = me?.full_name || (me?.username ? `@${me.username}` : "Someone");
+  const excerpt = parsed.data.body.length > 280 ? `${parsed.data.body.slice(0, 280)}…` : parsed.data.body;
+  const discussion = `/p/${product.slug}#discussion`;
+
+  if (product.maker_id !== user.id) {
+    // Someone commented: tell the maker.
+    await notifyUser(
+      product.maker_id,
+      { kind: "comment", title: `${who} commented on ${product.name}`, body: excerpt, link: discussion },
+      { template: "comment-new", vars: { WHO: who, PRODUCT: product.name, EXCERPT: excerpt, DISCUSSION_URL: discussion }, key: `comment-${inserted.id}` },
+    );
+  } else {
+    // The maker replied: tell recent participants (bounded, one email per comment per person).
+    const since = new Date(Date.now() - 60 * 86_400_000).toISOString();
+    const { data: recent } = await supabase
+      .from("comments")
+      .select("user_id")
+      .eq("product_id", parsed.data.product_id)
+      .neq("user_id", user.id)
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    const people = [...new Set((recent ?? []).map((c) => c.user_id as string))].slice(0, 20);
+    await Promise.all(people.map((uid) =>
+      notifyUser(
+        uid,
+        { kind: "comment", title: `The maker of ${product.name} replied`, body: excerpt, link: discussion },
+        { template: "maker-replied", vars: { MAKER: who, PRODUCT: product.name, EXCERPT: excerpt, DISCUSSION_URL: discussion }, key: `reply-${inserted.id}-${uid}` },
+      ),
+    ));
+  }
+  return { success: "Posted" };
+}
+
+export async function deleteComment(formData: FormData) {
+  const id = z.uuid().safeParse(formData.get("id"));
+  const slug = formData.get("slug");
+  if (!id.success) return;
+  const supabase = await createClient();
+  await supabase.from("comments").delete().eq("id", id.data); // RLS: own comment or admin
+  if (typeof slug === "string") revalidatePath(`/p/${slug}`);
+}

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Confirm your email</title>
+</head>
+<body style="margin:0;padding:0;background:#f4f4f2;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1c1917;">
+  <div style="display:none;max-height:0;overflow:hidden;">One click to activate your CleanLaunch account.</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f2;padding:40px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border:1px solid #e7e5e4;border-radius:16px;">
+        <tr><td style="padding:32px 36px 0;">
+          <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+            <td style="width:28px;height:28px;border-radius:8px;background:#5b3df5;"></td>
+            <td style="padding-left:10px;font-size:18px;font-weight:800;letter-spacing:-0.3px;">CleanLaunch</td>
+          </tr></table>
+        </td></tr>
+        <tr><td style="padding:28px 36px 8px;">
+          <h1 style="margin:0 0 12px;font-size:24px;line-height:1.25;letter-spacing:-0.4px;">Confirm your email</h1>
+          <p style="margin:0;font-size:15px;line-height:1.6;color:#57534e;">
+            Thanks for joining CleanLaunch! Confirm <strong style="color:#1c1917;">{{ .Email }}</strong> to start discovering launches, upvoting products and grabbing deals.
+          </p>
+        </td></tr>
+        <tr><td style="padding:24px 36px;">
+          <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/welcome"
+             style="display:inline-block;background:#5b3df5;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:14px 28px;border-radius:999px;">
+            Confirm email address
+          </a>
+        </td></tr>
+        <tr><td style="padding:0 36px 28px;">
+          <p style="margin:0;font-size:13px;line-height:1.6;color:#78716c;">
+            This link expires in 24 hours and can be used once. If the button doesn't work, paste this into your browser:<br>
+            <span style="word-break:break-all;color:#5b3df5;">{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=email&amp;next=/welcome</span>
+          </p>
+        </td></tr>
+        <tr><td style="padding:20px 36px;border-top:1px solid #e7e5e4;">
+          <p style="margin:0;font-size:12px;line-height:1.6;color:#a8a29e;">
+            Didn't create an account? You can safely ignore this email — nothing will happen.
+          </p>
+        </td></tr>
+      </table>
+      <p style="margin:20px 0 0;font-size:12px;color:#a8a29e;">© CleanLaunch · Discover, launch &amp; deal</p>
+    </td></tr>
+  </table>
+</body>
+</html>
