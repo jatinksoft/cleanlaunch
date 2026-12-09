@@ -19,15 +19,25 @@
 .rail { position: sticky; top: 88px; display: grid; align-content: start; gap: var(--space-4); }
 
 /* Decorative atom: brand mark as the nucleus, listed products as electrons on three crossing orbits. */
-.atom { position: relative; width: 260px; aspect-ratio: 1; margin: var(--space-4) auto 0; pointer-events: none; }
+.atom {
+  --orbit: color-mix(in srgb, var(--brand) 38%, transparent);
+  --cyan: #22d3ee;
+  --lime: #c6ff3d;
+  position: relative; width: 260px; aspect-ratio: 1; margin: var(--space-2) auto 0; pointer-events: none;
+}
+/* Light theme: neon lime/cyan vanish on white, so use deeper tones and firmer orbits. */
+:global(:root[data-theme="light"]) .atom { --orbit: color-mix(in srgb, var(--brand) 55%, transparent); --cyan: #0891b2; --lime: #65a30d; }
+@media (prefers-color-scheme: light) {
+  :global(:root:not([data-theme="dark"])) .atom { --orbit: color-mix(in srgb, var(--brand) 55%, transparent); --cyan: #0891b2; --lime: #65a30d; }
+}
 .glow { position: absolute; inset: 22%; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--brand) 35%, transparent), transparent 68%); animation: pulse 4s ease-in-out infinite; }
 .shell3 {
   position: absolute; left: 0; top: calc(50% - 42px); width: 260px; height: 84px; border-radius: 50%;
-  border: 1.5px solid color-mix(in srgb, var(--brand) 35%, transparent);
+  border: 1.5px solid var(--orbit);
   box-shadow: 0 0 18px color-mix(in srgb, var(--brand) 18%, transparent), inset 0 0 12px color-mix(in srgb, var(--brand) 12%, transparent);
 }
-.shell3:nth-child(3) { border-color: color-mix(in srgb, #22d3ee 38%, transparent); }
-.shell3:nth-child(4) { border-color: color-mix(in srgb, #c6ff3d 34%, transparent); }
+.shell3:nth-child(3) { border-color: color-mix(in srgb, var(--cyan) 45%, transparent); }
+.shell3:nth-child(4) { border-color: color-mix(in srgb, var(--lime) 45%, transparent); }
 /* Electrons travel along the ellipse itself. */
 .electron {
   position: absolute; left: 0; top: 0; offset-path: path("M 0 42 A 130 42 0 1 1 260 42 A 130 42 0 1 1 0 42");
@@ -37,8 +47,8 @@
 .electron[data-o="2"] { animation-duration: 11s; animation-direction: reverse; }
 .electron > span { display: block; border-radius: 9px; box-shadow: 0 0 0 2px var(--bg), 0 4px 14px color-mix(in srgb, var(--brand) 45%, transparent); }
 .electron b { display: block; width: 9px; height: 9px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 12px var(--brand), 0 0 4px #fff; }
-.electron[data-o="1"] b { background: #22d3ee; box-shadow: 0 0 12px #22d3ee, 0 0 4px #fff; }
-.electron[data-o="2"] b { background: #c6ff3d; box-shadow: 0 0 12px #c6ff3d, 0 0 4px #fff; }
+.electron[data-o="1"] b { background: var(--cyan); box-shadow: 0 0 12px var(--cyan), 0 0 4px #fff; }
+.electron[data-o="2"] b { background: var(--lime); box-shadow: 0 0 12px var(--lime), 0 0 4px #fff; }
 .core { position: absolute; inset: 0; margin: auto; width: 56px; height: 56px; border-radius: 16px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--brand) 15%, transparent), 0 10px 30px color-mix(in srgb, var(--brand) 50%, transparent); animation: float 5s ease-in-out infinite; }
 @keyframes travel { to { offset-distance: 100%; } }
 @keyframes pulse { 50% { scale: 1.2; opacity: 0.55; } }
@@ -84,9 +94,14 @@
 .miniLinks { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font-size: var(--text-xs); color: var(--text-muted); }
 .miniLinks a:hover { color: var(--text); }
 
-/* Keep the atom fully visible: smaller on short screens, hidden when there's no room. */
-@media (max-height: 960px) { .atom { scale: 0.77; transform-origin: top center; margin-bottom: -60px; } }
-@media (max-height: 820px) { .atom { display: none; } }
+/* A sticky rail must fit the viewport, which used to force the atom tiny on laptops.
+   On shorter screens the rail scrolls with the page instead, so the atom keeps a real size.
+   margin-bottom returns the space scale() frees: 260px × (1 − scale). */
+@media (max-height: 900px) {
+  .rail { position: static; }
+  .atom { scale: 0.88; transform-origin: top center; margin-bottom: -31px; }
+}
+@media (max-height: 700px) { .atom { scale: 0.75; margin-bottom: -65px; } }
 @media (max-width: 1200px) {
   .shell { grid-template-columns: minmax(0, 1fr) 300px; }
   .left { display: none; }

@@ -31,7 +31,7 @@ export default async function ReviewQueuePage({ searchParams }: PageProps<"/admi
       {done && <p className="notice" role="status">{done}</p>}
 
       {queue.length === 0 ? (
-        <EmptyState title="Inbox zero" text="No products are waiting for review. New submissions will show up here." />
+        <EmptyState icon="inbox" title="Inbox zero" text="No products are waiting for review. New submissions will show up here." />
       ) : (
         <div className={styles.queue}>
           {queue.map((p, i) => {

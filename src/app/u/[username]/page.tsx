@@ -141,7 +141,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
             action={isMe ? <Link href="/submit" className="btn btn-primary">Launch a product</Link> : undefined}
           />
         ) : (
-          <EmptyState title="Nothing upvoted yet" text={`Products ${name} upvotes will show up here.`} />
+          <EmptyState icon="upvote" title="Nothing upvoted yet" text={`Products ${name} upvotes will show up here.`} />
         )}
       </section>
 

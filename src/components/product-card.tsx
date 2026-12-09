@@ -3,7 +3,7 @@ import type { ProductCardData } from "@/lib/types";
 import { ProductLogo } from "./product-logo";
 import { UpvoteButton } from "./upvote-button";
 import styles from "./product-card.module.css";
-import { Icon, IconTile } from "@/components/icon";
+import { Icon, IconTile, type IconName } from "@/components/icon";
 
 type Props = {
   product: ProductCardData;
@@ -48,10 +48,11 @@ export function ProductList({ children }: { children: React.ReactNode }) {
   return <div className={styles.list}>{children}</div>;
 }
 
-export function EmptyState({ title, text, action }: { title: string; text: string; action?: React.ReactNode }) {
+/** Empty list placeholder. The icon says what the list holds (launches by default). */
+export function EmptyState({ title, text, action, icon = "rocket" }: { title: string; text: string; action?: React.ReactNode; icon?: IconName }) {
   return (
     <div className={styles.empty}>
-      <IconTile name="sparkles" size={52} />
+      <IconTile name={icon} size={52} />
       <h3>{title}</h3>
       <p className="muted">{text}</p>
       {action}

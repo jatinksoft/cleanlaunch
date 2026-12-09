@@ -31,6 +31,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
 
       {q && results.length === 0 ? (
         <EmptyState
+          icon="search"
           title="No matches"
           text="Try a different keyword, or browse all launches."
           action={<Link href="/launches" className="btn btn-ghost">Browse launches</Link>}

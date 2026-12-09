@@ -25,7 +25,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/dashbo
     return (
       <>
         <header className={styles.head}><div><h1>Analytics</h1><p>Impressions, page views and clicks for your live products.</p></div></header>
-        <EmptyState title="No live products yet" text="Analytics start as soon as your product is approved and on the board." action={<Link href="/submit" className="btn btn-primary">Launch a product</Link>} />
+        <EmptyState icon="chart" title="No live products yet" text="Analytics start as soon as your product is approved and on the board." action={<Link href="/submit" className="btn btn-primary">Launch a product</Link>} />
       </>
     );
   }

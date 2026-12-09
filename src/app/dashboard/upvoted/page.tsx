@@ -20,6 +20,7 @@ export default async function UpvotedPage() {
       </header>
       {products.length === 0 ? (
         <EmptyState
+          icon="upvote"
           title="No upvotes yet"
           text="Upvote products you like and they'll be saved here."
           action={<Link href="/explore" className="btn btn-primary">Discover products</Link>}
