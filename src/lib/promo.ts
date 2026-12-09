@@ -78,10 +78,11 @@ export async function getTakenWeeks(placement: "feed" | "sidebar", weeks: string
 }
 
 /** The signed-in maker's approved products, for upgrade / ad pickers. */
+/** The maker's approved products: live ones, plus ones approved but waiting for a plan (Premium publishes them). */
 export async function getMyApprovedProducts(userId: string) {
   const supabase = await createClient();
-  const q = (cols: string) => supabase.from("products").select(cols).eq("maker_id", userId).eq("status", "approved").order("created_at", { ascending: false });
-  let { data, error } = await q("id, name, is_premium");
-  if (error?.code === "42703") ({ data, error } = await q("id, name"));
-  return ((error ? [] : data ?? []) as unknown as { id: string; name: string; is_premium?: boolean }[]).map((p) => ({ ...p, is_premium: Boolean(p.is_premium) }));
+  const q = (cols: string) => supabase.from("products").select(cols).eq("maker_id", userId).in("status", ["approved", "awaiting_plan"]).order("created_at", { ascending: false });
+  let { data, error } = await q("id, name, status, is_premium");
+  if (error?.code === "42703") ({ data, error } = await q("id, name, status"));
+  return ((error ? [] : data ?? []) as unknown as { id: string; name: string; status: string; is_premium?: boolean }[]).map((p) => ({ ...p, is_premium: Boolean(p.is_premium) }));
 }

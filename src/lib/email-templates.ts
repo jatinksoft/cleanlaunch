@@ -133,6 +133,17 @@ export const TEMPLATES = {
       btn("Preview your listing", "PRODUCT_URL"),
     ],
   },
+  "product-approved-needs-plan": {
+    name: "Product · Approved (needs a plan)", category: "transactional",
+    subject: "{{{PRODUCT}}} is approved: one step to go live", heading: "You're approved",
+    blocks: [
+      { p: "Good news: {{{PRODUCT}}} passed review." },
+      { html: "{{{NOTE_HTML}}}" },
+      { p: "To publish it, choose a plan. Your listing goes live on the board the moment the payment is done, no second review needed." },
+      btn("Choose a plan", "PRICING_URL"),
+      { small: "Until then your listing stays private: only you can see it." },
+    ],
+  },
   "product-changes": {
     name: "Product · Changes requested", category: "transactional",
     subject: "Action needed: a few changes to {{{PRODUCT}}}", heading: "A few changes before you go live",

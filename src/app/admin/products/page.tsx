@@ -14,6 +14,7 @@ const FILTERS = [
   ["pending", "In review"],
   ["changes_requested", "Changes requested"],
   ["approved", "Live"],
+  ["awaiting_plan", "Needs a plan"],
   ["featured", "Featured"],
   ["rejected", "Rejected"],
   ["draft", "Draft"],
@@ -91,6 +92,9 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
                         </button>
                         <button name="op" value="unpublish" className="btn btn-danger btn-sm">Unpublish</button>
                       </>
+                    )}
+                    {p.status === "awaiting_plan" && (
+                      <button name="op" value="restore" className="btn btn-ghost btn-sm" title="Publish without a plan">Publish free</button>
                     )}
                     {(p.status === "rejected" || p.status === "changes_requested") && (
                       <button name="op" value="restore" className="btn btn-ghost btn-sm">Publish</button>

@@ -28,7 +28,7 @@ const TEMPLATES: Record<Exclude<Decision, "approve">, string[]> = {
   ],
 };
 
-export function ReviewForm({ productId, today, productName }: { productId: string; today: string; productName: string }) {
+export function ReviewForm({ productId, today, productName, requirePlan }: { productId: string; today: string; productName: string; requirePlan: boolean }) {
   const [state, action, pending] = useActionState<ReviewState, FormData>(reviewProduct, {});
   const [decision, setDecision] = useState<Decision>("approve");
   const [checked, setChecked] = useState<boolean[]>(CHECKS.map(() => false));
@@ -74,6 +74,12 @@ export function ReviewForm({ productId, today, productName }: { productId: strin
               ))}
             </ul>
           </fieldset>
+
+          {requirePlan && (
+            <p className="notice" role="note">
+              Plan required is on: unless it already has Premium, this product stays hidden until the maker buys a plan. Change it in Pricing → Listing policy.
+            </p>
+          )}
 
           <div className="field">
             <label htmlFor="launch_date">Launch date</label>

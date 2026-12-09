@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAdminProduct, getListingDetails, getMakerHistory } from "@/lib/admin";
 import { getProductExtras } from "@/lib/products";
+import { getSiteSettings } from "@/lib/site-settings";
 import { Icon } from "@/components/icon";
 import Image from "next/image";
 import { timeAgo, todayUTC } from "@/lib/format";
@@ -20,7 +21,7 @@ const DONE: Record<string, string> = {
 
 export default async function ReviewDetailPage({ params, searchParams }: PageProps<"/admin/review/[id]">) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
-  const [product, details] = await Promise.all([getAdminProduct(id), getListingDetails(id)]);
+  const [product, details, { requirePlan }] = await Promise.all([getAdminProduct(id), getListingDetails(id), getSiteSettings()]);
   if (!product) notFound();
   const [history, { media }] = await Promise.all([getMakerHistory(product.maker_id, product.id), getProductExtras(product.id)]);
   const isUrl = (v: string) => /^https:\/\//.test(v);
@@ -147,7 +148,7 @@ export default async function ReviewDetailPage({ params, searchParams }: PagePro
 
         <aside className={styles.decision}>
           {product.status === "pending" ? (
-            <ReviewForm productId={product.id} today={todayUTC()} productName={product.name} />
+            <ReviewForm productId={product.id} today={todayUTC()} productName={product.name} requirePlan={requirePlan} />
           ) : (
             <div className="panel">
               <p className="muted">

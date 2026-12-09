@@ -121,7 +121,7 @@ export async function getAdminProducts(opts: { status?: string; q?: string; page
   const supabase = await createClient();
   let query = supabase.from("products").select(ADMIN_PRODUCT_COLUMNS, { count: "exact" });
 
-  const statuses: ProductStatus[] = ["draft", "pending", "changes_requested", "approved", "rejected"];
+  const statuses: ProductStatus[] = ["draft", "pending", "changes_requested", "awaiting_plan", "approved", "rejected"];
   if (opts.status === "featured") query = query.eq("featured", true);
   else if (opts.status && statuses.includes(opts.status as ProductStatus)) query = query.eq("status", opts.status);
 

@@ -10,7 +10,7 @@ import { formatMoney } from "@/lib/format";
 import { AD_PLACEMENTS, CURRENCY, KIND_OF, adTotal, hasBundle, type AdPlacement, type Pricing } from "@/lib/pricing";
 import styles from "./pricing.module.css";
 
-type MyProduct = { id: string; name: string; is_premium: boolean };
+type MyProduct = { id: string; name: string; is_premium: boolean; status?: string };
 type WeekOption = { id: string; label: string; dates: string; taken: Record<AdPlacement, boolean> };
 
 type Props =
@@ -96,7 +96,7 @@ export function PurchaseForm(props: Props) {
         <span className={styles.buyLabel}>Product</span>
         <select className="input" value={productId} onChange={(e) => setProductId(e.target.value)}>
           {props.products.map((p) => (
-            <option key={p.id} value={p.id}>{p.name}{props.mode === "premium" && p.is_premium ? " (already Premium)" : ""}</option>
+            <option key={p.id} value={p.id}>{p.name}{props.mode === "premium" && p.is_premium ? " (already Premium)" : p.status === "awaiting_plan" ? " (approved, goes live with Premium)" : ""}</option>
           ))}
         </select>
       </label>

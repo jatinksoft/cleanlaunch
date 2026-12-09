@@ -5,6 +5,7 @@ import { getPublicStats } from "@/lib/home";
 import { getMyApprovedProducts, getTakenWeeks } from "@/lib/promo";
 import { AD_PLACEMENTS, CURRENCY, hasBundle, type AdPlacement } from "@/lib/pricing";
 import { getPricing } from "@/lib/plans";
+import { getSiteSettings } from "@/lib/site-settings";
 import { currentWeek, shiftWeek, weekDates, weekLabel } from "@/lib/weeks";
 import { formatMoney } from "@/lib/format";
 import { env } from "@/lib/env";
@@ -15,10 +16,12 @@ import { PurchaseForm } from "./purchase-form";
 import styles from "./pricing.module.css";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { premium } = await getPricing();
+  const [{ premium }, { requirePlan }] = await Promise.all([getPricing(), getSiteSettings()]);
   return {
-    title: "Pricing: free launch, Premium & ads",
-    description: `Launch free forever. Upgrade to Premium for ${formatMoney(premium.price, CURRENCY)} once, or book an exclusive weekly ad slot.`,
+    title: requirePlan ? "Pricing: Premium launch & ads" : "Pricing: free launch, Premium & ads",
+    description: requirePlan
+      ? `Launch with Premium for ${formatMoney(premium.price, CURRENCY)} once, or book an exclusive weekly ad slot.`
+      : `Launch free forever. Upgrade to Premium for ${formatMoney(premium.price, CURRENCY)} once, or book an exclusive weekly ad slot.`,
     alternates: { canonical: "/pricing" },
   };
 }
@@ -31,8 +34,17 @@ const FREE_PERKS = [
   "Reviewed by a human within 24 hours",
 ];
 
-const FAQ = [
-  ["Is the free launch really free?", "Yes. Every approved product is listed on the weekly board with its own page, forever. Premium and ads are optional."],
+/** Shown instead of FREE_PERKS when the admin requires a plan to go live. */
+const REVIEW_PERKS = [
+  "Reviewed by a human within 24 hours",
+  "Private preview of your listing page",
+  "Go live any time by choosing a plan",
+];
+
+const FREE_FAQ = ["Is the free launch really free?", "Yes. Every approved product is listed on the weekly board with its own page, forever. Premium and ads are optional."] as const;
+const PLAN_FAQ = ["Do I need a plan to launch?", "Submitting and review are free. Once approved, choose Premium to publish your listing: it goes live the moment the payment is done."] as const;
+
+const FAQ_REST = [
   ["Is Premium a subscription?", "No. You pay once per product. The badge, priority placement and dofollow link never expire."],
   ["How do weeks work for ads?", "Weeks run Monday to Sunday (UTC). Each placement has exactly one advertiser per week, so nobody competes with you in that slot."],
   ["When does my upgrade go live?", "Instantly after payment. You'll get an email receipt and a notification."],
@@ -43,13 +55,16 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
   const sp = await searchParams;
   const user = await getUser();
   const weeks = Array.from({ length: 8 }, (_, i) => shiftWeek(currentWeek(), i));
-  const [pricing, stats, products, takenFeed, takenSide] = await Promise.all([
+  const [pricing, stats, products, takenFeed, takenSide, { requirePlan }] = await Promise.all([
     getPricing(),
     getPublicStats(),
     user ? getMyApprovedProducts(user.id) : Promise.resolve(null),
     getTakenWeeks("feed", weeks),
     getTakenWeeks("sidebar", weeks),
+    getSiteSettings(),
   ]);
+  const FAQ = [requirePlan ? PLAN_FAQ : FREE_FAQ, ...FAQ_REST];
+  const liveProducts = products?.filter((p) => p.status === "approved") ?? null; // ads need a live listing
   const weekOptions = weeks.map((w) => ({
     id: w,
     label: weekLabel(w),
@@ -84,10 +99,10 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
       <header className={styles.head}>
         <div>
           <h1>Pricing</h1>
-          <p className="muted">Launch free. Pay once to stand out, or book a weekly ad. No subscriptions, no surprise renewals.</p>
+          <p className="muted">{requirePlan ? "Submit free. Pay once to go live and stand out" : "Launch free. Pay once to stand out"}, or book a weekly ad. No subscriptions, no surprise renewals.</p>
           <AskAi prompt={`Is it worth launching on CleanLaunch (${site}/pricing)? Compare the free launch, Premium and ads with other launch platforms.`} />
         </div>
-        <Link href="/submit" className="btn btn-primary"><Icon name="rocket" size={16} />Launch free</Link>
+        <Link href="/submit" className="btn btn-primary"><Icon name="rocket" size={16} />{requirePlan ? "Submit your product" : "Launch free"}</Link>
       </header>
 
       <section className={styles.promise}>
@@ -117,14 +132,14 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
           <article className={styles.tier}>
             <div className={styles.tierHead}>
               <div>
-                <h3>Free launch</h3>
-                <p className="muted">Everything to go live. No card required.</p>
+                <h3>{requirePlan ? "Free review" : "Free launch"}</h3>
+                <p className="muted">{requirePlan ? "Submit and get approved. Choose a plan to go live." : "Everything to go live. No card required."}</p>
               </div>
               <span className="icon-tile" style={{ width: 44, height: 44 }}><Icon name="rocket" size={20} /></span>
             </div>
-            <p className={styles.price}><strong>{formatMoney(0, CURRENCY)}</strong> <span>forever</span></p>
-            <ul className={styles.perks}>{FREE_PERKS.map((p) => <li key={p}><Icon name="check" size={16} />{p}</li>)}</ul>
-            <Link href="/submit" className="btn btn-ghost btn-block">Launch for free</Link>
+            <p className={styles.price}><strong>{formatMoney(0, CURRENCY)}</strong> <span>{requirePlan ? "to submit" : "forever"}</span></p>
+            <ul className={styles.perks}>{(requirePlan ? REVIEW_PERKS : FREE_PERKS).map((p) => <li key={p}><Icon name="check" size={16} />{p}</li>)}</ul>
+            <Link href="/submit" className="btn btn-ghost btn-block">{requirePlan ? "Submit for review" : "Launch for free"}</Link>
           </article>
 
           <article className={styles.tier} data-premium data-paused={!premium.active || undefined} id="premium">
@@ -137,7 +152,7 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
             </div>
             <p className={styles.price}><strong>{formatMoney(premium.price, CURRENCY)}</strong> <span>once per product</span></p>
             <ul className={styles.perks}>
-              <li><Icon name="check" size={16} />Everything in Free</li>
+              <li><Icon name="check" size={16} />{requirePlan ? "Your listing goes live on the board" : "Everything in Free"}</li>
               {premium.perks.map((p) => <li key={p}><Icon name="check" size={16} />{p}</li>)}
             </ul>
             <PurchaseForm mode="premium" pricing={pricing} products={products} initialProduct={initialProduct} />
@@ -181,7 +196,7 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
             <h3>Book your ad weeks</h3>
             <p className="muted">Pick a placement and the weeks you want. Booked weeks are greyed out. Your ad goes live automatically on Monday 00:00 UTC.</p>
           </div>
-          <PurchaseForm key={initialPlacement} mode="ad" pricing={pricing} products={products} weeks={weekOptions} initialProduct={initialProduct} initialPlacement={initialPlacement} />
+          <PurchaseForm key={initialPlacement} mode="ad" pricing={pricing} products={liveProducts} weeks={weekOptions} initialProduct={initialProduct} initialPlacement={initialPlacement} />
         </div>
       </section>
 

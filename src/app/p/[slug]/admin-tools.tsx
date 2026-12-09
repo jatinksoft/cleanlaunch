@@ -48,6 +48,14 @@ export function AdminProductTools({ productId, slug, status, isPremium }: { prod
             <textarea id="admin-reason" name="reason" className="input" maxLength={1000} placeholder="Reason shown to the maker (optional)" style={{ minHeight: 70 }} />
             <button className="btn btn-danger btn-sm"><Icon name="pause" size={14} />Unpublish &amp; ask for changes</button>
           </form>
+        ) : status === "awaiting_plan" ? (
+          <form action={setProductFlag} className={styles.adminBox}>
+            <input type="hidden" name="id" value={productId} />
+            <input type="hidden" name="op" value="restore" />
+            <strong>Waiting for a plan</strong>
+            <p className="muted">Approved, but hidden until the maker pays. You can publish it anyway (free).</p>
+            <button className="btn btn-ghost btn-sm"><Icon name="rocket" size={14} />Publish without a plan</button>
+          </form>
         ) : status === "changes_requested" ? (
           <form action={setProductFlag} className={styles.adminBox}>
             <input type="hidden" name="id" value={productId} />

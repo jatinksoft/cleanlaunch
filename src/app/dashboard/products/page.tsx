@@ -74,6 +74,7 @@ export default async function MyProductsPage() {
                       )}
                       {p.status === "approved" && <Link href={`/dashboard/analytics?product=${p.id}`} className="btn btn-ghost btn-sm">Analytics</Link>}
                       {p.status === "approved" && <Link href={`/pricing?product=${p.id}#premium`} className="btn btn-ghost btn-sm">Promote</Link>}
+                      {p.status === "awaiting_plan" && <Link href={`/pricing?product=${p.id}#premium`} className="btn btn-primary btn-sm">Choose a plan</Link>}
                     </div>
                   </td>
                 </tr>

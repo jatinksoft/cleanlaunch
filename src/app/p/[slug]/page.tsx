@@ -144,7 +144,9 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
               <span className="muted">
                 {product.status === "approved"
                   ? "Your product is live."
-                  : product.status === "pending"
+                  : product.status === "awaiting_plan"
+                    ? "Approved! Choose a plan to publish it. Only you can see this page until then."
+                    : product.status === "pending"
                     ? "Only you and our reviewers can see this page while it's in review."
                     : product.status === "changes_requested"
                       ? "Our reviewers asked for a few changes before this can go live."
@@ -169,6 +171,9 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             )}
             <Link href={`/p/${product.slug}/media`} className="btn btn-ghost btn-sm"><Icon name="image" size={14} />Screenshots</Link>
             {product.status === "approved" && <Link href={`/dashboard/analytics?product=${product.id}`} className="btn btn-ghost btn-sm"><Icon name="chart" size={14} />Analytics</Link>}
+            {product.status === "awaiting_plan" && (
+              <Link href={`/pricing?product=${product.id}#premium`} className="btn btn-primary btn-sm"><Icon name="rocket" size={14} />Choose a plan to go live</Link>
+            )}
             {product.status === "approved" && !product.is_premium && (
               <Link href={`/pricing?product=${product.id}#premium`} className="btn btn-primary btn-sm"><Icon name="trophy" size={14} />Go Premium</Link>
             )}

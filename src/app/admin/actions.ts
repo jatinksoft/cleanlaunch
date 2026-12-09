@@ -18,7 +18,7 @@ type Supabase = Awaited<ReturnType<typeof createClient>>;
 async function audit(
   supabase: Supabase,
   adminId: string,
-  entry: { action: string; target_type: "product" | "user" | "comment" | "payment" | "plan"; target_id: string; target_label?: string; note?: string | null },
+  entry: { action: string; target_type: "product" | "user" | "comment" | "payment" | "plan" | "setting"; target_id: string; target_label?: string; note?: string | null },
 ) {
   const { error } = await supabase.from("admin_actions").insert({ admin_id: adminId, ...entry });
   if (error) console.error("[audit]", error.code, error.message);
@@ -54,11 +54,11 @@ export async function reviewProduct(_prev: ReviewState, formData: FormData): Pro
   const input = parsed.data;
 
   const supabase = await createClient();
-  const { data: product } = await supabase
-    .from("products")
-    .select("id, slug, name, maker_id, status, submitted_at")
-    .eq("id", input.id)
-    .maybeSingle();
+  const [{ data: product }, { data: settings }] = await Promise.all([
+    supabase.from("products").select("id, slug, name, maker_id, status, submitted_at, is_premium").eq("id", input.id).maybeSingle(),
+    // Authoritative (uncached) read: the listing policy decides whether approval publishes.
+    input.decision === "approve" ? supabase.from("site_settings").select("require_plan").maybeSingle() : Promise.resolve({ data: null }),
+  ]);
   if (!product) return { error: "Product not found" };
 
   const reviewed = { reviewed_at: new Date().toISOString(), reviewed_by: admin.id };
@@ -69,7 +69,23 @@ export async function reviewProduct(_prev: ReviewState, formData: FormData): Pro
   const productUrl = `/p/${product.slug}`;
   const editUrl = `/p/${product.slug}/edit`;
 
-  if (input.decision === "approve") {
+  if (input.decision === "approve" && settings?.require_plan && !product.is_premium) {
+    // Plan required: approved by a human, but hidden until the maker buys Premium (payment publishes it).
+    const launch = input.launch_date && input.launch_date >= todayUTC() ? input.launch_date : todayUTC();
+    const pricingUrl = `/pricing?product=${product.id}#premium`;
+    update = { status: "awaiting_plan", launch_date: launch, featured: input.featured === "on", review_note: input.note || null, ...reviewed };
+    notification = {
+      kind: "product_approved",
+      title: `${product.name} is approved`,
+      body: "Choose a plan to publish it. It goes live as soon as the payment is done.",
+      link: pricingUrl,
+    };
+    mail = {
+      template: "product-approved-needs-plan",
+      vars: { PRODUCT: product.name, PRICING_URL: pricingUrl, NOTE_HTML: htmlNote("Note from the reviewer:", input.note) },
+      key,
+    };
+  } else if (input.decision === "approve") {
     const launch = input.launch_date && input.launch_date >= todayUTC() ? input.launch_date : todayUTC();
     update = { status: "approved", launch_date: launch, featured: input.featured === "on", review_note: input.note || null, ...reviewed };
     notification = {
@@ -117,6 +133,20 @@ export async function reviewProduct(_prev: ReviewState, formData: FormData): Pro
   redirect(next ? `/admin/review/${next}?done=${input.decision}` : `/admin/review?done=${input.decision}`);
 }
 
+/** A listing that waited for a plan just went public (admin publish or comped Premium): tell the maker. */
+async function notifyPublished(product: { slug: string; name: string; maker_id: string }, launch: string) {
+  const liveNow = launch === todayUTC();
+  await notifyUser(
+    product.maker_id,
+    { kind: "product_approved", title: `${product.name} is published`, body: liveNow ? "It's live now." : `It will launch on ${launch}.`, link: `/p/${product.slug}` },
+    {
+      template: liveNow ? "product-approved-live" : "product-approved-scheduled",
+      vars: { PRODUCT: product.name, LAUNCH_DATE: launch, PRODUCT_URL: `/p/${product.slug}`, NOTE_HTML: "" },
+      key: `published-${product.slug}-${launch}`,
+    },
+  );
+}
+
 // ------------------------------------------------------------------ product toggles (products table)
 export async function setProductFlag(formData: FormData) {
   const admin = await requireAdmin();
@@ -126,14 +156,18 @@ export async function setProductFlag(formData: FormData) {
   if (!id.success) return;
 
   const supabase = await createClient();
-  const { data: product } = await supabase.from("products").select("id, slug, name, maker_id, launch_date").eq("id", id.data).maybeSingle();
+  const { data: product } = await supabase.from("products").select("id, slug, name, maker_id, launch_date, status").eq("id", id.data).maybeSingle();
   if (!product) return;
+  const today = todayUTC();
+  // Publishing a listing that waited for a plan: never into a week that has already passed.
+  const waiting = product.status === "awaiting_plan";
+  const publishDate = waiting && (!product.launch_date || product.launch_date < today) ? today : (product.launch_date ?? today);
 
   const updates: Record<string, Record<string, unknown>> = {
     feature: { featured: true },
     unfeature: { featured: false },
     unpublish: { status: "changes_requested", featured: false, review_note: reason || "Temporarily unpublished by the CleanLaunch team. Please check your listing and resubmit." },
-    restore: { status: "approved", launch_date: product.launch_date ?? todayUTC() },
+    restore: { status: "approved", launch_date: publishDate },
   };
   if (typeof op !== "string" || !(op in updates)) return;
 
@@ -141,6 +175,7 @@ export async function setProductFlag(formData: FormData) {
   if (error) return console.error("[product.flag]", error.code, error.message);
 
   await audit(supabase, admin.id, { action: `product.${op}`, target_type: "product", target_id: product.id, target_label: product.name });
+  if (op === "restore" && waiting) await notifyPublished(product, publishDate);
   if (op === "unpublish") {
     await notifyUser(
       product.maker_id,
@@ -209,10 +244,17 @@ export async function setPremium(formData: FormData) {
   const on = formData.get("on") === "1";
   if (!id.success) return;
   const supabase = await createClient();
-  const { data: product } = await supabase.from("products").select("id, slug, name").eq("id", id.data).maybeSingle();
+  const { data: product } = await supabase.from("products").select("id, slug, name, maker_id, status, launch_date").eq("id", id.data).maybeSingle();
   if (!product) return;
-  const { error } = await supabase.from("products").update({ is_premium: on, premium_since: on ? new Date().toISOString() : null }).eq("id", product.id);
+  const today = todayUTC();
+  const publish = on && product.status === "awaiting_plan";
+  const publishDate = !product.launch_date || product.launch_date < today ? today : product.launch_date;
+  const { error } = await supabase
+    .from("products")
+    .update({ is_premium: on, premium_since: on ? new Date().toISOString() : null, ...(publish ? { status: "approved", launch_date: publishDate } : {}) })
+    .eq("id", product.id);
   if (error) return console.error("[product.premium]", error.code, error.message);
+  if (publish) await notifyPublished(product, publishDate);
   await audit(supabase, admin.id, { action: "product.premium", target_type: "product", target_id: product.id, target_label: product.name, note: on ? "on" : "off" });
   revalidateEverywhere(product.slug);
 }
@@ -300,4 +342,22 @@ export async function updatePlan(_prev: PlanState, formData: FormData): Promise<
   updateTag(PRICING_TAG); // expire cached prices now (read-your-own-writes)
   revalidatePath("/", "layout");
   return { ok: true };
+}
+
+// ------------------------------------------------------------------ listing policy (site_settings)
+/** Admin switch: does an approved product need a paid plan before it is shown anywhere? */
+export async function setListingPolicy(formData: FormData) {
+  const admin = await requireAdmin();
+  const requirePlan = formData.get("require_plan") === "1";
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("site_settings")
+    .update({ require_plan: requirePlan, updated_at: new Date().toISOString(), updated_by: admin.id })
+    .eq("id", true);
+  if (error) return console.error("[settings.listing]", error.code, error.message);
+  await audit(supabase, admin.id, { action: "setting.listing_policy", target_type: "setting", target_id: "require_plan", target_label: "Listing policy", note: requirePlan ? "plan required" : "free listings" });
+  updateTag(TAGS.settings);
+  revalidatePath("/admin/pricing");
+  revalidatePath("/pricing");
+  revalidatePath("/submit");
 }

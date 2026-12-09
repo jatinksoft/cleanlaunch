@@ -53,7 +53,6 @@ export const DEFAULT_PRICING: Pricing = {
       "Priority placement above free listings in your launch week",
       "Dofollow link to your website (free listings are nofollow)",
       "Featured spot on the homepage during launch week",
-      "Listing stays live forever, no renewals",
     ],
   },
   ads: {

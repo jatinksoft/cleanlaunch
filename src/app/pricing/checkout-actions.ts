@@ -27,6 +27,7 @@ const schema = z.discriminatedUnion("kind", [
 const ERRORS: Record<string, string> = {
   not_owner: "Pick one of your approved products.",
   already_premium: "This product is already Premium.",
+  needs_plan: "Ads are for live products. Choose a launch plan for this product first.",
   week_taken: "One of those weeks was just booked by someone else. Pick another week.",
 };
 

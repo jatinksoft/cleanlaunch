@@ -17,6 +17,7 @@ const LABELS: Record<string, [IconName, string]> = {
   "user.unban": ["unlock", "unbanned"],
   "plan.update": ["tag", "updated pricing for"],
   "email.update": ["mail", "updated the"],
+  "setting.listing_policy": ["settings", "changed the"],
   "email.templates_sync": ["upload", "synced"],
   "email.template_reset": ["undo", "reset"],
 };

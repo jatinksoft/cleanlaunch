@@ -31,6 +31,7 @@ export default async function DashboardOverview({ searchParams }: PageProps<"/da
   const notice = Object.keys(NOTICES).find((k) => sp[k]);
   const needsAction = products.filter((p) => p.status === "changes_requested");
   const inReview = products.filter((p) => p.status === "pending");
+  const needsPlan = products.filter((p) => p.status === "awaiting_plan");
   const live = products.filter((p) => p.status === "approved");
   const sum = (k: "upvote_count" | "comment_count" | "view_count" | "click_count") => live.reduce((s, p) => s + p[k], 0);
   const views = sum("view_count");
@@ -65,6 +66,19 @@ export default async function DashboardOverview({ searchParams }: PageProps<"/da
             <Link href={`/p/${p.slug}/edit`} className="btn btn-primary btn-sm">Fix &amp; resubmit</Link>
           </div>
           {p.review_note && <blockquote>{p.review_note}</blockquote>}
+        </section>
+      ))}
+
+      {needsPlan.map((p) => (
+        <section key={p.id} className={styles.alertCard} aria-label={`${p.name} is approved`}>
+          <div style={{ display: "flex", gap: "var(--space-3)", alignItems: "center" }}>
+            <ProductLogo name={p.name} src={p.logo_url} size={36} />
+            <div style={{ flex: 1 }}>
+              <strong>{p.name} is approved</strong>
+              <p className="muted" style={{ fontSize: "var(--text-xs)" }}>Choose a plan to publish it. It goes live as soon as the payment is done.</p>
+            </div>
+            <Link href={`/pricing?product=${p.id}#premium`} className="btn btn-primary btn-sm">Choose a plan</Link>
+          </div>
         </section>
       ))}
 

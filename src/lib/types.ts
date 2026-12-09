@@ -2,12 +2,13 @@
  * Hand-written row types for now. Once the schema settles, replace with generated types:
  *   npx supabase gen types typescript --project-id <id> > src/lib/database.types.ts
  */
-export type ProductStatus = "draft" | "pending" | "changes_requested" | "approved" | "rejected";
+export type ProductStatus = "draft" | "pending" | "changes_requested" | "awaiting_plan" | "approved" | "rejected";
 
 export const STATUS_LABEL: Record<ProductStatus, string> = {
   draft: "Draft",
   pending: "In review",
   changes_requested: "Changes requested",
+  awaiting_plan: "Approved · needs a plan",
   approved: "Live",
   rejected: "Rejected",
 };

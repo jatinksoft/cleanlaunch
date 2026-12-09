@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { PLAN_COLUMNS, type PlanRow } from "@/lib/plans";
 import { timeAgo } from "@/lib/format";
 import { PlanForm } from "./plan-form";
+import { setListingPolicy } from "@/app/admin/actions";
+import { Icon } from "@/components/icon";
 import styles from "@/components/console.module.css";
 
 export const metadata: Metadata = { title: "Pricing" };
@@ -15,7 +17,12 @@ export default async function AdminPricingPage() {
   await requireAdmin("/admin/pricing");
   // Read through RLS (not the cache) so admins always edit the latest row + its updated_at lock.
   const supabase = await createClient();
-  const { data, error } = await supabase.from("plans").select(PLAN_COLUMNS);
+  const [{ data, error }, { data: settings }, { count: waiting }] = await Promise.all([
+    supabase.from("plans").select(PLAN_COLUMNS),
+    supabase.from("site_settings").select("require_plan, updated_at").maybeSingle(),
+    supabase.from("products").select("id", { count: "exact", head: true }).eq("status", "awaiting_plan"),
+  ]);
+  const requirePlan = Boolean(settings?.require_plan);
   const rows = ((data ?? []) as PlanRow[]).sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
 
   return (
@@ -29,6 +36,35 @@ export default async function AdminPricingPage() {
       </div>
 
       {error && <p className="notice" role="alert">{error.code === "42P01" || error.code === "PGRST205" ? "Run migration 0015 to manage pricing here. Until then the site uses the built-in default prices." : "Could not load plans. Please retry."}</p>}
+
+      <section className={`panel ${styles.planCard}`} aria-labelledby="policy" style={{ marginBottom: "var(--space-6)" }}>
+        <header className={styles.planHead}>
+          <div>
+            <h2 id="policy" className="with-icon"><Icon name="shield" size={18} />Listing policy</h2>
+            {settings?.updated_at && <p className="muted">Updated {timeAgo(settings.updated_at)}</p>}
+          </div>
+        </header>
+        {!settings ? (
+          <p className="muted">Run migration 0020 to control this. Until then every approved product goes live for free.</p>
+        ) : (
+          <form action={setListingPolicy} style={{ display: "grid", gap: "var(--space-3)" }}>
+            <label style={{ display: "flex", gap: "var(--space-2)", alignItems: "flex-start" }}>
+              <input type="radio" name="require_plan" value="0" defaultChecked={!requirePlan} />
+              <span><strong>Free listings</strong><br /><small className="muted">Approved products go live on the board right away. Premium is an optional upgrade.</small></span>
+            </label>
+            <label style={{ display: "flex", gap: "var(--space-2)", alignItems: "flex-start" }}>
+              <input type="radio" name="require_plan" value="1" defaultChecked={requirePlan} />
+              <span><strong>Plan required to go live</strong><br /><small className="muted">Approved products stay hidden everywhere until the maker buys Premium. Payment publishes them automatically. Products that are already live are not affected.</small></span>
+            </label>
+            <div style={{ display: "flex", gap: "var(--space-3)", alignItems: "center", flexWrap: "wrap" }}>
+              <button className="btn btn-primary btn-sm">Save policy</button>
+              {!!waiting && (
+                <Link href="/admin/products?status=awaiting_plan" className="btn btn-ghost btn-sm">{waiting} waiting for a plan</Link>
+              )}
+            </div>
+          </form>
+        )}
+      </section>
 
       <div className={styles.plans}>
         {rows.map((r) => (

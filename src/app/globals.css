@@ -208,6 +208,7 @@
   .badge[data-status="approved"] { background: color-mix(in srgb, var(--success) 15%, transparent); color: var(--success); }
   .badge[data-status="pending"] { background: color-mix(in srgb, #f59e0b 18%, transparent); color: #d97706; }
   .badge[data-status="changes_requested"] { background: color-mix(in srgb, #0ea5e9 16%, transparent); color: #0284c7; }
+  .badge[data-status="awaiting_plan"] { background: color-mix(in srgb, var(--brand) 15%, transparent); color: var(--brand); }
   .badge[data-status="draft"] { color: var(--text-muted); }
   .badge[data-status="rejected"] { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
 
