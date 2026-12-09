@@ -6,7 +6,7 @@ import { initials } from "@/lib/format";
 import { logout } from "@/app/(auth)/actions";
 import { Icon } from "@/components/icon";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { SearchShortcut } from "@/components/search-shortcut";
+import { SearchPalette } from "@/components/search-palette";
 import styles from "./site-header.module.css";
 
 export async function SiteHeader() {
@@ -31,12 +31,7 @@ export async function SiteHeader() {
         </nav>
 
         <div className={styles.actions}>
-          <SearchShortcut />
-          <Link href="/search" className={styles.searchPill} aria-label="Search (Ctrl+K)">
-            <Icon name="search" size={18} />
-            <span>Search</span>
-            <kbd>Ctrl K</kbd>
-          </Link>
+          <SearchPalette className={styles.searchPill} />
           <ThemeToggle className={styles.iconBtn} />
           {user ? (
             <>
