@@ -9,7 +9,10 @@ import { createClient } from "@/lib/supabase/server";
 import { onboardingSchema } from "@/lib/validation/profile";
 import type { ActionState } from "@/app/products/actions";
 
-export async function completeOnboarding(_prev: ActionState, formData: FormData): Promise<ActionState> {
+/** `redirectTo` = done: the form does a full page load there (a soft navigation after this action could stall). */
+export type OnboardingState = ActionState & { redirectTo?: string };
+
+export async function completeOnboarding(_prev: OnboardingState, formData: FormData): Promise<OnboardingState> {
   const user = await getUser();
   if (!user) redirect("/login?next=/welcome");
 
@@ -48,5 +51,5 @@ export async function completeOnboarding(_prev: ActionState, formData: FormData)
   });
 
   revalidatePath("/", "layout");
-  redirect(parsed.data.persona === "explorer" ? "/?welcome=1" : "/dashboard?welcome=1");
+  return { redirectTo: parsed.data.persona === "explorer" ? "/?welcome=1" : "/dashboard?welcome=1" };
 }

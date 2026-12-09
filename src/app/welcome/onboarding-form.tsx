@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import type { Category } from "@/lib/types";
 import type { OnboardingProfile } from "@/lib/products";
 import { Icon, type IconName } from "@/components/icon";
@@ -16,6 +16,10 @@ const PERSONAS: { value: "maker" | "explorer" | "both"; icon: IconName; title: s
 export function OnboardingForm({ profile, categories }: { profile: OnboardingProfile | null; categories: Category[] }) {
   const [state, action, pending] = useActionState(completeOnboarding, {});
   const v = state.values;
+  const done = !!state.redirectTo;
+  useEffect(() => {
+    if (state.redirectTo) window.location.assign(state.redirectTo);
+  }, [state.redirectTo]);
   const [step, setStep] = useState(1);
   const fe = state.fieldErrors ?? {};
   const initialInterests = v?.interests ? v.interests.split(",") : (profile?.interests ?? []);
@@ -95,7 +99,7 @@ export function OnboardingForm({ profile, categories }: { profile: OnboardingPro
         </div>
         <div className={styles.nav}>
           <button type="button" className="btn btn-ghost" onClick={() => setStep(2)}><Icon name="arrowLeft" size={16} /> Back</button>
-          <button className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Finish setup"}</button>
+          <button className="btn btn-primary" disabled={pending || done}>{done ? "Opening…" : pending ? "Saving…" : "Finish setup"}</button>
         </div>
       </fieldset>
     </form>
