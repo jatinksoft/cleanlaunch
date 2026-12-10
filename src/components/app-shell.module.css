@@ -3,7 +3,8 @@
   align-items: start; padding-block: var(--space-8) var(--space-16); /* width comes from .container (1440px on shell pages) */
 }
 .main { min-width: 0; display: grid; gap: var(--space-8); }
-.left { position: sticky; top: 88px; display: grid; gap: var(--space-6); max-height: calc(100dvh - 104px); overflow-y: auto; scrollbar-width: none; }
+/* Scrolls with the page: no inner scroll box, so nothing is hidden and it never drifts sideways. */
+.left { display: grid; gap: var(--space-6); min-width: 0; }
 .launchBtn { justify-content: center; }
 .nav { display: grid; gap: 1px; }
 .nav p { padding: 0 var(--space-3); margin-bottom: var(--space-1); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
