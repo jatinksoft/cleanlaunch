@@ -1,0 +1,11 @@
+.bar {
+  position: fixed; inset: 0 0 auto 0; z-index: 1000; height: 2px; pointer-events: none;
+  background: linear-gradient(90deg, var(--brand), color-mix(in srgb, var(--brand) 40%, #22d3ee));
+  transform-origin: left; transform: scaleX(0); opacity: 0;
+}
+.bar[data-pending] {
+  opacity: 1;
+  animation: grow 8s cubic-bezier(0.1, 0.7, 0.2, 1) 120ms both;
+}
+@keyframes grow { from { transform: scaleX(0); } 20% { transform: scaleX(0.45); } to { transform: scaleX(0.92); } }
+@media (prefers-reduced-motion: reduce) { .bar[data-pending] { animation: none; transform: scaleX(0.6); } }

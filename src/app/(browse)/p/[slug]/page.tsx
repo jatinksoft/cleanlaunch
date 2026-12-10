@@ -5,11 +5,10 @@ import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { getVisitor, recordProductEvent } from "@/lib/track";
 import { getUser } from "@/lib/auth";
-import { AppShell } from "@/components/app-shell";
 import { AskAi } from "@/components/ask-ai";
 import { CopyButton } from "@/components/copy-button";
 import { VerifiedBadge } from "@/components/product-card";
-import { AdminProductTools } from "./admin-tools";
+import { AdminProductTools } from "@/app/p/[slug]/admin-tools";
 import { currentWeek, isoWeekOf } from "@/lib/weeks";
 import { JsonLd } from "@/components/json-ld";
 import { getApprovedByMaker, getComments, getProductBySlug, getProductExtras, getProfileById, getProfileRole, getSimilarProducts, getUpvotedIds, getWeeklyAwards } from "@/lib/products";
@@ -18,16 +17,16 @@ import { weekLabel } from "@/lib/weeks";
 import { env } from "@/lib/env";
 import { Stars } from "@/components/stars";
 import { PRICING_MODELS } from "@/lib/validation/product";
-import { ReviewForm } from "./review-form";
-import { deleteReview } from "./extras-actions";
+import { ReviewForm } from "@/app/p/[slug]/review-form";
+import { deleteReview } from "@/app/p/[slug]/extras-actions";
 import { initials, timeAgo } from "@/lib/format";
 import { ProductLogo } from "@/components/product-logo";
 import { UpvoteButton } from "@/components/upvote-button";
 import { deleteComment } from "@/app/products/actions";
 import { Icon } from "@/components/icon";
 import { STATUS_LABEL } from "@/lib/types";
-import { CommentForm } from "./comment-form";
-import styles from "./product.module.css";
+import { CommentForm } from "@/app/p/[slug]/comment-form";
+import styles from "@/app/p/[slug]/product.module.css";
 
 export async function generateMetadata({ params }: PageProps<"/p/[slug]">): Promise<Metadata> {
   const { slug } = await params;
@@ -51,7 +50,8 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   const [user, product] = await Promise.all([getUser(), getProductBySlug(slug)]);
   if (!product) notFound(); // RLS hides unapproved products from everyone except maker/admin
 
-  const [comments, upvoted, { reviews, media }, similar, maker, makerProducts, awards] = await Promise.all([
+  const isOwner = user?.id === product.maker_id;
+  const [comments, upvoted, { reviews, media }, similar, maker, makerProducts, awards, viewerRole, visitor] = await Promise.all([
     getComments(product.id),
     getUpvotedIds(user?.id, [product.id]),
     getProductExtras(product.id),
@@ -59,14 +59,15 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
     getProfileById(product.maker_id),
     getApprovedByMaker(product.maker_id).catch(() => []),
     getWeeklyAwards([product.id]),
+    user && !isOwner ? getProfileRole(user.id) : Promise.resolve(null), // admin tools
+    product.status === "approved" && !isOwner ? getVisitor() : Promise.resolve(null),
   ]);
   const award = awards[0];
   const moreByMaker = makerProducts.filter((p) => p.id !== product.id).slice(0, 3);
   const ratingAvg = reviews.length ? reviews.reduce((a, r) => a + r.rating, 0) / reviews.length : 0;
   const myReview = user ? reviews.find((r) => r.user_id === user.id) ?? null : null;
   const siteUrl = env.NEXT_PUBLIC_SITE_URL;
-  const isOwner = user?.id === product.maker_id;
-  const isAdmin = user && !isOwner ? (await getProfileRole(user.id))?.role === "admin" : false;
+  const isAdmin = viewerRole?.role === "admin";
   const liveThisWeek = product.status === "approved" && !!product.launch_date && isoWeekOf(new Date(`${product.launch_date}T00:00:00Z`)) === currentWeek();
   // Free listings link out with nofollow; Premium earns a followed link.
   const websiteRel = product.is_premium ? "noopener noreferrer" : "noopener noreferrer nofollow ugc";
@@ -75,7 +76,6 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
 
   const badgeSnippet = `<a href="${siteUrl}/p/${product.slug}" target="_blank"><img src="${siteUrl}/badge/${product.slug}" alt="${product.name} on CleanLaunch" width="220" height="54" /></a>`;
   if (product.status === "approved" && !isOwner) {
-    const visitor = await getVisitor();
     after(() => recordProductEvent(product.id, "view", visitor)); // runs after the response is sent
   }
   const jsonLd =
@@ -119,7 +119,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
       : null;
 
   return (
-    <AppShell>
+    <>
       {jsonLd && <JsonLd data={jsonLd} />}
       {sp.saved && <p className="notice" role="status">Changes saved.</p>}
       {sp.paid && <p className="notice" role="status">Payment received. Your upgrade is live; a receipt is on its way to your inbox.</p>}
@@ -230,32 +230,26 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             </section>
           )}
 
-          <section className={styles.details} aria-label="Product details">
-            {product.pricing_model && (
-              <div>
-                <span className="icon-tile" aria-hidden="true"><Icon name="wallet" size={16} /></span>
-                <dt>Pricing</dt>
-                <dd className="ugc">{PRICING_MODELS.find((p) => p.value === product.pricing_model)?.label}{product.pricing_note ? ` · ${product.pricing_note}` : ""}</dd>
-              </div>
-            )}
-            {product.platforms && product.platforms.length > 0 && (
-              <div>
-                <span className="icon-tile" aria-hidden="true"><Icon name="layers" size={16} /></span>
-                <dt>Platforms</dt>
-                <dd><span className={styles.tagRow}>{product.platforms.map((p) => <span key={p}>{p}</span>)}</span></dd>
-              </div>
-            )}
-            <div>
-              <span className="icon-tile" aria-hidden="true"><Icon name="upvote" size={16} /></span>
-              <dt>Upvotes</dt>
-              <dd>{product.upvote_count.toLocaleString()}</dd>
-            </div>
-            <div>
-              <span className="icon-tile" aria-hidden="true"><Icon name="message" size={16} /></span>
-              <dt>Comments</dt>
-              <dd>{product.comment_count.toLocaleString()}</dd>
-            </div>
-          </section>
+          {/* Upvotes and comments already show on the upvote button and the Discussion header. */}
+          {(product.pricing_model || !!product.platforms?.length) && (
+            <dl className={styles.details} aria-label="Product details">
+              {product.pricing_model && (
+                <div>
+                  <dt><span className="icon-tile" aria-hidden="true"><Icon name="wallet" size={18} /></span><span>Pricing</span></dt>
+                  <dd className="ugc">
+                    <strong>{PRICING_MODELS.find((p) => p.value === product.pricing_model)?.label}</strong>
+                    {product.pricing_note && <span className={styles.detailNote}>{product.pricing_note}</span>}
+                  </dd>
+                </div>
+              )}
+              {!!product.platforms?.length && (
+                <div>
+                  <dt><span className="icon-tile" aria-hidden="true"><Icon name="layers" size={18} /></span><span>Platforms</span></dt>
+                  <dd><span className={styles.tagRow}>{product.platforms.map((p) => <span key={p}>{p}</span>)}</span></dd>
+                </div>
+              )}
+            </dl>
+          )}
 
           {(product.description || product.problem || product.features?.length) && (
             <section className={`panel ${styles.about}`}>
@@ -437,6 +431,6 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           </div>
         </section>
       )}
-    </AppShell>
+    </>
   );
 }

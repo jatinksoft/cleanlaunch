@@ -7,7 +7,6 @@ import { getUpvotedProducts } from "@/lib/dashboard";
 import { weekLabel } from "@/lib/weeks";
 import { timeAgo } from "@/lib/format";
 import { env } from "@/lib/env";
-import { AppShell } from "@/components/app-shell";
 import { AskAi } from "@/components/ask-ai";
 import { EmptyState, ProductCard, ProductList } from "@/components/product-card";
 import { ProductLogo } from "@/components/product-logo";
@@ -59,7 +58,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
   const site = env.NEXT_PUBLIC_SITE_URL;
 
   return (
-    <AppShell>
+    <>
       <JsonLd
         data={{
           "@context": "https://schema.org",
@@ -163,6 +162,6 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
           </ul>
         </section>
       )}
-    </AppShell>
+    </>
   );
 }

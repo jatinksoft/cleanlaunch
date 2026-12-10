@@ -19,21 +19,20 @@ import styles from "./app-shell.module.css";
  */
 export async function AppShell({ children }: { children: React.ReactNode }) {
   const user = await getUser();
-  const [role, ad, best, cats, live, pricing] = await Promise.all([
+  // One parallel round; every public query here is tag-cached.
+  const [role, ad, best, cats, live, pricing, stats, upcoming] = await Promise.all([
     user ? getProfileRole(user.id).then((r) => r?.role) : Promise.resolve(undefined),
     getActiveAd("sidebar"),
     getLastWeeksBest().catch(() => []),
     getCategoriesWithCounts().catch(() => []),
     getWeekBoard(currentWeek(), 50).catch(() => []),
     getPricing(),
+    getPublicStats().catch(() => null),
+    getUpcoming(4).catch(() => []),
   ]);
   const sidebarPlan = pricing.ads.sidebar;
   // Real listed products orbit the logo (this week's board first, then last week's best).
   const orbiters = [...live, ...best].filter((p, i, a) => a.findIndex((q) => q.id === p.id) === i).slice(0, 5);
-  const [stats, upcoming] = await Promise.all([
-    getPublicStats().catch(() => null),
-    best.length === 0 ? getUpcoming(4).catch(() => []) : Promise.resolve([]),
-  ]);
   const topCats = [...cats].sort((a, b) => b.count - a.count).filter((c) => c.count > 0).slice(0, 6);
 
   const explore: ShellLink[] = [
@@ -80,22 +79,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
             </ol>
           </section>
         )}
-        {upcoming.length > 0 && (
-          <section className={styles.best}>
-            <h2>Launching soon</h2>
-            <ol>
-              {upcoming.map((p) => (
-                <li key={p.id}>
-                  <Link href={`/p/${p.slug}`}>
-                    <ProductLogo name={p.name} src={p.logo_url} size={28} />
-                    <span className="ugc"><strong>{p.name}</strong></span>
-                    <span className={styles.votes}>{new Date(`${p.launch_date}T00:00:00Z`).toLocaleDateString("en", { month: "short", day: "numeric", timeZone: "UTC" })}</span>
-                  </Link>
-                </li>
-              ))}
-            </ol>
-          </section>
-        )}
+        {best.length === 0 && upcoming.length > 0 && <UpcomingList items={upcoming} />}
         <p className={styles.kbd}>Press <kbd>/</kbd> to search</p>
       </aside>
 
@@ -126,6 +110,17 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
             <p className="muted">Create a free account to launch, upvote and review.</p>
             <Link href="/signup" className="btn btn-primary btn-sm btn-block">Create account</Link>
           </div>
+        )}
+
+        <div className={styles.railStick}>
+        {best.length > 0 && upcoming.length > 0 ? (
+          <UpcomingList items={upcoming} />
+        ) : (
+          <Link href="/submit" className={styles.nextCta}>
+            <span className="icon-tile" data-tone="warning" style={{ width: 40, height: 40 }}><Icon name="rocket" size={18} /></span>
+            <span><strong>Your launch could be next</strong><small>Submit in two minutes. A human reviews it within 24 hours.</small></span>
+            <Icon name="arrowRight" size={16} />
+          </Link>
         )}
 
         {stats && (
@@ -160,7 +155,30 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
           ))}
           <svg className={styles.core} viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="var(--brand)" /><path d="M16 6c4 3 6 7 6 11l-3 3h-6l-3-3c0-4 2-8 6-11z" fill="#fff" /><circle cx="16" cy="14" r="2" fill="var(--brand)" /><path d="M13 22l3 4 3-4z" fill="#c6ff3d" /></svg>
         </div>
+        </div>
       </aside>
     </div>
+  );
+}
+
+type Upcoming = Awaited<ReturnType<typeof getUpcoming>>;
+
+/** Scheduled launches, soonest first. */
+function UpcomingList({ items }: { items: Upcoming }) {
+  return (
+    <section className={styles.best}>
+      <h2>Launching soon <span>scheduled</span></h2>
+      <ol>
+        {items.map((p) => (
+          <li key={p.id}>
+            <Link href={`/p/${p.slug}`}>
+              <ProductLogo name={p.name} src={p.logo_url} size={28} />
+              <span className="ugc"><strong>{p.name}</strong></span>
+              <span className={styles.votes}>{new Date(`${p.launch_date}T00:00:00Z`).toLocaleDateString("en", { month: "short", day: "numeric", timeZone: "UTC" })}</span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

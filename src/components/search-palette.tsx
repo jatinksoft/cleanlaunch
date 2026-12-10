@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icon";
 import { ProductLogo } from "@/components/product-logo";
+import { SearchPulse } from "@/components/search-pulse";
+import type { HeaderPulse } from "@/lib/pulse";
 import styles from "./search-palette.module.css";
 
 type Hit = { slug: string; name: string; tagline: string; logo_url: string | null; upvote_count: number };
@@ -20,7 +22,7 @@ const QUICK = [
  * Results come from the CDN-cached /api/search; typed terms are memoised for the session.
  * Without JavaScript the trigger is a plain link to /search.
  */
-export function SearchPalette({ className }: { className?: string }) {
+export function SearchPalette({ className, pulse = null }: { className?: string; pulse?: HeaderPulse | null }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -110,7 +112,7 @@ export function SearchPalette({ className }: { className?: string }) {
         }}
       >
         <Icon name="search" size={18} />
-        <span>Search</span>
+        <SearchPulse pulse={pulse} placeholder="Search launches…" />
         <kbd>Ctrl K</kbd>
       </a>
 

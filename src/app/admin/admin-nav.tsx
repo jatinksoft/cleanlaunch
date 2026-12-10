@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PendingBar } from "@/components/pending-bar";
 import { usePathname } from "next/navigation";
 import styles from "@/components/console.module.css";
 import { Icon, type IconName } from "@/components/icon";
@@ -30,6 +31,7 @@ export function AdminNav({ pendingProducts }: { pendingProducts: number }) {
             <Icon name={item.icon as IconName} />
             {item.label}
             {count > 0 && <span className={styles.count}>{count}</span>}
+            <PendingBar />
           </Link>
         );
       })}

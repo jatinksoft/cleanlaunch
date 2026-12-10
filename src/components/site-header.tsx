@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PendingBar } from "@/components/pending-bar";
 import { getUser } from "@/lib/auth";
 import { getProfileRole } from "@/lib/products";
 import { getUnreadCount } from "@/lib/dashboard";
@@ -7,10 +8,11 @@ import { logout } from "@/app/(auth)/actions";
 import { Icon } from "@/components/icon";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SearchPalette } from "@/components/search-palette";
+import { getHeaderPulse } from "@/lib/pulse";
 import styles from "./site-header.module.css";
 
 export async function SiteHeader() {
-  const user = await getUser();
+  const [user, pulse] = await Promise.all([getUser(), getHeaderPulse().catch(() => null)]);
   const [profile, unread] = user
     ? await Promise.all([getProfileRole(user.id), getUnreadCount(user.id)])
     : [null, 0];
@@ -25,13 +27,16 @@ export async function SiteHeader() {
         </Link>
 
         <nav className={styles.nav} aria-label="Main">
-          <Link href="/launches">Launches</Link>
-          <Link href="/explore">Explore</Link>
-          <Link href="/pricing">Pricing</Link>
+          <Link href="/launches">Launches<PendingBar /></Link>
+          <Link href="/explore">Explore<PendingBar /></Link>
+          <Link href="/pricing">Pricing<PendingBar /></Link>
         </nav>
 
+        <div className={styles.searchSlot}>
+          <SearchPalette className={styles.searchPill} pulse={pulse} />
+        </div>
+
         <div className={styles.actions}>
-          <SearchPalette className={styles.searchPill} />
           <ThemeToggle className={styles.iconBtn} />
           {user ? (
             <>

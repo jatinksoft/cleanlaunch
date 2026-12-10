@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PendingBar } from "@/components/pending-bar";
 import { usePathname } from "next/navigation";
 import styles from "@/components/console.module.css";
 import { Icon, type IconName } from "@/components/icon";
@@ -26,6 +27,7 @@ export function DashboardNav({ unread, isAdmin }: { unread: number; isAdmin: boo
             <Icon name={item.icon as IconName} />
             {item.label}
             {"count" in item && item.count ? <span className={styles.count}>{item.count}</span> : null}
+            <PendingBar />
           </Link>
         );
       })}

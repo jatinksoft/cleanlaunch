@@ -23,7 +23,9 @@
 .nav { display: flex; gap: var(--space-6); font-size: var(--text-sm); font-weight: 500; color: var(--text-muted); }
 .nav a:hover { color: var(--text); }
 
-.actions { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
+.actions { display: flex; align-items: center; gap: var(--space-2); }
+/* Search fills the middle of the header (the gap left when the sidebar carries the nav). */
+.searchSlot { flex: 1; display: flex; justify-content: center; min-width: 0; }
 
 .iconBtn {
   display: grid;
@@ -122,11 +124,12 @@
   transition: border-color 0.15s, color 0.15s;
 }
 .searchPill:hover { border-color: var(--text-muted); color: var(--text); }
-.searchPill span { min-width: 90px; }
+.searchPill { position: relative; overflow: hidden; width: 100%; max-width: 520px; }
 button.iconBtn { border: 0; background: none; cursor: pointer; }
 @media (max-width: 760px) {
+  .searchSlot { justify-content: flex-end; }
   .searchPill { width: 38px; padding: 0; justify-content: center; }
-  .searchPill span, .searchPill kbd { display: none; }
+  .searchPill > span, .searchPill kbd { display: none; }
 }
 
 

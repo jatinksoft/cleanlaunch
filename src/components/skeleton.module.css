@@ -14,3 +14,5 @@
 .head { display: grid; gap: var(--space-2); }
 .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--space-3); }
 .card { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.item, .hero { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-4); padding: var(--space-4) var(--space-6); border-radius: var(--radius-lg); }
+.hero { grid-template-columns: auto minmax(0, 1fr); padding-block: var(--space-6); }

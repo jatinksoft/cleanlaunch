@@ -30,3 +30,22 @@ export function PageSkeleton({ inShell = false, tiles = 4, cards = 2 }: { inShel
     </div>
   );
 }
+
+/** Product-list placeholder (logo, name, tagline, upvote box) for the centre column of browsing pages. */
+export function ListSkeleton({ rows = 5 }: { rows?: number }) {
+  return (
+    <div className={styles.page} role="status" aria-label="Loading">
+      <div className={`${styles.card} ${styles.hero}`}>
+        <Bone w={56} h={56} r={14} />
+        <div className={styles.head}><Bone w="45%" h={24} /><Bone w="60%" h={12} /></div>
+      </div>
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className={`${styles.card} ${styles.item}`}>
+          <Bone w={56} h={56} r={14} />
+          <div className={styles.head}><Bone w="35%" h={16} /><Bone w="75%" h={12} /><Bone w={90} h={20} r={999} /></div>
+          <Bone w={56} h={64} r={12} />
+        </div>
+      ))}
+    </div>
+  );
+}

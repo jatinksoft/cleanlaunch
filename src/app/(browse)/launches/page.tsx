@@ -3,7 +3,6 @@ import Link from "next/link";
 import { getUser } from "@/lib/auth";
 import { getCategories, getLaunches, getUpvotedIds } from "@/lib/products";
 import { EmptyState, ProductCard, ProductList } from "@/components/product-card";
-import { AppShell } from "@/components/app-shell";
 
 export const metadata: Metadata = {
   title: "Launches",
@@ -24,7 +23,7 @@ export default async function LaunchesPage({ searchParams }: PageProps<"/launche
   const active = categories.find((c) => c.slug === category);
 
   return (
-    <AppShell>
+    <>
       <header className="page-head">
         <h1>{active ? `${active.name} launches` : "All launches"}</h1>
         <p className="muted">Fresh products from makers around the world, ranked by upvotes.</p>
@@ -57,6 +56,6 @@ export default async function LaunchesPage({ searchParams }: PageProps<"/launche
           action={<Link href="/submit" className="btn btn-primary">Launch yours</Link>}
         />
       )}
-    </AppShell>
+    </>
   );
 }

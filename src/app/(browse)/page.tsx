@@ -9,7 +9,6 @@ import { getPricing } from "@/lib/plans";
 import { currentWeek, isValidWeek, shiftWeek, weekDates, weekEndsAt, weekLabel } from "@/lib/weeks";
 import { formatCountdown, formatMoney, msUntil } from "@/lib/format";
 import { env } from "@/lib/env";
-import { AppShell } from "@/components/app-shell";
 import { AskAi } from "@/components/ask-ai";
 import { NewsletterForm } from "@/components/newsletter-form";
 import { EmptyState, ProductCard } from "@/components/product-card";
@@ -68,7 +67,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   ) : null;
 
   return (
-    <AppShell>
+    <>
       <JsonLd
         data={{
           "@context": "https://schema.org",
@@ -175,6 +174,6 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         </div>
         <NewsletterForm size="lg" />
       </section>
-    </AppShell>
+    </>
   );
 }
