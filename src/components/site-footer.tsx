@@ -1,6 +1,14 @@
 import Link from "next/link";
+import { cacheLife } from "next/cache";
 import { NewsletterForm } from "./newsletter-form";
 import styles from "./site-footer.module.css";
+
+/** The year, cached so the footer stays part of the prerendered shell. */
+async function CopyrightYear() {
+  "use cache";
+  cacheLife("days");
+  return <>{new Date().getUTCFullYear()}</>;
+}
 
 export function SiteFooter() {
   return (
@@ -31,7 +39,7 @@ export function SiteFooter() {
           </div>
         </nav>
       </div>
-      <div className={`container ${styles.bottom}`}>© {new Date().getFullYear()} CleanLaunch</div>
+      <div className={`container ${styles.bottom}`}>© <CopyrightYear /> CleanLaunch</div>
     </footer>
   );
 }

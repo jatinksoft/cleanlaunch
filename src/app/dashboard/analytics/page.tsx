@@ -8,6 +8,9 @@ import { EmptyState } from "@/components/product-card";
 import { Icon } from "@/components/icon";
 import styles from "@/components/console.module.css";
 
+// Per-visitor page (session, search query or one-time token): rendered per request, never prerendered.
+export const instant = false;
+
 export const metadata = { title: "Analytics" };
 
 const RANGES = [7, 30, 90] as const;

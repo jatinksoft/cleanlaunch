@@ -5,6 +5,9 @@ import { ResendButton } from "./resend-button";
 import styles from "../auth.module.css";
 import { Icon } from "@/components/icon";
 
+// Per-visitor page (session, search query or one-time token): rendered per request, never prerendered.
+export const instant = false;
+
 export const metadata: Metadata = { title: "Check your email", robots: { index: false } };
 
 export default async function CheckEmailPage({ searchParams }: PageProps<"/check-email">) {

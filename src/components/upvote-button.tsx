@@ -3,17 +3,23 @@
 import { useOptimistic, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { toggleUpvote } from "@/app/products/actions";
+import { useViewer, viewerStore } from "@/components/viewer";
 import styles from "./upvote-button.module.css";
 
 type Props = {
   productId: string;
   count: number;
-  upvoted: boolean;
-  isAuthed: boolean;
+  /** Omit on CDN-cached pages: the state then comes from the signed-in viewer. */
+  upvoted?: boolean;
+  isAuthed?: boolean;
   size?: "md" | "lg";
 };
 
-export function UpvoteButton({ productId, count, upvoted, isAuthed, size = "md" }: Props) {
+export function UpvoteButton({ productId, count, upvoted: upvotedProp, isAuthed: authedProp, size = "md" }: Props) {
+  const viewer = useViewer();
+  const upvoted = upvotedProp ?? viewer.upvoted.has(productId);
+  // Unknown until the viewer loads: let the click through, the server answers "auth" if needed.
+  const isAuthed = authedProp ?? (!viewer.ready || viewer.authed);
   const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
@@ -32,7 +38,8 @@ export function UpvoteButton({ productId, count, upvoted, isAuthed, size = "md" 
     startTransition(async () => {
       setOptimistic(null);
       const res = await toggleUpvote(productId);
-      if (!res.ok && res.error === "auth") router.push(`/login?next=${encodeURIComponent(pathname)}`);
+      if (res.ok) viewerStore.setUpvoted(productId, !upvoted);
+      else if (res.error === "auth") router.push(`/login?next=${encodeURIComponent(pathname)}`);
     });
   }
 

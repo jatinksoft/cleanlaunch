@@ -5,6 +5,9 @@ import { resetPassword } from "../actions";
 import styles from "../auth.module.css";
 import { Icon } from "@/components/icon";
 
+// Per-visitor page (session, search query or one-time token): rendered per request, never prerendered.
+export const instant = false;
+
 export const metadata: Metadata = { title: "Set new password", robots: { index: false } };
 
 export default async function ResetPasswordPage() {

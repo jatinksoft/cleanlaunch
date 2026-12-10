@@ -9,6 +9,9 @@ import { deleteScreenshot } from "../extras-actions";
 import { MediaUpload } from "./media-upload";
 import styles from "../product.module.css";
 
+// Per-visitor page (session, search query or one-time token): rendered per request, never prerendered.
+export const instant = false;
+
 export const metadata: Metadata = { title: "Screenshots", robots: { index: false } };
 
 export default async function MediaPage({ params }: PageProps<"/p/[slug]/media">) {

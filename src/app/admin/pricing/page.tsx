@@ -9,6 +9,9 @@ import { setListingPolicy } from "@/app/admin/actions";
 import { Icon } from "@/components/icon";
 import styles from "@/components/console.module.css";
 
+// Per-visitor page (session, search query or one-time token): rendered per request, never prerendered.
+export const instant = false;
+
 export const metadata: Metadata = { title: "Pricing" };
 
 const ORDER: PlanRow["kind"][] = ["premium", "ad_feed", "ad_sidebar"];

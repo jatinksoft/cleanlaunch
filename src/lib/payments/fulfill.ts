@@ -48,7 +48,7 @@ async function notify(admin: Admin, paymentId: string) {
   if (!p) return;
   const product = p.product as unknown as { name: string; slug: string };
   const label = KIND_LABEL[p.kind] ?? p.kind;
-  const weeks = (p.weeks as string[]).map(weekLabel).join(", ");
+  const weeks = (p.weeks as string[]).map((w) => weekLabel(w)).join(", ");
   const price = formatMoney(p.amount_cents, p.currency);
 
   const attention = p.needs_attention

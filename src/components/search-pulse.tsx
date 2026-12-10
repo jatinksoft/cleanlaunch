@@ -1,21 +1,13 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
 import { Icon, type IconName } from "@/components/icon";
 import { formatCountdown } from "@/lib/format";
+import { useNow } from "@/lib/use-now";
 import type { HeaderPulse } from "@/lib/pulse";
 import styles from "./search-pulse.module.css";
 
 const ROTATE_SECONDS = 4;
 
-// One shared 1s clock. Server snapshot is 0, so the first paint (and hydration) shows the
-// plain placeholder; live messages start on the client with no hydration mismatch.
-function subscribe(onTick: () => void) {
-  const id = setInterval(onTick, 1000);
-  return () => clearInterval(id);
-}
-const nowSeconds = () => Math.floor(Date.now() / 1000);
-const serverSeconds = () => 0;
 
 type Message = { icon: IconName; text: string; tone?: "hot" | "warm" | "new" };
 
@@ -25,7 +17,8 @@ type Message = { icon: IconName; text: string; tone?: "hot" | "warm" | "new" };
  * is always the search placeholder so the pill still reads as search.
  */
 export function SearchPulse({ pulse, placeholder }: { pulse: HeaderPulse | null; placeholder: string }) {
-  const now = useSyncExternalStore(subscribe, nowSeconds, serverSeconds);
+  // Shared 1s clock: 0 on the server, so the prerendered pill shows the plain placeholder.
+  const now = Math.floor(useNow(1000) / 1000);
 
   if (!pulse || now === 0) return <span className={styles.text}>{placeholder}</span>;
 

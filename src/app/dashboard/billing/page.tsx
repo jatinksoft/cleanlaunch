@@ -12,6 +12,9 @@ import { Icon } from "@/components/icon";
 import ui from "@/components/console.module.css";
 import styles from "./billing.module.css";
 
+// Per-visitor page (session, search query or one-time token): rendered per request, never prerendered.
+export const instant = false;
+
 export const metadata = { title: "Plan & billing" };
 
 const PAY_LABEL: Record<BillingPayment["status"], string> = { paid: "Paid", refunded: "Refunded", failed: "Not completed", pending: "Processing" };

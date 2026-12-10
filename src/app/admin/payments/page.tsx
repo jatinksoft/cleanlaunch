@@ -6,6 +6,9 @@ import { formatMoney, timeAgo } from "@/lib/format";
 import { weekLabel } from "@/lib/weeks";
 import styles from "@/components/console.module.css";
 
+// Per-visitor page (session, search query or one-time token): rendered per request, never prerendered.
+export const instant = false;
+
 export const metadata: Metadata = { title: "Payments" };
 
 const KIND: Record<string, string> = { premium: "Premium", ad_feed: "Feed ad", ad_sidebar: "Sidebar ad" };
@@ -45,7 +48,7 @@ export default async function AdminPaymentsPage() {
             {rows.map((r) => (
               <tr key={r.id} style={{ borderTop: "1px solid var(--border)" }}>
                 <td className="ugc" style={{ padding: "8px 8px 8px 0" }}>{r.product ? <Link href={`/p/${r.product.slug}`}>{r.product.name}</Link> : "—"}</td>
-                <td>{KIND[r.kind] ?? r.kind}{r.weeks.length > 0 && <span className="muted"> · {r.weeks.map(weekLabel).join(", ")}</span>}</td>
+                <td>{KIND[r.kind] ?? r.kind}{r.weeks.length > 0 && <span className="muted"> · {r.weeks.map((w) => weekLabel(w)).join(", ")}</span>}</td>
                 <td>{formatMoney(r.amount_cents, r.currency)}</td>
                 <td>
                   <span className="badge" data-status={r.status === "paid" ? "approved" : r.status === "pending" ? "pending" : "rejected"}>{r.status}</span>

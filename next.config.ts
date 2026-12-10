@@ -36,6 +36,19 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Partial prerendering: public pages ship a static shell from the CDN; per-user parts stream in.
+  cacheComponents: true,
+  // Links prefetch the shared App Shell of their route; URL-specific data streams in on navigation.
+  partialPrefetching: true,
+  // Named lifetimes for "use cache" (seconds). Tags (board, catalog, product:<slug>) expire entries
+  // the moment data changes; these are only the safety net.
+  // - stale: how long a browser may reuse a prefetched page without asking. Must be >= 300, or Next
+  //   leaves the entry out of the prerendered App Shell (it would no longer come from the CDN).
+  // - revalidate: background refresh on the server/CDN.
+  cacheLife: {
+    board: { stale: 300, revalidate: 60, expire: 86_400 }, // votes, launches, ads: server refresh within a minute
+    catalog: { stale: 300, revalidate: 300, expire: 86_400 }, // categories, counts, profiles
+  },
   poweredByHeader: false,
   devIndicators: false,
   reactStrictMode: true,

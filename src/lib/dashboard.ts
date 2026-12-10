@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import type { publicDb } from "@/lib/supabase/public";
 import type { ProductCardData, ProductStatus } from "@/lib/types";
 
 export type MakerProduct = {
@@ -93,8 +94,8 @@ export const getUnreadCount = cache(async (userId: string) => {
   return count ?? 0;
 });
 
-export async function getUpvotedProducts(userId: string) {
-  const supabase = await createClient();
+export async function getUpvotedProducts(userId: string, db?: typeof publicDb) {
+  const supabase = db ?? ((await createClient()) as unknown as typeof publicDb);
   const { data, error } = await supabase
     .from("upvotes")
     .select(

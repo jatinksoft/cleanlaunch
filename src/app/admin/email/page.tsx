@@ -11,6 +11,9 @@ import { TEMPLATES, TEMPLATE_IDS, resendAlias } from "@/lib/email-templates";
 import { listRemoteTemplates, resendManagementKey, type RemoteTemplate } from "@/lib/resend-templates";
 import styles from "@/components/console.module.css";
 
+// Per-visitor page (session, search query or one-time token): rendered per request, never prerendered.
+export const instant = false;
+
 export const metadata: Metadata = { title: "Email" };
 export const maxDuration = 120; // template sync makes ~70 rate-limited calls to Resend
 

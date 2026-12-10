@@ -1,19 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getUser } from "@/lib/auth";
+import { Suspense } from "react";
 import { getPublicStats } from "@/lib/home";
-import { getMyApprovedProducts, getTakenWeeks } from "@/lib/promo";
-import { AD_PLACEMENTS, CURRENCY, hasBundle, type AdPlacement } from "@/lib/pricing";
+import { getAdWeekOptions } from "@/lib/promo";
+import { AD_PLACEMENTS, CURRENCY, hasBundle } from "@/lib/pricing";
 import { getPricing } from "@/lib/plans";
 import { getSiteSettings } from "@/lib/site-settings";
-import { currentWeek, shiftWeek, weekDates, weekLabel } from "@/lib/weeks";
 import { formatMoney } from "@/lib/format";
 import { env } from "@/lib/env";
 import { AskAi } from "@/components/ask-ai";
 import { Icon, type IconName } from "@/components/icon";
 import { JsonLd } from "@/components/json-ld";
-import { PurchaseForm } from "./purchase-form";
+import { AdPurchase, PremiumPurchase, PurchaseSkeleton } from "./purchase-slots";
+import { BookLink } from "./book-link";
 import styles from "./pricing.module.css";
+
 
 export async function generateMetadata(): Promise<Metadata> {
   const [{ premium }, { requirePlan }] = await Promise.all([getPricing(), getSiteSettings()]);
@@ -51,28 +52,18 @@ const FAQ_REST = [
   ["Can I get a refund?", "If your ad week hasn't started yet, email us and we'll refund or move it. Premium is refundable within 7 days if your listing isn't approved."],
 ] as const;
 
+/**
+ * Prerendered from cached plans, stats and booked weeks. Only the two checkout forms depend on the
+ * visitor (their products, ?product= / ?placement=), so they stream in.
+ */
 export default async function PricingPage({ searchParams }: PageProps<"/pricing">) {
-  const sp = await searchParams;
-  const user = await getUser();
-  const weeks = Array.from({ length: 8 }, (_, i) => shiftWeek(currentWeek(), i));
-  const [pricing, stats, products, takenFeed, takenSide, { requirePlan }] = await Promise.all([
+  const [pricing, stats, weekOptions, { requirePlan }] = await Promise.all([
     getPricing(),
     getPublicStats(),
-    user ? getMyApprovedProducts(user.id) : Promise.resolve(null),
-    getTakenWeeks("feed", weeks),
-    getTakenWeeks("sidebar", weeks),
+    getAdWeekOptions(),
     getSiteSettings(),
   ]);
   const FAQ = [requirePlan ? PLAN_FAQ : FREE_FAQ, ...FAQ_REST];
-  const liveProducts = products?.filter((p) => p.status === "approved") ?? null; // ads need a live listing
-  const weekOptions = weeks.map((w) => ({
-    id: w,
-    label: weekLabel(w),
-    dates: weekDates(w),
-    taken: { feed: takenFeed.has(w), sidebar: takenSide.has(w) } as Record<AdPlacement, boolean>,
-  }));
-  const initialProduct = typeof sp.product === "string" ? sp.product : undefined;
-  const initialPlacement: AdPlacement = sp.placement === "sidebar" ? "sidebar" : "feed";
   const { premium, ads } = pricing;
   const bundles = AD_PLACEMENTS.map((k) => ads[k]).filter(hasBundle);
   // One shared bundle line when every ad plan has the same discount; otherwise each card lists its own.
@@ -158,7 +149,9 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
               <li><Icon name="check" size={16} />{requirePlan ? "Your listing goes live on the board" : "Everything in Free"}</li>
               {premium.perks.map((p) => <li key={p}><Icon name="check" size={16} />{p}</li>)}
             </ul>
-            <PurchaseForm mode="premium" pricing={pricing} products={products} initialProduct={initialProduct} />
+            <Suspense fallback={<PurchaseSkeleton />}>
+              <PremiumPurchase pricing={pricing} searchParams={searchParams} />
+            </Suspense>
           </article>
         </div>
       </section>
@@ -236,9 +229,11 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
                 {!sharedBundle && hasBundle(ads[k]) && <li><Icon name="check" size={16} />{ads[k].bundle.percentOff}% off when you book {ads[k].bundle.minWeeks}+ weeks</li>}
               </ul>
               {ads[k].active ? (
-                <Link href={`/pricing?${new URLSearchParams({ placement: k, ...(initialProduct ? { product: initialProduct } : {}) })}#book`} className="btn btn-primary btn-block">
-                  Book {ads[k].name.toLowerCase()} <Icon name="arrowRight" size={16} />
-                </Link>
+                <Suspense fallback={<Link href={`/pricing?placement=${k}#book`} className="btn btn-primary btn-block">Book {ads[k].name.toLowerCase()} <Icon name="arrowRight" size={16} /></Link>}>
+                  <BookLink placement={k} className="btn btn-primary btn-block">
+                    Book {ads[k].name.toLowerCase()} <Icon name="arrowRight" size={16} />
+                  </BookLink>
+                </Suspense>
               ) : (
                 <span className="btn btn-ghost btn-block" aria-disabled="true">Bookings paused</span>
               )}
@@ -251,7 +246,9 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
             <h3>Book your ad weeks</h3>
             <p className="muted">Pick a placement and the weeks you want. Booked weeks are greyed out. Your ad goes live automatically on Monday 00:00 UTC.</p>
           </div>
-          <PurchaseForm key={initialPlacement} mode="ad" pricing={pricing} products={liveProducts} weeks={weekOptions} initialProduct={initialProduct} initialPlacement={initialPlacement} />
+          <Suspense fallback={<PurchaseSkeleton tall />}>
+            <AdPurchase pricing={pricing} weeks={weekOptions} searchParams={searchParams} />
+          </Suspense>
         </div>
       </section>
 

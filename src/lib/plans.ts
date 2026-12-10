@@ -1,7 +1,7 @@
 import "server-only";
-import { unstable_cache } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import { publicDb } from "@/lib/supabase/public";
-import { TAGS, TTL } from "@/lib/cache-tags";
+import { TAGS } from "@/lib/cache-tags";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { DEFAULT_PRICING, PLACEMENT_OF, type AdPlan, type Plan, type Pricing } from "@/lib/pricing";
 
@@ -49,18 +49,17 @@ export function toPricing(rows: PlanRow[]): Pricing {
  * - Tag-invalidated on admin save; the hourly revalidate is only a safety net.
  * - On any error, falls back to defaults so pages keep rendering. Checkout never uses this.
  */
-export const getPricing = unstable_cache(
-  async (): Promise<Pricing> => {
-    const { data, error } = await publicDb.from("plans").select(PLAN_COLUMNS);
-    if (error) {
-      if (error.code !== "42P01" && error.code !== "PGRST205") console.error("[pricing.read]", error.code, error.message);
-      return DEFAULT_PRICING;
-    }
-    return toPricing((data ?? []) as PlanRow[]);
-  },
-  ["pricing:v1"],
-  { tags: [TAGS.pricing], revalidate: TTL.pricing },
-);
+export async function getPricing(): Promise<Pricing> {
+  "use cache";
+  cacheTag(TAGS.pricing);
+  cacheLife("hours");
+  const { data, error } = await publicDb.from("plans").select(PLAN_COLUMNS);
+  if (error) {
+    if (error.code !== "42P01" && error.code !== "PGRST205") console.error("[pricing.read]", error.code, error.message);
+    return DEFAULT_PRICING;
+  }
+  return toPricing((data ?? []) as PlanRow[]);
+}
 
 /**
  * Uncached, authoritative read for checkout: the amount we charge comes from here.

@@ -9,12 +9,18 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ["minute", 60],
 ];
 
-export function timeAgo(iso: string): string {
-  const seconds = (new Date(iso).getTime() - Date.now()) / 1000;
+/** Relative time against an explicit "now" (pure; use <TimeAgo> in UI). */
+export function timeAgoFrom(iso: string, now: number): string {
+  const seconds = (new Date(iso).getTime() - now) / 1000;
   for (const [unit, size] of UNITS) {
     if (Math.abs(seconds) >= size) return rtf.format(Math.round(seconds / size), unit);
   }
   return "just now";
+}
+
+/** Relative time against the request clock. Server-only use in dynamic (per-request) pages. */
+export function timeAgo(iso: string): string {
+  return timeAgoFrom(iso, Date.now());
 }
 
 /** "05:12:09" (or "2d 4h" when compact) until a moment `ms` away. */

@@ -8,7 +8,8 @@
 @layer reset {
   *, *::before, *::after { box-sizing: border-box; }
   * { margin: 0; }
-  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  /* Always reserve the scrollbar gutter: short and long pages keep the same width, so nothing shifts sideways on navigation. */
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scrollbar-gutter: stable; }
   body { min-height: 100dvh; overflow-x: clip; line-height: 1.5; -webkit-font-smoothing: antialiased; }
   img, picture, video, canvas, svg { display: block; max-width: 100%; }
   input, button, textarea, select { font: inherit; color: inherit; }
@@ -176,8 +177,9 @@
   /* Page scaffolding */
   .page { padding-block: var(--space-12) var(--space-16); display: grid; gap: var(--space-8); }
   .page-head { display: grid; gap: var(--space-2); }
-  .page-head h1 { font-size: var(--text-3xl); font-weight: 800; }
-  .page-head p { font-size: var(--text-lg); }
+  /* Page titles in the app columns: one compact line, same height on every page (no jump between pages). */
+  .page-head h1 { font-size: var(--text-2xl); font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; }
+  .page-head p { font-size: var(--text-base); color: var(--text-muted); }
   .section-title { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); }
   .section-title h2 { font-size: var(--text-xl); }
   .section-title a { font-size: var(--text-sm); color: var(--brand); font-weight: 600; }

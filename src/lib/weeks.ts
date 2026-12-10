@@ -38,10 +38,10 @@ export function weekRange(week: string): [string, string] {
   return [s.toISOString().slice(0, 10), e.toISOString().slice(0, 10)];
 }
 
-/** "Week 49" or "Week 1, 2027" when not the current year. */
-export function weekLabel(week: string): string {
+/** "Week 49", or "Week 49, 2026" with `withYear` (history such as awards). Pure: no clock, so it is safe in prerendered UI. */
+export function weekLabel(week: string, withYear = false): string {
   const [y, w] = week.split("-W");
-  return y === String(new Date().getUTCFullYear()) ? `Week ${Number(w)}` : `Week ${Number(w)}, ${y}`;
+  return withYear ? `Week ${Number(w)}, ${y}` : `Week ${Number(w)}`;
 }
 
 /** "Dec 1 – Dec 7" */

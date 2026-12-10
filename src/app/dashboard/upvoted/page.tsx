@@ -4,6 +4,9 @@ import { getUpvotedProducts } from "@/lib/dashboard";
 import { EmptyState, ProductCard, ProductList } from "@/components/product-card";
 import styles from "@/components/console.module.css";
 
+// Per-visitor page (session, search query or one-time token): rendered per request, never prerendered.
+export const instant = false;
+
 export const metadata = { title: "Upvoted" };
 
 export default async function UpvotedPage() {

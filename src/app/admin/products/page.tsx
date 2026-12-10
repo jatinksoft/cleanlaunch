@@ -7,6 +7,9 @@ import { ProductLogo } from "@/components/product-logo";
 import styles from "@/components/console.module.css";
 import { Icon } from "@/components/icon";
 
+// Per-visitor page (session, search query or one-time token): rendered per request, never prerendered.
+export const instant = false;
+
 export const metadata = { title: "All products" };
 
 const FILTERS = [

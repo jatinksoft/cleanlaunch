@@ -9,8 +9,18 @@ const AUTH_PAGES = ["/login", "/signup"];
 /** Machine endpoints (webhooks, cron, beacons): no user session needed, skip the auth round-trip. */
 const NO_SESSION = ["/api/webhooks/", "/api/cron/", "/api/track", "/api/email/", "/api/auth/send-email", "/go/"];
 
+/** Supabase keeps the session in "sb-<ref>-auth-token" cookies (chunked as .0, .1 when large). */
+const hasAuthCookie = (request: NextRequest) => request.cookies.getAll().some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
+
 export async function updateSession(request: NextRequest) {
-  if (NO_SESSION.some((p) => request.nextUrl.pathname.startsWith(p))) return NextResponse.next();
+  const { pathname } = request.nextUrl;
+  if (NO_SESSION.some((p) => pathname.startsWith(p))) return NextResponse.next();
+
+  // Guests (most traffic): no session to refresh, so skip the auth client entirely.
+  if (!hasAuthCookie(request)) {
+    if (PROTECTED_PREFIXES.some((p) => pathname.startsWith(p))) return toLogin(request);
+    return NextResponse.next();
+  }
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
@@ -29,14 +39,8 @@ export async function updateSession(request: NextRequest) {
   // IMPORTANT: no code between client creation and getClaims(): it refreshes the session.
   const { data } = await supabase.auth.getClaims();
   const isAuthed = Boolean(data?.claims);
-  const { pathname } = request.nextUrl;
 
-  if (!isAuthed && PROTECTED_PREFIXES.some((p) => pathname.startsWith(p))) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    url.search = `?next=${encodeURIComponent(pathname)}`;
-    return NextResponse.redirect(url);
-  }
+  if (!isAuthed && PROTECTED_PREFIXES.some((p) => pathname.startsWith(p))) return toLogin(request);
 
   if (isAuthed && AUTH_PAGES.includes(pathname)) {
     const url = request.nextUrl.clone();
@@ -46,4 +50,11 @@ export async function updateSession(request: NextRequest) {
   }
 
   return response;
+}
+
+function toLogin(request: NextRequest) {
+  const url = request.nextUrl.clone();
+  url.pathname = "/login";
+  url.search = `?next=${encodeURIComponent(request.nextUrl.pathname)}`;
+  return NextResponse.redirect(url);
 }

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { redirect } from "next/navigation";
 import { revalidatePath, updateTag } from "next/cache";
 import { revalidateProduct } from "@/lib/revalidate";
+import { userTag } from "@/lib/cache-tags";
 import { TAGS } from "@/lib/cache-tags";
 import { createClient } from "@/lib/supabase/server";
 import { getProfileRole } from "@/lib/products";
@@ -237,6 +238,7 @@ export async function addComment(_prev: ActionState, formData: FormData): Promis
 
   const slug = formData.get("slug");
   if (typeof slug === "string") revalidateProduct(slug);
+  updateTag(userTag(user.id)); // their profile's recent activity
 
   const [{ data: product }, { data: me }] = await Promise.all([
     supabase.from("products").select("name, slug, maker_id").eq("id", parsed.data.product_id).maybeSingle(),
@@ -282,6 +284,7 @@ export async function deleteComment(formData: FormData) {
   const slug = formData.get("slug");
   if (!id.success) return;
   const supabase = await createClient();
-  await supabase.from("comments").delete().eq("id", id.data); // RLS: own comment or admin
+  const { data: removed } = await supabase.from("comments").delete().eq("id", id.data).select("user_id").maybeSingle(); // RLS: own comment or admin
   if (typeof slug === "string") revalidateProduct(slug);
+  if (removed?.user_id) updateTag(userTag(removed.user_id));
 }

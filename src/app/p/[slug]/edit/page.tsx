@@ -8,6 +8,9 @@ import { updateProduct } from "@/app/products/actions";
 import { SubmitForm } from "@/app/submit/submit-form";
 import { Icon } from "@/components/icon";
 
+// Per-visitor page (session, search query or one-time token): rendered per request, never prerendered.
+export const instant = false;
+
 export const metadata: Metadata = { title: "Edit product", robots: { index: false } };
 
 export default async function EditProductPage({ params }: PageProps<"/p/[slug]/edit">) {

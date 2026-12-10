@@ -137,3 +137,7 @@ button.iconBtn { border: 0; background: none; cursor: pointer; }
 @media (min-width: 1201px) {
   :global(body:has([data-shell])) .nav { display: none; }
 }
+
+/* Reserved space while the per-user actions stream in (no layout shift). */
+.userSlot { display: inline-block; width: 168px; height: 34px; }
+@media (max-width: 720px) { .userSlot { width: 120px; } }

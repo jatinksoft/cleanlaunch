@@ -1,16 +1,17 @@
 import type { MetadataRoute } from "next";
-import { getAllApprovedSlugs } from "@/lib/products";
+import { getAllApprovedSlugs, getCategories } from "@/lib/products";
 import { createClient } from "@/lib/supabase/server";
 
 const base = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [products, makers] = await Promise.all([getAllApprovedSlugs().catch(() => []), getMakerUsernames()]);
+  const [products, makers, categories] = await Promise.all([getAllApprovedSlugs().catch(() => []), getMakerUsernames(), getCategories().catch(() => [])]);
   return [
     { url: `${base}/`, changeFrequency: "daily", priority: 1 },
     { url: `${base}/launches`, changeFrequency: "hourly", priority: 0.9 },
     { url: `${base}/explore`, changeFrequency: "daily", priority: 0.7 },
     { url: `${base}/pricing`, changeFrequency: "monthly", priority: 0.5 },
+    ...categories.map((c) => ({ url: `${base}/launches/${c.slug}`, changeFrequency: "daily" as const, priority: 0.7 })),
     ...products.map((p) => ({
       url: `${base}/p/${p.slug}`,
       lastModified: p.updated_at,

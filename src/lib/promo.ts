@@ -1,11 +1,11 @@
 import "server-only";
-import { unstable_cache } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { publicDb } from "@/lib/supabase/public";
-import { TAGS, TTL } from "@/lib/cache-tags";
+import { TAGS } from "@/lib/cache-tags";
 import { todayUTC } from "@/lib/format";
 import type { ProductCardData } from "@/lib/types";
-import { currentWeek, weekRange, shiftWeek } from "@/lib/weeks";
+import { currentWeek, weekDates, weekLabel, weekRange, shiftWeek } from "@/lib/weeks";
 
 const CARD = "id, slug, name, tagline, logo_url, upvote_count, comment_count, launch_date, is_premium, category:categories(slug, name)";
 const CARD_LEGACY = "id, slug, name, tagline, logo_url, upvote_count, comment_count, launch_date, category:categories(slug, name)";
@@ -17,26 +17,28 @@ const BOARD_SIZE = 50; // one cached query serves every caller (home shows 30, t
 
 /**
  * Shared, cached board query. Keyed by (from, until) so the entry rolls over by itself when a new
- * day unlocks scheduled launches. Upvotes call updateTag(TAGS.board); TTL is only a safety net.
+ * day unlocks scheduled launches. Upvotes call updateTag(TAGS.board); cacheLife is only a safety net.
  */
-const boardQuery = unstable_cache(
-  async (from: string, until: string): Promise<FeedProduct[]> => {
-    const run = (cols: string, premiumFirst: boolean) => {
-      let q = publicDb.from("products").select(cols).eq("status", "approved").gte("launch_date", from).lte("launch_date", until);
-      if (premiumFirst) q = q.order("is_premium", { ascending: false });
-      return q.order("upvote_count", { ascending: false }).order("launch_date", { ascending: false }).limit(BOARD_SIZE);
-    };
-    let { data, error } = await run(CARD, true);
-    if (error?.code === "42703") ({ data, error } = await run(CARD_LEGACY, false)); // before migration 0009
-    if (error) throw error;
-    return (data ?? []) as unknown as FeedProduct[];
-  },
-  ["board:v1"],
-  { tags: [TAGS.board], revalidate: TTL.board },
-);
+async function boardQuery(from: string, until: string): Promise<FeedProduct[]> {
+  "use cache";
+  cacheTag(TAGS.board);
+  cacheLife("board");
+  const run = (cols: string, premiumFirst: boolean) => {
+    let q = publicDb.from("products").select(cols).eq("status", "approved").gte("launch_date", from).lte("launch_date", until);
+    if (premiumFirst) q = q.order("is_premium", { ascending: false });
+    return q.order("upvote_count", { ascending: false }).order("launch_date", { ascending: false }).limit(BOARD_SIZE);
+  };
+  let { data, error } = await run(CARD, true);
+  if (error?.code === "42703") ({ data, error } = await run(CARD_LEGACY, false)); // before migration 0009
+  if (error) throw error;
+  return (data ?? []) as unknown as FeedProduct[];
+}
 
 /** Launch board for one ISO week: Premium first, then by upvotes. */
 export async function getWeekBoard(week: string, limit = 30): Promise<FeedProduct[]> {
+  "use cache";
+  cacheTag(TAGS.board);
+  cacheLife("board");
   const [from, to] = weekRange(week);
   const today = todayUTC();
   const until = to < today ? to : today; // scheduled launches stay hidden until their day
@@ -45,29 +47,48 @@ export async function getWeekBoard(week: string, limit = 30): Promise<FeedProduc
 }
 
 /** Last week's top 5 for the sidebar. */
-export function getLastWeeksBest() {
+export async function getLastWeeksBest() {
+  "use cache";
+  cacheTag(TAGS.board);
+  cacheLife("board");
   return getWeekBoard(shiftWeek(currentWeek(), -1), 5);
 }
 
-const adQuery = unstable_cache(
-  async (placement: "feed" | "sidebar", week: string): Promise<AdProduct | null> => {
+/** The paid ad for a placement (this week by default), or null (then we show "Your ad here"). */
+export async function getActiveAd(placement: "feed" | "sidebar", week?: string): Promise<AdProduct | null> {
+  "use cache";
+  cacheTag(TAGS.ads);
+  cacheLife("board");
+  try {
     const { data, error } = await publicDb
       .from("ad_slots")
       .select("product:products(id, slug, name, tagline, logo_url, website_url)")
       .eq("placement", placement)
-      .eq("iso_week", week)
+      .eq("iso_week", week ?? currentWeek())
       .eq("status", "active")
       .maybeSingle();
-    if (error) throw error; // not cached: the next request retries
+    if (error) throw error;
     return (data?.product as unknown as AdProduct) ?? null;
-  },
-  ["ad:v1"],
-  { tags: [TAGS.ads], revalidate: TTL.ads },
-);
+  } catch {
+    cacheLife("seconds"); // a failed lookup is retried soon instead of hiding the ad for a minute
+    return null;
+  }
+}
 
-/** The paid ad for a placement this week, or null (then we show "Your ad here"). */
-export async function getActiveAd(placement: "feed" | "sidebar", week = currentWeek()): Promise<AdProduct | null> {
-  return adQuery(placement, week).catch(() => null);
+/** The next 8 ad weeks with what's already booked per placement. Public (ad_slots is readable), so cached for everyone. */
+export async function getAdWeekOptions() {
+  "use cache";
+  cacheTag(TAGS.ads);
+  cacheLife("board");
+  const weeks = Array.from({ length: 8 }, (_, i) => shiftWeek(currentWeek(), i));
+  const { data } = await publicDb.from("ad_slots").select("iso_week, placement").in("iso_week", weeks);
+  const taken = new Set((data ?? []).map((r) => `${r.placement}:${r.iso_week}`));
+  return weeks.map((w) => ({
+    id: w,
+    label: weekLabel(w),
+    dates: weekDates(w),
+    taken: { feed: taken.has(`feed:${w}`), sidebar: taken.has(`sidebar:${w}`) },
+  }));
 }
 
 /** Weeks already booked (reserved or active) for a placement, for the booking UI. */

@@ -3,6 +3,9 @@ import { requireAdmin, getAdminCounts } from "@/lib/admin";
 import { AdminNav } from "./admin-nav";
 import styles from "@/components/console.module.css";
 
+// Per-visitor page (session, search query or one-time token): rendered per request, never prerendered.
+export const instant = false;
+
 export const metadata: Metadata = { title: { default: "Admin", template: "%s · Admin" }, robots: { index: false } };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {

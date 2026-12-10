@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getUser } from "@/lib/auth";
-import { getLaunches, getUpvotedIds } from "@/lib/products";
+import { getLaunches } from "@/lib/products";
 import { ProductLogo } from "@/components/product-logo";
 import { UpvoteButton } from "@/components/upvote-button";
 import { EmptyState } from "@/components/product-card";
@@ -14,9 +13,9 @@ export const metadata: Metadata = {
   alternates: { canonical: "/explore" },
 };
 
+/** Static feed of cached launches; upvote state comes from the viewer store. */
 export default async function ExplorePage() {
-  const [user, products] = await Promise.all([getUser(), getLaunches({ limit: 40 })]);
-  const upvoted = await getUpvotedIds(user?.id, products.map((p) => p.id));
+  const products = await getLaunches({ limit: 40 });
 
   if (products.length === 0) {
     return (
@@ -47,7 +46,7 @@ export default async function ExplorePage() {
               </div>
             </div>
             <div className={styles.rail}>
-              <UpvoteButton productId={p.id} count={p.upvote_count} upvoted={upvoted.has(p.id)} isAuthed={!!user} size="lg" />
+              <UpvoteButton productId={p.id} count={p.upvote_count} size="lg" />
               <Link href={`/p/${p.slug}#comments-title`} className={styles.railBtn} aria-label={`${p.comment_count} comments`}>
                 <Icon name="message" size={20} /><span>{p.comment_count}</span>
               </Link>

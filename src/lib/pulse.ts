@@ -1,4 +1,6 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
+import { TAGS } from "@/lib/cache-tags";
 import { getWeekBoard } from "@/lib/promo";
 import { currentWeek, weekEndsAt, weekLabel, weekStart } from "@/lib/weeks";
 
@@ -19,6 +21,9 @@ export type HeaderPulse = {
  * so it adds no extra database round trip to any page.
  */
 export async function getHeaderPulse(): Promise<HeaderPulse> {
+  "use cache";
+  cacheTag(TAGS.board);
+  cacheLife("board");
   const week = currentWeek();
   const board = await getWeekBoard(week, 50).catch(() => []);
   const top = board.reduce<(typeof board)[number] | null>((a, p) => (!a || p.upvote_count > a.upvote_count ? p : a), null);

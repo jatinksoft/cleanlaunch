@@ -1,22 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useNow } from "@/lib/use-now";
 import { formatCountdown } from "@/lib/format";
 
-/** Live countdown to a target time. Renders a stable server value first to avoid hydration mismatch. */
-export function Countdown({ to, initial, compact = false }: { to: string; initial: string; compact?: boolean }) {
-  const [text, setText] = useState(initial);
-
-  useEffect(() => {
-    const target = new Date(to).getTime();
-    const tick = () => setText(formatCountdown(target - Date.now(), compact));
-    const id = setInterval(tick, 1000);
-    tick();
-    return () => clearInterval(id);
-  }, [to, compact]);
-
+/**
+ * Live countdown to a target time. Shares the page's 1s clock; before hydration it shows `initial`
+ * (computed where the request time is allowed) or a neutral dash, so cached HTML stays valid.
+ */
+export function Countdown({ to, initial, compact = false }: { to: string; initial?: string; compact?: boolean }) {
+  const now = useNow(1000);
+  const text = now ? formatCountdown(new Date(to).getTime() - now, compact) : (initial ?? "—");
   return (
-    <time dateTime={to} suppressHydrationWarning style={{ fontVariantNumeric: "tabular-nums" }}>
+    <time dateTime={to} style={{ fontVariantNumeric: "tabular-nums" }}>
       {text}
     </time>
   );

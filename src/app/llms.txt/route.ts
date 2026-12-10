@@ -1,10 +1,18 @@
 import { createClient } from "@supabase/supabase-js";
+import { cacheLife } from "next/cache";
 import { env } from "@/lib/env";
-
-export const revalidate = 3600; // regenerate hourly
 
 /** https://llmstxt.org: a concise markdown guide so AI assistants can understand and cite the site. */
 export async function GET() {
+  return new Response(await buildLlmsTxt(), {
+    headers: { "Content-Type": "text/markdown; charset=utf-8", "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" },
+  });
+}
+
+/** Cached for an hour (Cache Components: the GET export itself cannot carry "use cache"). */
+async function buildLlmsTxt() {
+  "use cache";
+  cacheLife("hours");
   const site = env.NEXT_PUBLIC_SITE_URL;
   // Anonymous client (no cookies) so this stays cacheable; RLS returns only public, approved data.
   const supabase = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false } });
@@ -35,5 +43,5 @@ export async function GET() {
 ${(products ?? []).map((p) => `- [${line(p.name)}](${site}/p/${p.slug}): ${line(p.tagline)}${(p.category as unknown as { name: string } | null)?.name ? ` (${(p.category as unknown as { name: string }).name})` : ""}, ${p.upvote_count} upvotes`).join("\n")}
 
 `;
-  return new Response(body, { headers: { "Content-Type": "text/markdown; charset=utf-8", "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" } });
+  return body;
 }

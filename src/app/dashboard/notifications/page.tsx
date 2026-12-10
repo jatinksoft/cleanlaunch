@@ -4,6 +4,9 @@ import { markAllNotificationsRead } from "../actions";
 import { NotificationList } from "../notification-list";
 import styles from "@/components/console.module.css";
 
+// Per-visitor page (session, search query or one-time token): rendered per request, never prerendered.
+export const instant = false;
+
 export const metadata = { title: "Notifications" };
 
 export default async function NotificationsPage() {

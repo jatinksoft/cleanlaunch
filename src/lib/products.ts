@@ -1,9 +1,9 @@
 import "server-only";
 import { cache } from "react";
-import { unstable_cache } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { publicDb } from "@/lib/supabase/public";
-import { TAGS, TTL, productTag } from "@/lib/cache-tags";
+import { TAGS, productTag } from "@/lib/cache-tags";
 import { todayUTC } from "@/lib/format";
 import type { Category, CommentRow, ProductCardData, ProductDetail, ProductStatus } from "@/lib/types";
 
@@ -12,49 +12,47 @@ const CARD_COLUMNS =
   "id, slug, name, tagline, logo_url, upvote_count, comment_count, launch_date, category:categories(slug, name)";
 
 /** Categories change only when an admin edits them: cache for everyone. */
-export const getCategories = unstable_cache(
-  async (): Promise<Category[]> => {
-    const { data, error } = await publicDb.from("categories").select("id, slug, name").order("name");
-    if (error) throw error;
-    return data ?? [];
-  },
-  ["categories:v1"],
-  { tags: [TAGS.catalog], revalidate: TTL.catalog },
-);
+export async function getCategories(): Promise<Category[]> {
+  "use cache";
+  cacheTag(TAGS.catalog);
+  cacheLife("catalog");
+  const { data, error } = await publicDb.from("categories").select("id, slug, name").order("name");
+  if (error) throw error;
+  return data ?? [];
+}
 
 type LaunchOpts = { date?: string; categorySlug?: string; limit?: number };
 
-const launchesQuery = unstable_cache(
-  async (today: string, date: string | null, categorySlug: string | null, limit: number) => {
-    const cols = categorySlug ? CARD_COLUMNS.replace("categories(", "categories!inner(") : CARD_COLUMNS;
-    const run = (select: string) => {
-      let q = publicDb
-        .from("products")
-        .select(select)
-        .eq("status", "approved")
-        .lte("launch_date", today); // scheduled launches stay hidden until their day
-      if (date) q = q.eq("launch_date", date);
-      if (categorySlug) q = q.eq("categories.slug", categorySlug);
-      return q
-        .order("launch_date", { ascending: false, nullsFirst: false })
-        .order("upvote_count", { ascending: false })
-        .limit(limit);
-    };
-    let res = await run(`${cols}, is_premium`);
-    if (res.error?.code === "42703") res = await run(cols); // before migration 0009
-    if (res.error) throw res.error;
-    return (res.data ?? []) as unknown as ProductCardData[];
-  },
-  ["launches:v1"],
-  { tags: [TAGS.board], revalidate: TTL.board },
-);
-
 /** Approved products, best first. `date` limits to one launch day (YYYY-MM-DD). Cached for everyone. */
-export async function getLaunches(opts: LaunchOpts = {}) {
+export async function getLaunches(opts: LaunchOpts = {}): Promise<ProductCardData[]> {
+  "use cache";
+  cacheTag(TAGS.board);
+  cacheLife("board");
   // Inputs become cache keys: only known categories / real dates, so URLs can't mint unbounded entries.
   if (opts.categorySlug && !(await getCategories()).some((c) => c.slug === opts.categorySlug)) return [];
   if (opts.date && !/^\d{4}-\d{2}-\d{2}$/.test(opts.date)) return [];
-  return launchesQuery(todayUTC(), opts.date ?? null, opts.categorySlug ?? null, Math.min(opts.limit ?? 30, 100));
+  const today = todayUTC();
+  const date = opts.date ?? null;
+  const categorySlug = opts.categorySlug ?? null;
+  const limit = Math.min(opts.limit ?? 30, 100);
+  const cols = categorySlug ? CARD_COLUMNS.replace("categories(", "categories!inner(") : CARD_COLUMNS;
+  const run = (select: string) => {
+    let q = publicDb
+      .from("products")
+      .select(select)
+      .eq("status", "approved")
+      .lte("launch_date", today); // scheduled launches stay hidden until their day
+    if (date) q = q.eq("launch_date", date);
+    if (categorySlug) q = q.eq("categories.slug", categorySlug);
+    return q
+      .order("launch_date", { ascending: false, nullsFirst: false })
+      .order("upvote_count", { ascending: false })
+      .limit(limit);
+  };
+  let res = await run(`${cols}, is_premium`);
+  if (res.error?.code === "42703") res = await run(cols); // before migration 0009
+  if (res.error) throw res.error;
+  return (res.data ?? []) as unknown as ProductCardData[];
 }
 
 const DETAIL_EXTRA =
@@ -63,8 +61,12 @@ const DETAIL_EXTRA =
 const DETAIL_BASE = `${CARD_COLUMNS}, description, website_url, status, maker_id, created_at, review_note,
        maker:profiles!products_maker_id_fkey(id, full_name, username, avatar_url)`;
 
+/** Either the cookie-less public client (cacheable) or the visitor's RLS client. */
+export type Db = typeof publicDb;
+const rlsDb = async () => (await createClient()) as unknown as Db;
+
 /** One product by slug. Newest schema first; falls back if migrations 0009 / 0007 aren't applied yet. */
-async function selectProduct(db: typeof publicDb, slug: string, approvedOnly: boolean) {
+export async function selectProduct(db: Db, slug: string, approvedOnly: boolean) {
   const run = (cols: string) => {
     const q = db.from("products").select(cols).eq("slug", slug);
     return (approvedOnly ? q.eq("status", "approved") : q).maybeSingle();
@@ -82,11 +84,16 @@ async function selectProduct(db: typeof publicDb, slug: string, approvedOnly: bo
  * Anything not live (pending, rejected, awaiting a plan) is read through RLS, so only its
  * maker and admins ever see it.
  */
+/** A live product, the same for every visitor. */
+async function getLiveProduct(slug: string) {
+  "use cache";
+  cacheTag(TAGS.board, productTag(slug));
+  cacheLife("board");
+  return selectProduct(publicDb, slug, true);
+}
+
 export const getProductBySlug = cache(async (slug: string) => {
-  const live = await unstable_cache(() => selectProduct(publicDb, slug, true), ["product-detail:v1", slug], {
-    tags: [TAGS.board, productTag(slug)],
-    revalidate: TTL.board,
-  })();
+  const live = await getLiveProduct(slug);
   if (live) return live;
   return selectProduct((await createClient()) as unknown as typeof publicDb, slug, false);
 });
@@ -103,8 +110,8 @@ export async function getMediaBySlug(slug: string) {
   return (data ?? []).map(({ id, url, position }) => ({ id, url, position })) as MediaRow[];
 }
 
-export async function getComments(productId: string) {
-  const supabase = await createClient();
+export async function getComments(productId: string, db?: Db) {
+  const supabase = db ?? (await rlsDb());
   const { data, error } = await supabase
     .from("comments")
     .select("id, body, created_at, user_id, author:profiles!comments_user_id_fkey(full_name, username, avatar_url)")
@@ -189,8 +196,8 @@ export type PublicProfile = {
 const PROFILE_BASE = "id, username, full_name, bio, website, avatar_url, created_at";
 const PROFILE_EXTRA = "headline, location, x_url, linkedin_url, github_url";
 
-async function selectProfile(col: "id" | "username", value: string) {
-  const supabase = await createClient();
+export async function selectProfile(col: "id" | "username", value: string, db?: Db) {
+  const supabase = db ?? (await rlsDb());
   let res = await supabase.from("profiles").select(`${PROFILE_BASE}, ${PROFILE_EXTRA}`).eq(col, value).maybeSingle();
   if (res.error?.code === "42703") res = await supabase.from("profiles").select(PROFILE_BASE).eq(col, value).maybeSingle();
   return (res.data as PublicProfile | null) ?? null;
@@ -206,17 +213,17 @@ export const getProfileByUsername = cache(async (username: string) => {
 });
 
 /** Top-3 weekly finishes for these products (finished weeks only). [] before migration 0012. */
-export async function getWeeklyAwards(productIds: string[]) {
+export async function getWeeklyAwards(productIds: string[], db?: Db) {
   if (productIds.length === 0) return [];
-  const supabase = await createClient();
+  const supabase = db ?? (await rlsDb());
   const { data, error } = await supabase.rpc("weekly_awards", { p_product_ids: productIds });
   if (error) return [];
   return (data ?? []) as { product_id: string; iso_week: string; rank: number }[];
 }
 
 /** Latest public comments by a user, with the product they're on. */
-export async function getCommentsByUser(userId: string, limit = 5) {
-  const supabase = await createClient();
+export async function getCommentsByUser(userId: string, limit = 5, db?: Db) {
+  const supabase = db ?? (await rlsDb());
   const { data } = await supabase
     .from("comments")
     .select("id, body, created_at, product:products!inner(slug, name, logo_url, status)")
@@ -227,8 +234,8 @@ export async function getCommentsByUser(userId: string, limit = 5) {
   return (data ?? []) as unknown as { id: number; body: string; created_at: string; product: { slug: string; name: string; logo_url: string | null } }[];
 }
 
-export async function getApprovedByMaker(makerId: string) {
-  const supabase = await createClient();
+export async function getApprovedByMaker(makerId: string, db?: Db) {
+  const supabase = db ?? (await rlsDb());
   const { data, error } = await supabase
     .from("products")
     .select(CARD_COLUMNS)
@@ -298,8 +305,8 @@ export type ReviewRow = {
 export type MediaRow = { id: string; url: string; position: number };
 
 /** Reviews + screenshots. Empty (not an error) if migration 0006 isn't applied yet. */
-export async function getProductExtras(productId: string) {
-  const supabase = await createClient();
+export async function getProductExtras(productId: string, db?: Db) {
+  const supabase = db ?? (await rlsDb());
   const [reviews, media] = await Promise.all([
     supabase
       .from("reviews")
@@ -318,25 +325,35 @@ export async function getProductExtras(productId: string) {
 
 /** Same-category products (falls back to top products) for "Similar products". Never throws. */
 /** Top products per category, shared by every product page in that category. */
-const topInCategory = unstable_cache(
-  async (categorySlug: string | null, today: string, size: number) => {
-    let q = publicDb
-      .from("products")
-      .select(categorySlug ? CARD_COLUMNS.replace("categories(", "categories!inner(") : CARD_COLUMNS)
-      .eq("status", "approved")
-      .lte("launch_date", today);
-    if (categorySlug) q = q.eq("categories.slug", categorySlug);
-    const { data, error } = await q.order("upvote_count", { ascending: false }).limit(size);
-    if (error) throw error;
-    return (data ?? []) as unknown as ProductCardData[];
-  },
-  ["top-in-category:v1"],
-  { tags: [TAGS.board], revalidate: TTL.catalog },
-);
+async function topInCategory(categorySlug: string | null, size: number): Promise<ProductCardData[]> {
+  "use cache";
+  cacheTag(TAGS.board);
+  cacheLife("catalog");
+  const today = todayUTC();
+  let q = publicDb
+    .from("products")
+    .select(categorySlug ? CARD_COLUMNS.replace("categories(", "categories!inner(") : CARD_COLUMNS)
+    .eq("status", "approved")
+    .lte("launch_date", today);
+  if (categorySlug) q = q.eq("categories.slug", categorySlug);
+  const { data, error } = await q.order("upvote_count", { ascending: false }).limit(size);
+  if (error) throw error;
+  return (data ?? []) as unknown as ProductCardData[];
+}
 
 export async function getSimilarProducts(productId: string, categorySlug: string | null | undefined, limit = 4) {
   // Fetch one extra so the current product can be dropped without a per-product cache entry.
-  const top = await topInCategory(categorySlug ?? null, todayUTC(), limit + 1).catch(() => []);
+  const top = await topInCategory(categorySlug ?? null, limit + 1).catch(() => []);
   return top.filter((p) => p.id !== productId).slice(0, limit);
 }
 
+
+/**
+ * Product ids the signed-in user has upvoted (PK index scan on user_id). Seeds the client viewer
+ * store so CDN-cached pages can show the right upvote state without per-page queries.
+ */
+export async function getMyUpvotedIds(userId: string): Promise<string[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("upvotes").select("product_id").eq("user_id", userId).limit(2000);
+  return (data ?? []).map((r) => r.product_id as string);
+}

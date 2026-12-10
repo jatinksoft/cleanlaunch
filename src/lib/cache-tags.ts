@@ -9,8 +9,10 @@
  */
 export const TAGS = { board: "board", catalog: "catalog", ads: "ads", pricing: "pricing", settings: "settings" } as const;
 
-/** Seconds a cached entry may live before a background refresh (safety net on top of tags). */
-export const TTL = { board: 60, catalog: 300, ads: 300, pricing: 3600, settings: 3600 } as const;
+/** Background-refresh safety nets live in next.config.ts cacheLife profiles: board (1 min), catalog (5 min); pricing and settings use "hours". */
 
 /** Per-product tag for the cached public product detail. Use revalidateProduct() in server actions. */
 export const productTag = (slug: string) => `product:${slug}`;
+
+/** Per-user tag for a public profile page (their recent comments). */
+export const userTag = (id: string) => `user:${id}`;

@@ -8,6 +8,9 @@ import { updateEmailPrefs } from "./actions";
 import shell from "@/components/console.module.css";
 import styles from "./settings.module.css";
 
+// Per-visitor page (session, search query or one-time token): rendered per request, never prerendered.
+export const instant = false;
+
 export const metadata: Metadata = { title: "Profile & settings", robots: { index: false } };
 
 type SettingsRow = {

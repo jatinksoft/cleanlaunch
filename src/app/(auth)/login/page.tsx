@@ -6,6 +6,9 @@ import { login } from "../actions";
 import { safeRedirect } from "@/lib/safe-redirect";
 import styles from "../auth.module.css";
 
+// Per-visitor page (session, search query or one-time token): rendered per request, never prerendered.
+export const instant = false;
+
 export const metadata: Metadata = { title: "Log in", robots: { index: false } };
 
 const ERRORS: Record<string, string> = {

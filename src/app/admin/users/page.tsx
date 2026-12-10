@@ -5,6 +5,9 @@ import { timeAgo, initials } from "@/lib/format";
 import { setUserBan } from "../actions";
 import styles from "@/components/console.module.css";
 
+// Per-visitor page (session, search query or one-time token): rendered per request, never prerendered.
+export const instant = false;
+
 export const metadata = { title: "Users" };
 
 export default async function AdminUsersPage({ searchParams }: PageProps<"/admin/users">) {

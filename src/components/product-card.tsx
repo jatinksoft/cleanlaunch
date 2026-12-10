@@ -8,8 +8,9 @@ import { Icon, IconTile, type IconName } from "@/components/icon";
 type Props = {
   product: ProductCardData;
   rank?: number;
-  upvoted: boolean;
-  isAuthed: boolean;
+  /** Omit on cached pages: the button then reads the signed-in viewer. */
+  upvoted?: boolean;
+  isAuthed?: boolean;
 };
 
 export function ProductCard({ product: p, rank, upvoted, isAuthed }: Props) {
@@ -25,7 +26,7 @@ export function ProductCard({ product: p, rank, upvoted, isAuthed }: Props) {
         <p className={styles.tagline}>{p.tagline}</p>
         <div className={styles.meta}>
           {p.category && (
-            <Link href={`/launches?category=${p.category.slug}`} className={styles.tag}>{p.category.name}</Link>
+            <Link href={`/launches/${p.category.slug}`} className={styles.tag}>{p.category.name}</Link>
           )}
           <span className="with-icon" style={{ gap: 4 }}><Icon name="message" size={14} />{p.comment_count}</span>
         </div>

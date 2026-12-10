@@ -5,6 +5,9 @@ import { getCategories } from "@/lib/products";
 import { getSiteSettings } from "@/lib/site-settings";
 import { SubmitForm } from "./submit-form";
 
+// Per-visitor page (session, search query or one-time token): rendered per request, never prerendered.
+export const instant = false;
+
 export const metadata: Metadata = { title: "Launch your product", robots: { index: false } };
 
 export default async function SubmitPage() {

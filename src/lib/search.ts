@@ -1,7 +1,7 @@
 import "server-only";
-import { unstable_cache } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import { publicDb } from "@/lib/supabase/public";
-import { TAGS, TTL } from "@/lib/cache-tags";
+import { TAGS } from "@/lib/cache-tags";
 
 export type SearchHit = { slug: string; name: string; tagline: string; logo_url: string | null; upvote_count: number };
 
@@ -14,22 +14,21 @@ export function searchTerm(q: string) {
  * Instant-search suggestions (header palette). Public data only, so it is cached across
  * visitors per term and expired with the launch board. Backed by trigram indexes (migration 0021).
  */
-export const searchSuggestions = unstable_cache(
-  async (term: string): Promise<SearchHit[]> => {
-    if (term.length < 2) return [];
-    const { data, error } = await publicDb
-      .from("products")
-      .select("slug, name, tagline, logo_url, upvote_count")
-      .eq("status", "approved")
-      .or(`name.ilike.%${term}%,tagline.ilike.%${term}%`)
-      .order("upvote_count", { ascending: false })
-      .limit(8);
-    if (error) {
-      console.error("[search.suggest]", error.code, error.message);
-      return [];
-    }
-    return (data ?? []) as SearchHit[];
-  },
-  ["search-suggest:v1"],
-  { tags: [TAGS.board], revalidate: TTL.board },
-);
+export async function searchSuggestions(term: string): Promise<SearchHit[]> {
+  "use cache";
+  cacheTag(TAGS.board);
+  cacheLife("board");
+  if (term.length < 2) return [];
+  const { data, error } = await publicDb
+    .from("products")
+    .select("slug, name, tagline, logo_url, upvote_count")
+    .eq("status", "approved")
+    .or(`name.ilike.%${term}%,tagline.ilike.%${term}%`)
+    .order("upvote_count", { ascending: false })
+    .limit(8);
+  if (error) {
+    console.error("[search.suggest]", error.code, error.message);
+    return [];
+  }
+  return (data ?? []) as SearchHit[];
+}

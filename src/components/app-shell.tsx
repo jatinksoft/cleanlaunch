@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { getUser } from "@/lib/auth";
-import { getProfileRole } from "@/lib/products";
+import { cacheLife, cacheTag } from "next/cache";
+import { TAGS } from "@/lib/cache-tags";
 import { getCategoriesWithCounts, getPublicStats, getUpcoming } from "@/lib/home";
 import { getActiveAd, getLastWeeksBest, getWeekBoard } from "@/lib/promo";
 import { currentWeek } from "@/lib/weeks";
@@ -9,19 +9,20 @@ import { getPricing } from "@/lib/plans";
 import { formatMoney } from "@/lib/format";
 import { Icon } from "@/components/icon";
 import { ShellNav, type ShellLink } from "@/components/shell-nav";
+import { WorkspaceNav } from "@/components/workspace-nav";
+import { GuestOnly } from "@/components/viewer";
 import { ProductLogo } from "@/components/product-logo";
 import styles from "./app-shell.module.css";
 
 /**
- * Three-column layout for browsing pages: left = navigation + categories,
- * centre = content, right = sponsor + hall of fame. Below 1200px the left
- * column hides (header nav takes over); below 960px it is one column.
+ * Everything the rails show, shared by every visitor: one cached entry, one parallel round on refresh.
+ * Votes, approvals, ads and pricing edits expire it through their tags.
  */
-export async function AppShell({ children }: { children: React.ReactNode }) {
-  const user = await getUser();
-  // One parallel round; every public query here is tag-cached.
-  const [role, ad, best, cats, live, pricing, stats, upcoming] = await Promise.all([
-    user ? getProfileRole(user.id).then((r) => r?.role) : Promise.resolve(undefined),
+async function getShellData() {
+  "use cache";
+  cacheTag(TAGS.board, TAGS.ads, TAGS.catalog, TAGS.pricing);
+  cacheLife("board");
+  const [ad, best, cats, live, pricing, stats, upcoming] = await Promise.all([
     getActiveAd("sidebar"),
     getLastWeeksBest().catch(() => []),
     getCategoriesWithCounts().catch(() => []),
@@ -30,6 +31,19 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
     getPublicStats().catch(() => null),
     getUpcoming(4).catch(() => []),
   ]);
+  return { ad, best, cats, live, pricing, stats, upcoming };
+}
+
+/**
+ * Three-column layout for browsing pages: left = navigation + categories,
+ * centre = content, right = sponsor + hall of fame. Below 1200px the left
+ * column hides (header nav takes over); below 960px it is one column.
+ *
+ * The rails come from cached, public data, so they are part of every page's prerendered shell.
+ * Per-user parts (Workspace links, the join card) read the client viewer store.
+ */
+export async function AppShell({ children }: { children: React.ReactNode }) {
+  const { ad, best, cats, live, pricing, stats, upcoming } = await getShellData();
   const sidebarPlan = pricing.ads.sidebar;
   // Real listed products orbit the logo (this week's board first, then last week's best).
   const orbiters = [...live, ...best].filter((p, i, a) => a.findIndex((q) => q.id === p.id) === i).slice(0, 5);
@@ -41,24 +55,17 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/explore", label: "Explore", icon: "compass" },
     { href: "/pricing", label: "Pricing", icon: "tag" },
   ];
-  const workspace: ShellLink[] = [
-    { href: "/dashboard", label: "Dashboard", icon: "chart" },
-    { href: "/dashboard/products", label: "My products", icon: "box" },
-    { href: "/dashboard/notifications", label: "Notifications", icon: "bell" },
-    ...(role === "admin" ? [{ href: "/admin", label: "Admin console", icon: "shield" as const }] : []),
-  ];
 
   return (
     <div className={`container ${styles.shell}`} data-shell>
       <aside className={styles.left} aria-label="Site navigation">
         <Link href="/submit" className={`btn btn-primary btn-block ${styles.launchBtn}`}><Icon name="plus" size={16} />Launch a product</Link>
         <ShellNav title="Discover" items={explore} className={styles.nav} />
-        {user && <ShellNav title="Workspace" items={workspace} className={styles.nav} />}
         {topCats.length > 0 && (
           <nav className={styles.nav} aria-label="Top categories">
             <p>Top categories</p>
             {topCats.map((c) => (
-              <Link key={c.id} href={`/launches?category=${c.slug}`}><span className={styles.hash}>#</span><span>{c.name}</span><em>{c.count}</em></Link>
+              <Link key={c.id} href={`/launches/${c.slug}`}><span className={styles.hash}>#</span><span>{c.name}</span><em>{c.count}</em></Link>
             ))}
           </nav>
         )}
@@ -80,6 +87,8 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
           </section>
         )}
         {best.length === 0 && upcoming.length > 0 && <UpcomingList items={upcoming} />}
+        {/* Signed-in links appear after the session loads; kept below the public lists so nothing above them shifts. */}
+        <WorkspaceNav className={styles.nav} />
         <p className={styles.kbd}>Press <kbd>/</kbd> to search</p>
       </aside>
 
@@ -103,14 +112,13 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
         )}
 
-
-        {!user && (
+        <GuestOnly defer>
           <div className={styles.join}>
             <strong>Built something?</strong>
             <p className="muted">Create a free account to launch, upvote and review.</p>
             <Link href="/signup" className="btn btn-primary btn-sm btn-block">Create account</Link>
           </div>
-        )}
+        </GuestOnly>
 
         <div className={styles.railStick}>
         {best.length > 0 && upcoming.length > 0 ? (

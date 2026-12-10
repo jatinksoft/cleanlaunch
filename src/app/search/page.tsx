@@ -4,6 +4,9 @@ import { getUser } from "@/lib/auth";
 import { getUpvotedIds, searchProducts } from "@/lib/products";
 import { EmptyState, ProductCard, ProductList } from "@/components/product-card";
 
+// Per-visitor page (session, search query or one-time token): rendered per request, never prerendered.
+export const instant = false;
+
 export const metadata: Metadata = { title: "Search", robots: { index: false } };
 
 export default async function SearchPage({ searchParams }: PageProps<"/search">) {

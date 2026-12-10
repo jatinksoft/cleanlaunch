@@ -6,6 +6,9 @@ import { Icon } from "@/components/icon";
 import { OnboardingForm } from "./onboarding-form";
 import styles from "./welcome.module.css";
 
+// Per-visitor page (session, search query or one-time token): rendered per request, never prerendered.
+export const instant = false;
+
 export const metadata: Metadata = { title: "Set up your account", robots: { index: false } };
 
 export default async function WelcomePage({ searchParams }: PageProps<"/welcome">) {
