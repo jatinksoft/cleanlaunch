@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { revalidatePath, updateTag } from "next/cache";
+import { revalidateProduct } from "@/lib/revalidate";
 import { TAGS } from "@/lib/cache-tags";
 import { createClient } from "@/lib/supabase/server";
 import { getProfileRole } from "@/lib/products";
@@ -182,7 +183,7 @@ export async function updateProduct(productId: string, _prev: ActionState, formD
   if (resubmit) {
     alertAdmin("admin-resubmitted", { PRODUCT: parsed.data.name, REVIEW_URL: "/admin/review" });
   }
-  revalidatePath(`/p/${current.slug}`);
+  revalidateProduct(current.slug);
   revalidatePath("/dashboard", "layout");
   revalidatePath("/admin", "layout");
   redirect(resubmit ? "/dashboard?resubmitted=1" : `/p/${current.slug}?saved=1`);
@@ -235,7 +236,7 @@ export async function addComment(_prev: ActionState, formData: FormData): Promis
   }
 
   const slug = formData.get("slug");
-  if (typeof slug === "string") revalidatePath(`/p/${slug}`);
+  if (typeof slug === "string") revalidateProduct(slug);
 
   const [{ data: product }, { data: me }] = await Promise.all([
     supabase.from("products").select("name, slug, maker_id").eq("id", parsed.data.product_id).maybeSingle(),
@@ -282,5 +283,5 @@ export async function deleteComment(formData: FormData) {
   if (!id.success) return;
   const supabase = await createClient();
   await supabase.from("comments").delete().eq("id", id.data); // RLS: own comment or admin
-  if (typeof slug === "string") revalidatePath(`/p/${slug}`);
+  if (typeof slug === "string") revalidateProduct(slug);
 }

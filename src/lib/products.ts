@@ -3,7 +3,7 @@ import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { publicDb } from "@/lib/supabase/public";
-import { TAGS, TTL } from "@/lib/cache-tags";
+import { TAGS, TTL, productTag } from "@/lib/cache-tags";
 import { todayUTC } from "@/lib/format";
 import type { Category, CommentRow, ProductCardData, ProductDetail, ProductStatus } from "@/lib/types";
 
@@ -60,17 +60,48 @@ export async function getLaunches(opts: LaunchOpts = {}) {
 const DETAIL_EXTRA =
   "problem, audience, features, pricing_model, pricing_note, platforms, tags, video_url, x_url, linkedin_url, github_url, maker_comment, preferred_launch_date";
 
-export const getProductBySlug = cache(async (slug: string) => {
-  const supabase = await createClient();
-  const base = `${CARD_COLUMNS}, description, website_url, status, maker_id, created_at, review_note,
+const DETAIL_BASE = `${CARD_COLUMNS}, description, website_url, status, maker_id, created_at, review_note,
        maker:profiles!products_maker_id_fkey(id, full_name, username, avatar_url)`;
-  // Newest schema first; fall back gracefully if migrations 0009 / 0007 aren't applied yet.
-  let res = await supabase.from("products").select(`${base}, ${DETAIL_EXTRA}, is_premium`).eq("slug", slug).maybeSingle();
-  if (res.error?.code === "42703") res = await supabase.from("products").select(`${base}, ${DETAIL_EXTRA}`).eq("slug", slug).maybeSingle();
-  if (res.error?.code === "42703") res = await supabase.from("products").select(base).eq("slug", slug).maybeSingle();
+
+/** One product by slug. Newest schema first; falls back if migrations 0009 / 0007 aren't applied yet. */
+async function selectProduct(db: typeof publicDb, slug: string, approvedOnly: boolean) {
+  const run = (cols: string) => {
+    const q = db.from("products").select(cols).eq("slug", slug);
+    return (approvedOnly ? q.eq("status", "approved") : q).maybeSingle();
+  };
+  let res = await run(`${DETAIL_BASE}, ${DETAIL_EXTRA}, is_premium`);
+  if (res.error?.code === "42703") res = await run(`${DETAIL_BASE}, ${DETAIL_EXTRA}`);
+  if (res.error?.code === "42703") res = await run(DETAIL_BASE);
   if (res.error) throw res.error;
   return res.data as unknown as ProductDetail | null;
+}
+
+/**
+ * Live products come from the shared cache (same data for every visitor); edits, comments,
+ * reviews and moderation clear it via revalidateProduct(), votes and payments via the board tag.
+ * Anything not live (pending, rejected, awaiting a plan) is read through RLS, so only its
+ * maker and admins ever see it.
+ */
+export const getProductBySlug = cache(async (slug: string) => {
+  const live = await unstable_cache(() => selectProduct(publicDb, slug, true), ["product-detail:v1", slug], {
+    tags: [TAGS.board, productTag(slug)],
+    revalidate: TTL.board,
+  })();
+  if (live) return live;
+  return selectProduct((await createClient()) as unknown as typeof publicDb, slug, false);
 });
+
+/** Screenshots of a product the current user can see (RLS), looked up by slug in one round trip. */
+export async function getMediaBySlug(slug: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("product_media")
+    .select("id, url, position, product:products!inner(slug)")
+    .eq("product.slug", slug)
+    .order("position");
+  if (error && error.code !== "42P01") console.error("[media]", error.message);
+  return (data ?? []).map(({ id, url, position }) => ({ id, url, position })) as MediaRow[];
+}
 
 export async function getComments(productId: string) {
   const supabase = await createClient();

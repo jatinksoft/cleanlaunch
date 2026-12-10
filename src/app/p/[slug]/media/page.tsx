@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { getProductBySlug, getProductExtras } from "@/lib/products";
+import { getMediaBySlug, getProductBySlug } from "@/lib/products";
 import { Icon } from "@/components/icon";
 import { deleteScreenshot } from "../extras-actions";
 import { MediaUpload } from "./media-upload";
@@ -13,17 +13,16 @@ export const metadata: Metadata = { title: "Screenshots", robots: { index: false
 
 export default async function MediaPage({ params }: PageProps<"/p/[slug]/media">) {
   const { slug } = await params;
-  const user = await requireUser(`/p/${slug}/media`);
-  const product = await getProductBySlug(slug);
+  // One round trip: auth, product and screenshots load together.
+  const [user, product, media] = await Promise.all([requireUser(`/p/${slug}/media`), getProductBySlug(slug), getMediaBySlug(slug)]);
   if (!product || product.maker_id !== user.id) notFound();
-  const { media } = await getProductExtras(product.id);
 
   return (
     <div className="container page" style={{ maxWidth: 880 }}>
       <Link href={`/p/${slug}`} className="muted with-icon" style={{ fontSize: "var(--text-sm)" }}><Icon name="arrowLeft" size={14} />Back to {product.name}</Link>
       <div className="page-head">
         <h1>Screenshots</h1>
-        <p className="muted">Show people what your product looks like. Up to 6 images, PNG/JPG/WebP, max 1.9 MB each. 16:10 works best.</p>
+        <p className="muted">Show people what your product looks like. Up to 6 images, PNG/JPG/WebP. Large images are compressed automatically. 16:10 works best.</p>
       </div>
       {media.length < 6 && <MediaUpload productId={product.id} slug={slug} />}
       {media.length > 0 ? (

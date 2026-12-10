@@ -11,3 +11,6 @@ export const TAGS = { board: "board", catalog: "catalog", ads: "ads", pricing: "
 
 /** Seconds a cached entry may live before a background refresh (safety net on top of tags). */
 export const TTL = { board: 60, catalog: 300, ads: 300, pricing: 3600, settings: 3600 } as const;
+
+/** Per-product tag for the cached public product detail. Use revalidateProduct() in server actions. */
+export const productTag = (slug: string) => `product:${slug}`;

@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { revalidatePath, updateTag } from "next/cache";
+import { revalidateProduct } from "@/lib/revalidate";
 import { requireAdmin, getNextInQueue } from "@/lib/admin";
 import { createClient } from "@/lib/supabase/server";
 import { todayUTC } from "@/lib/format";
@@ -32,7 +33,7 @@ function revalidateEverywhere(slug?: string) {
   updateTag(TAGS.ads);
   revalidatePath("/admin", "layout");
   revalidatePath("/", "layout");
-  if (slug) revalidatePath(`/p/${slug}`);
+  if (slug) revalidateProduct(slug);
 }
 
 // ------------------------------------------------------------------ review
@@ -233,7 +234,7 @@ export async function messageMaker(formData: FormData) {
     { template: "team-message", vars: { PRODUCT: product.name, MESSAGE: parsed.data.message, EDIT_URL: `/p/${product.slug}/edit` } },
   );
   await audit(supabase, admin.id, { action: "product.message", target_type: "product", target_id: product.id, target_label: product.name, note: parsed.data.message });
-  revalidatePath(`/p/${product.slug}`);
+  revalidateProduct(product.slug);
   redirect(`/p/${product.slug}?admin=sent`);
 }
 

@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { revalidateProduct } from "@/lib/revalidate";
 import { getUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { reviewSchema, validateLogo } from "@/lib/validation/product";
@@ -32,7 +33,7 @@ export async function saveReview(_prev: ActionState, formData: FormData): Promis
     console.error("[review.save]", error.code, error.message);
     return { error: "Could not save your review.", values };
   }
-  if (slugOk(slug)) revalidatePath(`/p/${slug}`);
+  if (slugOk(slug)) revalidateProduct(slug);
   return { success: "Thanks! Your review is live.", values };
 }
 
@@ -44,7 +45,7 @@ export async function deleteReview(formData: FormData) {
   if (!id.success) return;
   const supabase = await createClient();
   await supabase.from("reviews").delete().eq("id", id.data); // RLS: own or admin
-  if (slugOk(slug)) revalidatePath(`/p/${slug}`);
+  if (slugOk(slug)) revalidateProduct(slug);
 }
 
 // ---------------------------------------------------------------- screenshots
@@ -82,7 +83,7 @@ export async function uploadScreenshot(_prev: ActionState, formData: FormData): 
     console.error("[media.insert]", error.code, error.message);
     return { error: "Could not save the screenshot." };
   }
-  revalidatePath(`/p/${slug}`);
+  revalidateProduct(slug);
   revalidatePath(`/p/${slug}/media`);
   return { success: "Screenshot added." };
 }
@@ -99,6 +100,6 @@ export async function deleteScreenshot(formData: FormData) {
   if (data?.url?.includes(marker)) {
     await supabase.storage.from("product-logos").remove([data.url.split(marker)[1]]);
   }
-  revalidatePath(`/p/${slug}`);
+  revalidateProduct(slug);
   revalidatePath(`/p/${slug}/media`);
 }
