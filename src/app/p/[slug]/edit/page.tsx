@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getProfileRole } from "@/lib/products";
-import { getCategories, getProductBySlug } from "@/lib/products";
+import { getCategories, getMediaBySlug, getProductBySlug } from "@/lib/products";
 import { updateProduct } from "@/app/products/actions";
 import { SubmitForm } from "@/app/submit/submit-form";
 import { Icon } from "@/components/icon";
@@ -13,10 +13,11 @@ export const instant = false;
 
 export const metadata: Metadata = { title: "Edit product", robots: { index: false } };
 
-export default async function EditProductPage({ params }: PageProps<"/p/[slug]/edit">) {
-  const { slug } = await params;
+export default async function EditProductPage({ params, searchParams }: PageProps<"/p/[slug]/edit">) {
+  const [{ slug }, { step }] = await Promise.all([params, searchParams]);
   const user = await requireUser(`/p/${slug}/edit`);
-  const [product, categories] = await Promise.all([getProductBySlug(slug), getCategories()]);
+  // One round trip: product, categories and screenshots load together.
+  const [product, categories, media] = await Promise.all([getProductBySlug(slug), getCategories(), getMediaBySlug(slug)]);
   const isAdmin = product && product.maker_id !== user.id ? (await getProfileRole(user.id))?.role === "admin" : false;
   if (!product || (product.maker_id !== user.id && !isAdmin)) notFound();
 
@@ -34,6 +35,8 @@ export default async function EditProductPage({ params }: PageProps<"/p/[slug]/e
       <SubmitForm
         categories={categories}
         onSubmit={updateProduct.bind(null, product.id)}
+        screenshots={product.maker_id === user.id ? media.map((m) => m.url) : undefined}
+        startStep={step === "media" ? 2 : 0}
         submitLabel={product.status === "rejected" ? "Save & resubmit" : "Save changes"}
         initial={{
           name: product.name,

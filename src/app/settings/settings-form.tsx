@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import type { ActionState } from "@/app/products/actions";
 import { Icon, type IconName } from "@/components/icon";
+import { AvatarField } from "@/components/avatar-field";
 import { updateProfile } from "./actions";
 import styles from "./settings.module.css";
 
@@ -18,7 +19,7 @@ const LINKS = [
   ["github_url", "GitHub", "https://github.com/yourname", "github"],
 ] as const;
 
-export function SettingsForm({ initial }: { initial: Values }) {
+export function SettingsForm({ initial, avatar }: { initial: Values; avatar: string | null }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(updateProfile, {});
   const fe = state.fieldErrors ?? {};
   const v = (state.values as Values | undefined) ?? initial;
@@ -33,6 +34,8 @@ export function SettingsForm({ initial }: { initial: Values }) {
           <p className="muted">Shown on your profile page and next to your launches.</p>
         </div>
       </header>
+
+      <AvatarField name={initial.full_name || initial.username} initial={avatar} />
 
       <div className={styles.grid}>
         <div className="field">

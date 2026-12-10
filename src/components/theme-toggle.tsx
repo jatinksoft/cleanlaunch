@@ -6,7 +6,7 @@ import { Icon } from "@/components/icon";
 export function ThemeToggle({ className }: { className?: string }) {
   function toggle() {
     const root = document.documentElement;
-    const current = root.dataset.theme ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    const current = root.dataset.theme === "dark" ? "dark" : "light"; // light is the default
     const next = current === "dark" ? "light" : "dark";
     root.dataset.theme = next;
     try { localStorage.setItem("theme", next); } catch {}

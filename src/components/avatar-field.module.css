@@ -1,0 +1,18 @@
+.row { display: flex; gap: var(--space-4); align-items: center; }
+.photo { position: relative; flex-shrink: 0; width: 72px; height: 72px; border-radius: 50%; box-shadow: 0 0 0 1px var(--border); }
+.photo[data-busy] img { opacity: 0.55; }
+.spinner {
+  position: absolute; inset: 0; margin: auto; width: 24px; height: 24px; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--brand) 30%, transparent); border-top-color: var(--brand);
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+.body { display: grid; gap: 2px; min-width: 0; }
+.body strong { font-size: var(--text-sm); }
+.body small { font-size: var(--text-xs); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+.actions label[aria-disabled] { opacity: 0.6; pointer-events: none; }
+.status { font-size: var(--text-xs); min-height: 1em; }
+.status[data-tone="ok"] { color: var(--success, #16a34a); }
+.status[data-tone="error"] { color: var(--danger, #dc2626); }

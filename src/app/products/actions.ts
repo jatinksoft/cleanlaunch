@@ -25,6 +25,43 @@ function ownScreenshots(formData: FormData, userId: string) {
     .slice(0, 6);
 }
 
+/**
+ * Makes the product's screenshots match the form: removed ones are deleted (row + file), new
+ * ones inserted, order saved. Only already-saved URLs or fresh uploads in the maker's own folder
+ * are accepted. Deletes run first so the 6-per-product trigger never trips mid-update.
+ */
+async function syncScreenshots(supabase: Awaited<ReturnType<typeof createClient>>, productId: string, userId: string, formData: FormData) {
+  const { data: saved, error: readErr } = await supabase.from("product_media").select("id, url, position").eq("product_id", productId);
+  if (readErr) return "Could not save screenshots.";
+  const byUrl = new Map((saved ?? []).map((m) => [m.url, m]));
+  const fresh = new Set(ownScreenshots(formData, userId));
+  const wanted = [...new Set(formData.getAll("screenshots").map(String))].filter((u) => byUrl.has(u) || fresh.has(u)).slice(0, 6);
+  const keep = new Set(wanted);
+  const removed = (saved ?? []).filter((m) => !keep.has(m.url));
+  if (removed.length) {
+    const { error } = await supabase.from("product_media").delete().in("id", removed.map((m) => m.id));
+    if (error) return "Could not remove screenshots.";
+    const marker = `/product-logos/${userId}/media/`;
+    const paths = removed.filter((m) => m.url.includes(marker)).map((m) => m.url.split("/product-logos/")[1]);
+    if (paths.length) await supabase.storage.from("product-logos").remove(paths);
+  }
+  const moved = wanted.flatMap((url, position) => {
+    const row = byUrl.get(url);
+    return row && row.position !== position ? [{ id: row.id, position }] : [];
+  });
+  const added = wanted.flatMap((url, position) => (byUrl.has(url) ? [] : [{ product_id: productId, url, position }]));
+  const results = await Promise.all([
+    ...moved.map((m) => supabase.from("product_media").update({ position: m.position }).eq("id", m.id)),
+    ...(added.length ? [supabase.from("product_media").insert(added)] : []),
+  ]);
+  const failed = results.find((r) => r.error);
+  if (failed?.error) {
+    console.error("[product.media.sync]", failed.error.code, failed.error.message);
+    return failed.error.message.includes("Max 6") ? "You can add up to 6 screenshots." : "Could not save screenshots.";
+  }
+  return null;
+}
+
 export type ActionState = {
   error?: string;
   success?: string;
@@ -163,6 +200,12 @@ export async function updateProduct(productId: string, _prev: ActionState, formD
     return fail({ error: "Could not save changes." });
   }
 
+  // Screenshots edited in the form (maker only; storage + media RLS are maker-scoped).
+  if (isOwner && formData.has("screenshots_sync")) {
+    const mediaError = await syncScreenshots(supabase, productId, user.id, formData);
+    if (mediaError) return fail({ error: mediaError });
+  }
+
   if (isAdmin) {
     await notifyUser(
       current.maker_id,
@@ -191,24 +234,22 @@ export async function updateProduct(productId: string, _prev: ActionState, formD
 }
 
 // ---------------------------------------------------------------- upvote
-export async function toggleUpvote(productId: string): Promise<{ ok: boolean; error?: string }> {
-  if (!z.uuid().safeParse(productId).success) return { ok: false, error: "Invalid product" };
+/**
+ * Sets the viewer's vote to the state they saw on screen (`on`), never a blind toggle: a stale
+ * page, a second tab or a double click can never flip a vote the wrong way or count twice.
+ * The (user_id, product_id) primary key and the count trigger keep the total exact either way.
+ */
+export async function toggleUpvote(productId: string, on: boolean): Promise<{ ok: boolean; error?: string }> {
+  if (!z.uuid().safeParse(productId).success || typeof on !== "boolean") return { ok: false, error: "Invalid product" };
   const user = await getUser();
   if (!user) return { ok: false, error: "auth" };
 
   const supabase = await createClient();
-  const { data: existing } = await supabase
-    .from("upvotes")
-    .select("product_id")
-    .eq("user_id", user.id)
-    .eq("product_id", productId)
-    .maybeSingle();
+  const { error } = on
+    ? await supabase.from("upvotes").insert({ user_id: user.id, product_id: productId })
+    : await supabase.from("upvotes").delete().eq("user_id", user.id).eq("product_id", productId);
 
-  const { error } = existing
-    ? await supabase.from("upvotes").delete().eq("user_id", user.id).eq("product_id", productId)
-    : await supabase.from("upvotes").insert({ user_id: user.id, product_id: productId });
-
-  // 23505 = double click raced an insert; the vote exists, which is what the user wanted.
+  // 23505 = the vote already exists (other tab, double click): that is the state the user wanted.
   if (error?.code === "P0001") return { ok: false, error: "You're voting too fast. Take a short break." };
   if (error && error.code !== "23505") {
     console.error("[upvote]", error.code);

@@ -14,12 +14,12 @@ export const instant = false;
 export const metadata: Metadata = { title: "Profile & settings", robots: { index: false } };
 
 type SettingsRow = {
-  full_name: string | null; username: string | null; bio: string | null; website: string | null;
+  full_name: string | null; username: string | null; bio: string | null; website: string | null; avatar_url: string | null;
   headline?: string | null; location?: string | null; x_url?: string | null; linkedin_url?: string | null; github_url?: string | null;
   email_activity?: boolean | null;
 };
 
-const BASE = "full_name, username, bio, website";
+const BASE = "full_name, username, bio, website, avatar_url";
 const EXTRA = "headline, location, x_url, linkedin_url, github_url, email_activity";
 
 /** Everything this page needs in ONE query (falls back to the basic columns on an older database). */
@@ -48,6 +48,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
 
       <div className={styles.wrap}>
         <SettingsForm
+          avatar={p?.avatar_url ?? null}
           initial={{
             full_name: p?.full_name ?? "",
             username: p?.username ?? "",

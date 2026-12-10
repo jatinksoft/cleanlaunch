@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { getUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { profileSchema } from "@/lib/validation/profile";
+import { env } from "@/lib/env";
 import type { ActionState } from "@/app/products/actions";
 
 export async function updateProfile(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -47,4 +48,31 @@ export async function updateEmailPrefs(formData: FormData) {
   if (error) console.error("[prefs]", error.code, error.message);
   revalidatePath("/settings");
   redirect(`/settings?email=${error ? "error" : "saved"}#email`);
+}
+
+/**
+ * Saves (or clears) the profile photo. The browser has already uploaded it to the user's own
+ * `avatar/` folder (storage RLS); only such a URL is accepted. The previous photo is deleted
+ * when it lived in that folder (OAuth photos from Google/GitHub are left alone).
+ */
+export async function setAvatar(url: string | null): Promise<{ ok: boolean; error?: string }> {
+  const user = await getUser();
+  if (!user) return { ok: false, error: "Please sign in again." };
+  const folder = `${env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/product-logos/${user.id}/avatar/`;
+  if (url !== null && !(url.startsWith(folder) && /^[0-9a-f-]{36}\.(webp|png|jpg)$/.test(url.slice(folder.length)))) {
+    return { ok: false, error: "Invalid image." };
+  }
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("profiles").select("avatar_url").eq("id", user.id).maybeSingle();
+  const { error } = await supabase.from("profiles").update({ avatar_url: url }).eq("id", user.id); // RLS: own row only
+  if (error) {
+    console.error("[profile.avatar]", error.code, error.message);
+    return { ok: false, error: "Could not save your photo." };
+  }
+  const old = before?.avatar_url;
+  if (old && old !== url && old.startsWith(folder)) {
+    await supabase.storage.from("product-logos").remove([old.split("/product-logos/")[1]]);
+  }
+  revalidatePath("/", "layout"); // header, profile, comments, product pages show the photo
+  return { ok: true };
 }

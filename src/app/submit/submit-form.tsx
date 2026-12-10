@@ -81,13 +81,17 @@ type Props = {
   /** Defaults to creating a new product. Pass a bound update action to edit. */
   onSubmit?: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   initial?: ProductFormInitial;
+  /** Saved screenshot URLs (edit form, maker only). Omit to hide screenshot editing. */
+  screenshots?: string[];
+  /** Step to open on (e.g. 2 = Details, where screenshots live). */
+  startStep?: number;
   submitLabel?: string;
 };
 
-export function SubmitForm({ categories, onSubmit = submitProduct, initial, submitLabel = "Submit for review" }: Props) {
+export function SubmitForm({ categories, onSubmit = submitProduct, initial, screenshots, startStep = 0, submitLabel = "Submit for review" }: Props) {
   const isNew = !initial;
   const [data, setData] = useState<Data>(() => ({ ...EMPTY, ...stripLogo(initial) }));
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(() => Math.min(Math.max(startStep, 0), STEPS.length - 1));
   const [preview, setPreview] = useState<string | null>(initial?.logo_url ?? null);
   const [logoError, setLogoError] = useState<string | null>(null);
   const [draftDismissed, setDraftDismissed] = useState(false);
@@ -402,14 +406,14 @@ export function SubmitForm({ categories, onSubmit = submitProduct, initial, subm
               <small>Listings with a 60-90 second demo get noticeably more clicks.</small>
               {err("video_url")}
             </div>
-            {isNew ? (
-              <div className="field">
+            {isNew || screenshots ? (
+              <div className="field" id="screenshots">
                 <span className={styles.label}>Screenshots <span className="muted">(up to 6)</span></span>
-                <ScreenshotPicker />
+                <ScreenshotPicker initial={screenshots} />
                 {err("screenshots")}
               </div>
             ) : (
-              <p className={styles.tip}><Icon name="image" size={16} />Manage screenshots from your product page → Screenshots.</p>
+              <p className={styles.tip}><Icon name="image" size={16} />Screenshots can only be changed by the maker.</p>
             )}
           </fieldset>
 

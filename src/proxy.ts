@@ -19,6 +19,7 @@ function legacyRedirect(request: NextRequest): URL | null {
   const { pathname, searchParams } = request.nextUrl;
   let target: string | null = null;
   let param: string | null = null;
+  let step: string | null = null;
   if (pathname === "/launches" && searchParams.has("category")) {
     const c = searchParams.get("category") ?? "";
     target = SLUGISH.test(c) ? `/launches/${c}` : "/launches";
@@ -30,6 +31,10 @@ function legacyRedirect(request: NextRequest): URL | null {
     param = "week";
     const w = searchParams.get("week");
     target = isValidWeek(w) && w < currentWeek() ? `/week/${w}` : "/";
+  } else if (/^\/p\/[a-z0-9-]{1,80}\/media$/.test(pathname)) {
+    // Screenshots moved into the product form (Details step).
+    target = pathname.slice(0, -"/media".length) + "/edit";
+    step = "media";
   } else if (pathname.startsWith("/week/")) {
     const w = pathname.slice(6);
     if (isValidWeek(w) && w >= currentWeek()) target = "/";
@@ -38,6 +43,7 @@ function legacyRedirect(request: NextRequest): URL | null {
   const url = request.nextUrl.clone();
   url.pathname = target;
   if (param) url.searchParams.delete(param);
+  if (step) url.searchParams.set("step", step);
   return url;
 }
 

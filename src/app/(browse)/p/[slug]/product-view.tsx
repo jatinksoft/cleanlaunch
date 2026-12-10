@@ -129,7 +129,7 @@ export function ProductView({ data, adminSlot }: { data: ProductPageData; adminS
                 {product.status === "changes_requested" ? "Fix & resubmit" : "Edit"}
               </Link>
             )}
-            <Link href={`/p/${product.slug}/media`} className="btn btn-ghost btn-sm"><Icon name="image" size={14} />Screenshots</Link>
+            <Link href={`/p/${product.slug}/edit?step=media`} className="btn btn-ghost btn-sm"><Icon name="image" size={14} />Screenshots</Link>
             {product.status === "approved" && <Link href={`/dashboard/analytics?product=${product.id}`} className="btn btn-ghost btn-sm"><Icon name="chart" size={14} />Analytics</Link>}
             {product.status === "awaiting_plan" && (
               <Link href={`/pricing?product=${product.id}#premium`} className="btn btn-primary btn-sm"><Icon name="rocket" size={14} />Choose a plan to go live</Link>

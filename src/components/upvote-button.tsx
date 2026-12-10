@@ -20,6 +20,9 @@ export function UpvoteButton({ productId, count, upvoted: upvotedProp, isAuthed:
   const upvoted = upvotedProp ?? viewer.upvoted.has(productId);
   // Unknown until the viewer loads: let the click through, the server answers "auth" if needed.
   const isAuthed = authedProp ?? (!viewer.ready || viewer.authed);
+  // On cached pages the real vote state arrives with the viewer; voting before that could
+  // act on a wrong "not voted yet" guess, so the button waits (a few ms after first paint).
+  const known = upvotedProp !== undefined || viewer.ready;
   const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
@@ -37,7 +40,7 @@ export function UpvoteButton({ productId, count, upvoted: upvotedProp, isAuthed:
     }
     startTransition(async () => {
       setOptimistic(null);
-      const res = await toggleUpvote(productId);
+      const res = await toggleUpvote(productId, !upvoted);
       if (res.ok) viewerStore.setUpvoted(productId, !upvoted);
       else if (res.error === "auth") router.push(`/login?next=${encodeURIComponent(pathname)}`);
     });
@@ -51,7 +54,7 @@ export function UpvoteButton({ productId, count, upvoted: upvotedProp, isAuthed:
       data-active={optimistic.upvoted}
       aria-pressed={optimistic.upvoted}
       aria-label={optimistic.upvoted ? `Remove upvote (${optimistic.count})` : `Upvote (${optimistic.count})`}
-      disabled={pending}
+      disabled={pending || !known}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M12 4 4 14h5v6h6v-6h5z" />

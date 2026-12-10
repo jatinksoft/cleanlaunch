@@ -10,16 +10,18 @@ export const MAX_SCREENSHOTS = 6;
 const BUCKET = "product-logos";
 const MAX_BYTES = 1024 * 1024; // storage bucket limit
 
-type Item = { key: string; preview: string; url?: string; path?: string; error?: string };
+type Item = { key: string; preview: string; url?: string; path?: string; error?: string; saved?: boolean };
 
 /**
  * Screenshots inside the submit form. Each image is compressed in the browser and uploaded
  * straight to Storage (the user's own folder, enforced by storage RLS), so the form itself
- * only carries URLs. Renders one hidden `screenshots` input per finished upload.
+ * only carries URLs. Renders one hidden `screenshots` input per finished upload, in order.
+ * `initial` = screenshots already saved on the product (edit form): removing or reordering them
+ * only changes the form; the server applies it on save, so "Cancel" really cancels.
  */
-export function ScreenshotPicker({ name = "screenshots" }: { name?: string }) {
+export function ScreenshotPicker({ name = "screenshots", initial = [] }: { name?: string; initial?: string[] }) {
   const inputId = useId();
-  const [items, setItems] = useState<Item[]>([]);
+  const [items, setItems] = useState<Item[]>(() => initial.map((url) => ({ key: url, preview: url, url, saved: true })));
   const busy = items.some((i) => !i.url && !i.error);
   const room = MAX_SCREENSHOTS - items.filter((i) => !i.error).length;
 
@@ -52,6 +54,7 @@ export function ScreenshotPicker({ name = "screenshots" }: { name?: string }) {
 
   function remove(item: Item) {
     setItems((list) => list.filter((i) => i.key !== item.key));
+    if (item.saved) return; // deleted by the server when the form is saved
     URL.revokeObjectURL(item.preview);
     if (item.path) void createClient().storage.from(BUCKET).remove([item.path]); // tidy up: it was never attached
   }
@@ -68,6 +71,7 @@ export function ScreenshotPicker({ name = "screenshots" }: { name?: string }) {
 
   return (
     <div className={styles.wrap}>
+      <input type="hidden" name={`${name}_sync`} value="1" />
       <ul className={styles.grid} aria-live="polite">
         {items.map((item, i) => (
           <li key={item.key} className={styles.tile} data-state={item.error ? "error" : item.url ? "done" : "uploading"}>

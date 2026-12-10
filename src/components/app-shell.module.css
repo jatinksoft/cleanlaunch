@@ -46,10 +46,7 @@
   position: relative; width: 260px; aspect-ratio: 1; margin: var(--space-2) auto 0; pointer-events: none;
 }
 /* Light theme: neon lime/cyan vanish on white, so use deeper tones and firmer orbits. */
-:global(:root[data-theme="light"]) .atom { --orbit: color-mix(in srgb, var(--brand) 55%, transparent); --cyan: #0891b2; --lime: #65a30d; }
-@media (prefers-color-scheme: light) {
-  :global(:root:not([data-theme="dark"])) .atom { --orbit: color-mix(in srgb, var(--brand) 55%, transparent); --cyan: #0891b2; --lime: #65a30d; }
-}
+:global(:root:not([data-theme="dark"])) .atom { --orbit: color-mix(in srgb, var(--brand) 55%, transparent); --cyan: #0891b2; --lime: #65a30d; }
 .glow { position: absolute; inset: 22%; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--brand) 35%, transparent), transparent 68%); animation: pulse 4s ease-in-out infinite; }
 .shell3 {
   position: absolute; left: 0; top: calc(50% - 42px); width: 260px; height: 84px; border-radius: 50%;
