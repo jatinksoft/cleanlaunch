@@ -4,7 +4,7 @@ import { getUser } from "@/lib/auth";
 import { getProfileRole } from "@/lib/products";
 import { getUnreadCount } from "@/lib/dashboard";
 import { initials } from "@/lib/format";
-import { logout } from "@/app/(auth)/actions";
+import { logout } from "@/app/(auth)/logout-action";
 import { Icon } from "@/components/icon";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SearchPalette } from "@/components/search-palette";

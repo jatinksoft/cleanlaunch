@@ -14,6 +14,7 @@ export function DashboardNav({ unread, isAdmin }: { unread: number; isAdmin: boo
     { href: "/dashboard/analytics", label: "Analytics", icon: "chart" },
     { href: "/dashboard/notifications", label: "Notifications", icon: "bell", count: unread },
     { href: "/dashboard/upvoted", label: "Upvoted", icon: "upvote" },
+    { href: "/dashboard/billing", label: "Plan & billing", icon: "wallet" },
     { href: "/settings", label: "Profile & settings", icon: "settings" },
     ...(isAdmin ? [{ href: "/admin", label: "Admin console", icon: "shield" }] : []),
   ];

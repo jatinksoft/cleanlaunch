@@ -4,6 +4,7 @@ import { useActionState, useEffect, useState } from "react";
 import type { Category } from "@/lib/types";
 import type { OnboardingProfile } from "@/lib/products";
 import { Icon, type IconName } from "@/components/icon";
+import { MIN_INTERESTS } from "@/lib/onboarding";
 import { completeOnboarding } from "./actions";
 import styles from "./welcome.module.css";
 
@@ -23,6 +24,14 @@ export function OnboardingForm({ profile, categories }: { profile: OnboardingPro
   const [step, setStep] = useState(1);
   const fe = state.fieldErrors ?? {};
   const initialInterests = v?.interests ? v.interests.split(",") : (profile?.interests ?? []);
+  const [picked, setPicked] = useState(initialInterests.length);
+  const [topicError, setTopicError] = useState(false);
+  const short = picked < MIN_INTERESTS;
+  const toProfile = () => {
+    if (short) return setTopicError(true);
+    setTopicError(false);
+    setStep(3);
+  };
 
   return (
     <form action={action} className={styles.form} key={v ? JSON.stringify(v) : "init"}>
@@ -38,7 +47,7 @@ export function OnboardingForm({ profile, categories }: { profile: OnboardingPro
       {state.error && <p className={styles.formError} role="alert">{state.error}</p>}
       {(fe.persona || fe.interests) && step === 3 && (
         <p className={styles.formError} role="alert">
-          {fe.interests ? "Pick at least one topic in step 2." : "Choose what brings you here in step 1."}{" "}
+          {fe.interests ? `Pick at least ${MIN_INTERESTS} topics in step 2.` : "Choose what brings you here in step 1."}{" "}
           <button type="button" className={styles.inlineLink} onClick={() => setStep(fe.persona ? 1 : 2)}>Go back</button>
         </p>
       )}
@@ -61,8 +70,17 @@ export function OnboardingForm({ profile, categories }: { profile: OnboardingPro
 
       <fieldset className={styles.step} hidden={step !== 2}>
         <legend>Which topics interest you?</legend>
-        <p className="muted">We&apos;ll use these to personalise your home feed. Pick as many as you like.</p>
-        <div className={styles.topics}>
+        <p className="muted">We&apos;ll use these to personalise your home feed. Pick at least {MIN_INTERESTS}.</p>
+        <div
+          className={styles.topics}
+          role="group"
+          aria-describedby="topic-status"
+          onChange={(e) => {
+            const n = e.currentTarget.querySelectorAll('input[name="interests"]:checked').length;
+            setPicked(n);
+            if (n >= MIN_INTERESTS) setTopicError(false);
+          }}
+        >
           {categories.map((c) => (
             <label key={c.slug} className={styles.topic}>
               <input type="checkbox" name="interests" value={c.slug} defaultChecked={initialInterests.includes(c.slug)} />
@@ -70,10 +88,14 @@ export function OnboardingForm({ profile, categories }: { profile: OnboardingPro
             </label>
           ))}
         </div>
-        {fe.interests && <p className="error">{fe.interests[0]}</p>}
+        <p id="topic-status" className={topicError || fe.interests ? "error" : "muted"} role={topicError ? "alert" : undefined} aria-live="polite">
+          {topicError || fe.interests
+            ? `Pick at least ${MIN_INTERESTS} topics to continue${picked ? ` (${picked} selected)` : ""}.`
+            : `${picked} selected${short ? ` · pick ${MIN_INTERESTS - picked} more` : ""}`}
+        </p>
         <div className={styles.nav}>
           <button type="button" className="btn btn-ghost" onClick={() => setStep(1)}><Icon name="arrowLeft" size={16} /> Back</button>
-          <button type="button" className="btn btn-primary" onClick={() => setStep(3)}>Continue <Icon name="arrowRight" size={16} /></button>
+          <button type="button" className="btn btn-primary" onClick={toProfile} aria-disabled={short || undefined}>Continue <Icon name="arrowRight" size={16} /></button>
         </div>
       </fieldset>
 

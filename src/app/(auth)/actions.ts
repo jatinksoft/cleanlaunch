@@ -119,13 +119,6 @@ export async function resetPassword(_prev: FormState, formData: FormData): Promi
   redirect("/dashboard?password=updated");
 }
 
-export async function logout() {
-  const supabase = await createClient();
-  await supabase.auth.signOut();
-  revalidatePath("/", "layout");
-  redirect("/");
-}
-
 export async function signInWithOAuth(formData: FormData) {
   const provider = formData.get("provider");
   if (provider !== "google" && provider !== "github") return;
