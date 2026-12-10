@@ -5,6 +5,8 @@ import { submitProduct, type ActionState } from "@/app/products/actions";
 import type { Category } from "@/lib/types";
 import { PLATFORMS, PRICING_MODELS } from "@/lib/validation/product";
 import { Icon, type IconName } from "@/components/icon";
+import { ScreenshotPicker } from "@/components/screenshot-picker";
+import { autofillFromWebsite } from "./autofill-actions";
 import styles from "./submit.module.css";
 
 const MAX_LOGO = 1024 * 1024;
@@ -43,7 +45,7 @@ const EMPTY: Data = {
 const STEPS: { title: string; hint: string; icon: IconName; fields: string[] }[] = [
   { title: "Basics", hint: "Name, link and logo", icon: "box", fields: ["name", "tagline", "website_url", "category_id", "logo"] },
   { title: "Story", hint: "Problem, audience, features", icon: "message", fields: ["problem", "audience", "description", "features"] },
-  { title: "Details", hint: "Pricing, platforms, media", icon: "layers", fields: ["pricing_model", "pricing_note", "platforms", "tags", "video_url"] },
+  { title: "Details", hint: "Pricing, platforms, media", icon: "layers", fields: ["pricing_model", "pricing_note", "platforms", "tags", "video_url", "screenshots"] },
   { title: "Maker & launch", hint: "First comment and socials", icon: "user", fields: ["maker_comment", "x_url", "linkedin_url", "github_url", "preferred_launch_date"] },
   { title: "Review", hint: "Check and submit", icon: "check", fields: [] },
 ];
@@ -89,6 +91,10 @@ export function SubmitForm({ categories, onSubmit = submitProduct, initial, subm
   const [preview, setPreview] = useState<string | null>(initial?.logo_url ?? null);
   const [logoError, setLogoError] = useState<string | null>(null);
   const [draftDismissed, setDraftDismissed] = useState(false);
+  const [uploadWait, setUploadWait] = useState(false);
+  const [filling, setFilling] = useState(false);
+  const [fillMsg, setFillMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const logoInput = useRef<HTMLInputElement>(null);
   const fieldsets = useRef<(HTMLFieldSetElement | null)[]>([]);
   const savedDraft = useSyncExternalStore(subscribe, readDraft, () => null);
 
@@ -147,6 +153,50 @@ export function SubmitForm({ categories, onSubmit = submitProduct, initial, subm
     setPreview(URL.createObjectURL(file));
   }
 
+  /** Read the website and fill only the fields that are still empty (never overwrite the maker's text). */
+  async function autofill() {
+    setFillMsg(null);
+    setFilling(true);
+    const r = await autofillFromWebsite(data.website_url);
+    setFilling(false);
+    if (!r.ok) return setFillMsg({ tone: "error", text: r.error });
+
+    const { info } = r;
+    const next = { ...data };
+    const filled: string[] = [];
+    const put = (k: keyof Data, v: string | undefined, label: string) => {
+      if (v && !String(next[k]).trim()) {
+        (next as Record<string, unknown>)[k] = v;
+        filled.push(label);
+      }
+    };
+    put("name", info.name, "name");
+    put("tagline", info.tagline ?? (info.description && info.description.length <= 120 ? info.description : undefined), "tagline");
+    put("description", info.description, "description");
+    put("x_url", info.socials.x, "X");
+    put("linkedin_url", info.socials.linkedin, "LinkedIn");
+    put("github_url", info.socials.github, "GitHub");
+    setData(next);
+
+    // Logo: the server returns it as a data: URL; put it in the file input like a normal pick.
+    if (r.logoDataUrl && !preview && logoInput.current) {
+      const [head, b64] = r.logoDataUrl.split(",");
+      const type = head.slice(5, head.indexOf(";"));
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const file = new File([bytes], `logo.${type.split("/")[1]}`, { type });
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      logoInput.current.files = dt.files;
+      setPreview(URL.createObjectURL(file));
+      filled.push("logo");
+    }
+    setFillMsg(
+      filled.length
+        ? { tone: "ok", text: `Filled ${filled.join(", ")} from your website. Review and edit anything you like.` }
+        : { tone: "ok", text: "Everything we found is already filled in." },
+    );
+  }
+
   function restoreDraft() {
     try {
       const parsed = JSON.parse(savedDraft ?? "") as { data: Data };
@@ -161,7 +211,16 @@ export function SubmitForm({ categories, onSubmit = submitProduct, initial, subm
     <form
       action={action}
       className={styles.form}
-      onSubmit={() => isNew && localStorage.removeItem(DRAFT_KEY)}
+      onSubmit={(e) => {
+        // Screenshots upload in the background: don't submit until they're attached.
+        if (e.currentTarget.querySelector('[data-state="uploading"]')) {
+          e.preventDefault();
+          setUploadWait(true);
+          return;
+        }
+        setUploadWait(false);
+        if (isNew) localStorage.removeItem(DRAFT_KEY);
+      }}
       noValidate={false}
     >
       {showDraft && (
@@ -204,6 +263,20 @@ export function SubmitForm({ categories, onSubmit = submitProduct, initial, subm
             <div className={styles.grid}>
               <div className={styles.fields}>
                 <div className="field">
+                  <label htmlFor="website_url">Website</label>
+                  <div className={styles.inline}>
+                    <input {...bind("website_url")} type="url" inputMode="url" className="input" required pattern="https://.*" placeholder="https://yourproduct.com" />
+                    {isNew && (
+                      <button type="button" className="btn btn-ghost" onClick={autofill} disabled={filling || !/^https:\/\/\S+\.\S+/.test(data.website_url)}>
+                        <Icon name="zap" size={16} />{filling ? "Reading…" : "Fetch details"}
+                      </button>
+                    )}
+                  </div>
+                  {isNew && !fillMsg && <small>Paste your link and we&apos;ll fill the name, tagline, description, logo and socials for you.</small>}
+                  {fillMsg && <small role="status" style={{ color: fillMsg.tone === "error" ? "var(--danger)" : "var(--success)" }}>{fillMsg.text}</small>}
+                  {err("website_url")}
+                </div>
+                <div className="field">
                   <label htmlFor="name">Product name</label>
                   <input {...bind("name")} className="input" maxLength={60} required minLength={2} placeholder="e.g. Notionly" />
                   {err("name")}
@@ -213,11 +286,6 @@ export function SubmitForm({ categories, onSubmit = submitProduct, initial, subm
                   <input {...bind("tagline")} className="input" maxLength={120} required minLength={5} placeholder="What it does, in one punchy line" />
                   <small>{data.tagline.length}/120 · Avoid buzzwords. Say what it does and for whom.</small>
                   {err("tagline")}
-                </div>
-                <div className="field">
-                  <label htmlFor="website_url">Website</label>
-                  <input {...bind("website_url")} type="url" inputMode="url" className="input" required pattern="https://.*" placeholder="https://yourproduct.com" />
-                  {err("website_url")}
                 </div>
                 <div className="field">
                   <label htmlFor="category_id">Category</label>
@@ -238,7 +306,7 @@ export function SubmitForm({ categories, onSubmit = submitProduct, initial, subm
                     <span><Icon name="upload" size={22} /><strong>Upload logo</strong>PNG, JPG or WebP<br />Square · max 1 MB</span>
                   )}
                 </label>
-                <input id="logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp" onChange={onLogo} className="sr-only" />
+                <input ref={logoInput} id="logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp" onChange={onLogo} className="sr-only" />
                 {(logoError || fe.logo) && <span className="error">{logoError ?? fe.logo?.[0]}</span>}
                 {!isNew && <small>Leave empty to keep the current logo.</small>}
               </div>
@@ -334,7 +402,15 @@ export function SubmitForm({ categories, onSubmit = submitProduct, initial, subm
               <small>Listings with a 60-90 second demo get noticeably more clicks.</small>
               {err("video_url")}
             </div>
-            <p className={styles.tip}><Icon name="image" size={16} />You can add up to 6 screenshots right after submitting.</p>
+            {isNew ? (
+              <div className="field">
+                <span className={styles.label}>Screenshots <span className="muted">(up to 6)</span></span>
+                <ScreenshotPicker />
+                {err("screenshots")}
+              </div>
+            ) : (
+              <p className={styles.tip}><Icon name="image" size={16} />Manage screenshots from your product page → Screenshots.</p>
+            )}
           </fieldset>
 
           {/* ------------------------------------------------ 4. Maker */}
@@ -417,6 +493,7 @@ export function SubmitForm({ categories, onSubmit = submitProduct, initial, subm
             )}
           </fieldset>
 
+          {uploadWait && <p role="alert" className={styles.formError}>Screenshots are still uploading. Submit again in a moment.</p>}
           {state.error && <p role="alert" className={styles.formError}>{state.error}</p>}
           {Object.keys(fe).length > 0 && !state.error && (
             <p role="alert" className={styles.formError}>Please fix the highlighted fields.</p>

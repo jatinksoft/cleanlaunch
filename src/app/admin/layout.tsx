@@ -10,7 +10,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const counts = await getAdminCounts();
 
   return (
-    <div className={styles.shell}>
+    <div className={styles.shell} data-console>
       <aside className={styles.sidebar}>
         <p className={styles.sideTitle}>Admin console</p>
         <AdminNav pendingProducts={counts.pendingProducts} />

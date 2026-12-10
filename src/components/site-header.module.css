@@ -8,6 +8,8 @@
 }
 
 .inner { display: flex; align-items: center; gap: var(--space-8); height: 64px; }
+/* Member/admin console: full-width header so the logo lines up with the sidebar (240px, 20px inset). */
+:global(body:has([data-console])) .inner { width: auto; margin-inline: 0; padding-inline: 20px; }
 
 .logo { display: flex; align-items: center; gap: var(--space-2); font-weight: 800; letter-spacing: -0.03em; }
 

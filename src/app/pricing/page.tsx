@@ -78,6 +78,7 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
   // One shared bundle line when every ad plan has the same discount; otherwise each card lists its own.
   const sharedBundle = bundles.length === AD_PLACEMENTS.length && bundles.every((b) => b.bundle.minWeeks === bundles[0].bundle.minWeeks && b.bundle.percentOff === bundles[0].bundle.percentOff) ? bundles[0].bundle : null;
   const site = env.NEXT_PUBLIC_SITE_URL;
+  const support = process.env.SUPPORT_EMAIL;
 
   const STATS: { label: string; value: string; icon: IconName }[] = [
     { label: "Live products", value: stats.products.toLocaleString(), icon: "rocket" },
@@ -96,22 +97,24 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
         }}
       />
 
-      <header className={styles.head}>
-        <div>
-          <h1>Pricing</h1>
-          <p className="muted">{requirePlan ? "Submit free. Pay once to go live and stand out" : "Launch free. Pay once to stand out"}, or book a weekly ad. No subscriptions, no surprise renewals.</p>
-          <AskAi prompt={`Is it worth launching on CleanLaunch (${site}/pricing)? Compare the free launch, Premium and ads with other launch platforms.`} />
-        </div>
-        <Link href="/submit" className="btn btn-primary"><Icon name="rocket" size={16} />{requirePlan ? "Submit your product" : "Launch free"}</Link>
-      </header>
-
-      <section className={styles.promise}>
-        <h2>Launch once. Get discovered on launch day and found long after.</h2>
+      <header className={styles.hero}>
+        <span className={styles.eyebrow}><Icon name="sparkles" size={14} />Simple, one-time pricing</span>
+        <h1>Launch once. Get discovered on launch day and found long after.</h1>
         <p className="muted">
-          Every listing gets an SEO-ready page that Google and AI assistants can read and cite. Premium adds a verified badge,
-          priority placement and a dofollow link. Ads put you in front of everyone browsing launches that week.
+          {requirePlan ? "Submit free. Pay once to go live and stand out" : "Launch free. Pay once to stand out"}, or book a weekly ad.
+          No subscriptions, no surprise renewals.
         </p>
-      </section>
+        <div className={styles.heroCtas}>
+          <Link href="/submit" className="btn btn-primary"><Icon name="rocket" size={16} />{requirePlan ? "Submit your product" : "Launch free"}</Link>
+          <a href="#premium" className="btn btn-ghost">See {premium.name} <Icon name="arrowRight" size={16} /></a>
+        </div>
+        <ul className={styles.assure}>
+          <li><Icon name="checkCircle" size={16} />Pay once per product</li>
+          <li><Icon name="shield" size={16} />Human review in 24h</li>
+          <li><Icon name="lock" size={16} />Secure checkout</li>
+        </ul>
+        <AskAi prompt={`Is it worth launching on CleanLaunch (${site}/pricing)? Compare the free launch, Premium and ads with other launch platforms.`} />
+      </header>
 
       <dl className={styles.stats}>
         {STATS.map((s) => (
@@ -160,6 +163,58 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
         </div>
       </section>
 
+      <section aria-labelledby="compare">
+        <h2 id="compare" className={styles.h2}>Compare plans</h2>
+        <p className="muted">Everything a listing gets, side by side.</p>
+        <div className={styles.compareWrap}>
+          <table className={styles.compare}>
+            <thead>
+              <tr>
+                <th scope="col"><span className="sr-only">Feature</span></th>
+                <th scope="col">{requirePlan ? "Free review" : "Free"}<small>{formatMoney(0, CURRENCY)}</small></th>
+                <th scope="col" data-premium>{premium.name}<small>{formatMoney(premium.price, CURRENCY)} once</small></th>
+              </tr>
+            </thead>
+            <tbody>
+              {compareRows(requirePlan).map(([label, free, paid]) => (
+                <tr key={label}>
+                  <th scope="row">{label}</th>
+                  <td><Cell value={free} /></td>
+                  <td data-premium><Cell value={paid} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="how" className={styles.how}>
+        <div className={styles.howIntro}>
+          <h2 id="how" className={styles.h2}>How a launch works</h2>
+          <p className="muted">From website link to launch board in a day.</p>
+        </div>
+        <ol className={styles.steps}>
+          {howSteps(requirePlan, premium.name).map((s, i) => (
+            <li key={s.title}>
+              <span className="icon-tile" data-tone={s.tone} style={{ width: 44, height: 44 }}><Icon name={s.icon} size={20} /></span>
+              <small>Step {i + 1}</small>
+              <h3>{s.title}</h3>
+              <p className="muted">{s.body}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className={styles.why} aria-label="What every listing gets">
+        {WHY.map((w) => (
+          <article key={w.title}>
+            <Icon name={w.icon} size={20} />
+            <h3>{w.title}</h3>
+            <p className="muted">{w.body}</p>
+          </article>
+        ))}
+      </section>
+
       <section aria-labelledby="ads" id="ads">
         <p className={styles.step} data-tone="cool">Step 2 · Scale reach</p>
         <h2 id="ads" className={styles.h2}>Weekly ad placements</h2>
@@ -201,14 +256,67 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
       </section>
 
       <section className={styles.faq} aria-labelledby="faq">
-        <h2 id="faq" className={styles.h2}>Questions</h2>
-        {FAQ.map(([q, a]) => (
-          <details key={q}>
-            <summary>{q}</summary>
-            <p className="muted">{a}</p>
-          </details>
-        ))}
+        <div className={styles.faqIntro}>
+          <h2 id="faq" className={styles.h2}>Questions</h2>
+          <p className="muted">{support ? "Can’t find your answer? Write to us and a real person replies." : "Short answers to what makers ask most."}</p>
+          {support && <a href={`mailto:${support}`} className="btn btn-ghost"><Icon name="mail" size={16} />Email us</a>}
+        </div>
+        <div className={styles.faqList}>
+          {FAQ.map(([q, a]) => (
+            <details key={q}>
+              <summary>{q}<Icon name="plus" size={16} /></summary>
+              <p className="muted">{a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <section className={styles.cta}>
+        <div>
+          <h2>Ready to launch?</h2>
+          <p>Paste your website and we fill in the details. It takes about two minutes.</p>
+        </div>
+        <Link href="/submit" className="btn btn-primary"><Icon name="rocket" size={16} />{requirePlan ? "Submit your product" : "Launch free"}</Link>
       </section>
     </div>
   );
 }
+
+type CellValue = boolean | string;
+
+function Cell({ value }: { value: CellValue }) {
+  if (value === true) return <Icon name="checkCircle" size={18} className={styles.yes} label="Included" />;
+  if (value === false) return <span className={styles.no}><span aria-hidden="true">—</span><span className="sr-only">Not included</span></span>;
+  return <span className={styles.note}>{value}</span>;
+}
+
+function compareRows(requirePlan: boolean): [string, CellValue, CellValue][] {
+  return [
+    ["Human review within 24 hours", true, true],
+    ["Live on the weekly launch board", !requirePlan, true],
+    ["Product page with upvotes, reviews & discussion", requirePlan ? "Private preview" : true, true],
+    ["Maker dashboard with views & clicks", true, true],
+    ["“Featured on CleanLaunch” badge", !requirePlan, true],
+    ["Verified badge", false, true],
+    ["Priority placement in launch week", false, true],
+    ["Link to your website", requirePlan ? false : "nofollow", "dofollow"],
+    ["Featured on the homepage in launch week", false, true],
+  ];
+}
+
+function howSteps(requirePlan: boolean, planName: string): { title: string; body: string; icon: IconName; tone?: string }[] {
+  return [
+    { title: "Submit", body: "Paste your website. We pull the name, logo and description. Add screenshots in the same form.", icon: "upload" },
+    { title: "Human review", body: "A real person checks your listing within 24 hours. You get an email either way.", icon: "shield", tone: "info" },
+    requirePlan
+      ? { title: "Choose a plan, go live", body: `Pick ${planName} and your listing is published the moment payment is done.`, icon: "rocket", tone: "warning" }
+      : { title: "Launch day", body: "You go live on your launch date, collect upvotes and get a recap email the next day.", icon: "rocket", tone: "warning" },
+  ];
+}
+
+const WHY: { title: string; body: string; icon: IconName }[] = [
+  { title: "SEO-ready page", body: "Every listing gets a fast, structured page that search engines index.", icon: "globe" },
+  { title: "Cited by AI assistants", body: "Clean metadata so ChatGPT, Perplexity and others can read and cite you.", icon: "sparkles" },
+  { title: "Real makers, real feedback", body: "Upvotes, reviews and discussion from people who build products.", icon: "users" },
+  { title: "Yours forever", body: "No renewals. Your page and everything you paid for stay put.", icon: "infinity" },
+];

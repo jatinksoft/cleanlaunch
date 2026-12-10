@@ -221,11 +221,15 @@ export async function getAllApprovedSlugs() {
   return (data ?? []) as { slug: string; updated_at: string }[];
 }
 
-/** Cached per request: header + page both need it. */
+/**
+ * Cached per request: header, dashboard shell and pages all need it, so it is ONE query.
+ * Also carries onboarded_at so the dashboard gate needs no extra round trip.
+ */
 export const getProfileRole = cache(async (userId: string) => {
   const supabase = await createClient();
-  const { data } = await supabase.from("profiles").select("role, full_name").eq("id", userId).single();
-  return data as { role: "user" | "maker" | "admin"; full_name: string | null } | null;
+  let res = await supabase.from("profiles").select("role, full_name, onboarded_at").eq("id", userId).maybeSingle();
+  if (res.error?.code === "42703") res = await supabase.from("profiles").select("role, full_name").eq("id", userId).maybeSingle(); // before migration 0006
+  return res.data as { role: "user" | "maker" | "admin"; full_name: string | null; onboarded_at?: string | null } | null;
 });
 
 export type OnboardingProfile = {

@@ -10,6 +10,18 @@ import { getUser } from "@/lib/auth";
 import { slugify } from "@/lib/format";
 import { alertAdmin, notifyUser } from "@/lib/notify";
 import { commentSchema, readProductForm, validateLogo } from "@/lib/validation/product";
+import { env } from "@/lib/env";
+
+/**
+ * Screenshot URLs uploaded by the browser during submit. Only accept files in this user's own
+ * media folder in our bucket (storage RLS already limits where they can upload), max 6, in order.
+ */
+function ownScreenshots(formData: FormData, userId: string) {
+  const prefix = `${env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/product-logos/${userId}/media/`;
+  return [...new Set(formData.getAll("screenshots").map(String))]
+    .filter((u) => u.startsWith(prefix) && /^[0-9a-f-]{36}\.(webp|png|jpg)$/.test(u.slice(prefix.length)))
+    .slice(0, 6);
+}
 
 export type ActionState = {
   error?: string;
@@ -56,16 +68,26 @@ export async function submitProduct(_prev: ActionState, formData: FormData): Pro
   const base = slugify(parsed.data.name) || "product";
   for (let attempt = 0; attempt < 3; attempt++) {
     const slug = attempt === 0 ? base : `${base}-${crypto.randomUUID().slice(0, 4)}`;
-    const { error } = await supabase.from("products").insert({
-      ...parsed.data,
-      description: parsed.data.description || null,
-      slug,
-      logo_url,
-      maker_id: user.id,
-      status: "pending",
-    });
+    const { data: created, error } = await supabase
+      .from("products")
+      .insert({
+        ...parsed.data,
+        description: parsed.data.description || null,
+        slug,
+        logo_url,
+        maker_id: user.id,
+        status: "pending",
+      })
+      .select("id")
+      .single();
     if (!error) {
       const name = parsed.data.name;
+      const shots = ownScreenshots(formData, user.id);
+      if (shots.length && created) {
+        // One batch insert; a failure here must not lose the submission itself.
+        const { error: mediaErr } = await supabase.from("product_media").insert(shots.map((url, position) => ({ product_id: created.id, url, position })));
+        if (mediaErr) console.error("[product.media]", mediaErr.code, mediaErr.message);
+      }
       await notifyUser(user.id, null, {
         template: "product-submitted",
         vars: { PRODUCT: name, DASHBOARD_URL: "/dashboard" },

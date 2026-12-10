@@ -157,3 +157,8 @@
   .cols3, .checklist { grid-template-columns: 1fr; }
 }
 @property --p { syntax: "<number>"; inherits: true; initial-value: 0; }
+/* Input + action button on one row (website autofill). */
+.inline { display: flex; gap: var(--space-2); }
+.inline .input { flex: 1; min-width: 0; }
+.inline :global(.btn) { flex-shrink: 0; }
+@media (max-width: 520px) { .inline { flex-direction: column; } }

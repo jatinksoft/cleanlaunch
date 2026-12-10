@@ -230,6 +230,33 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             </section>
           )}
 
+          <section className={styles.details} aria-label="Product details">
+            {product.pricing_model && (
+              <div>
+                <span className="icon-tile" aria-hidden="true"><Icon name="wallet" size={16} /></span>
+                <dt>Pricing</dt>
+                <dd className="ugc">{PRICING_MODELS.find((p) => p.value === product.pricing_model)?.label}{product.pricing_note ? ` · ${product.pricing_note}` : ""}</dd>
+              </div>
+            )}
+            {product.platforms && product.platforms.length > 0 && (
+              <div>
+                <span className="icon-tile" aria-hidden="true"><Icon name="layers" size={16} /></span>
+                <dt>Platforms</dt>
+                <dd><span className={styles.tagRow}>{product.platforms.map((p) => <span key={p}>{p}</span>)}</span></dd>
+              </div>
+            )}
+            <div>
+              <span className="icon-tile" aria-hidden="true"><Icon name="upvote" size={16} /></span>
+              <dt>Upvotes</dt>
+              <dd>{product.upvote_count.toLocaleString()}</dd>
+            </div>
+            <div>
+              <span className="icon-tile" aria-hidden="true"><Icon name="message" size={16} /></span>
+              <dt>Comments</dt>
+              <dd>{product.comment_count.toLocaleString()}</dd>
+            </div>
+          </section>
+
           {(product.description || product.problem || product.features?.length) && (
             <section className={`panel ${styles.about}`}>
               <h2 className={styles.h2}>About</h2>
@@ -292,15 +319,18 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           )}
 
           {product.status === "approved" && (
-            <section id="reviews" className={styles.comments} aria-labelledby="reviews-title">
-              <div className="section-title">
-                <h2 id="reviews-title" className={styles.h2} style={{ marginBottom: 0 }}>Reviews ({reviews.length})</h2>
-                {reviews.length > 0 && <span className={styles.rating}><Stars value={ratingAvg} size={14} /><strong>{ratingAvg.toFixed(1)}</strong></span>}
-              </div>
+            <section id="reviews" className={`panel ${styles.block}`} aria-labelledby="reviews-title">
+              <header className={styles.blockHead}>
+                <span className="icon-tile" data-tone="warning" aria-hidden="true"><Icon name="star" size={16} /></span>
+                <h2 id="reviews-title">Reviews</h2>
+                <span className={styles.countPill}>{reviews.length}</span>
+                {reviews.length > 0 && <span className={styles.rating} style={{ marginLeft: "auto" }}><Stars value={ratingAvg} size={14} /><strong>{ratingAvg.toFixed(1)}</strong></span>}
+              </header>
               {user && !isOwner && <ReviewForm productId={product.id} slug={product.slug} existing={myReview} />}
               {!user && (
-                <p className="panel muted">
-                  <Link href={`/login?next=/p/${product.slug}`} style={{ color: "var(--brand)", fontWeight: 600 }}>Log in</Link> to rate this product.
+                <p className={styles.prompt}>
+                  <Icon name="lock" size={14} />
+                  <span><Link href={`/login?next=/p/${product.slug}`}>Log in</Link> to rate this product.</span>
                 </p>
               )}
               {reviews.length > 0 ? (
@@ -324,21 +354,25 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
                   ))}
                 </ul>
               ) : (
-                <p className="muted">No reviews yet.{!isOwner && " Be the first to share your experience."}</p>
+                <p className={styles.emptyNote}><Icon name="star" size={16} />No reviews yet.{!isOwner && " Be the first to share your experience."}</p>
               )}
             </section>
           )}
 
-          <section id="discussion" className={styles.comments} aria-labelledby="comments-title">
-            <h2 id="comments-title" className={styles.h2}>Discussion ({comments.length})</h2>
+          <section id="discussion" className={`panel ${styles.block}`} aria-labelledby="comments-title">
+            <header className={styles.blockHead}>
+              <span className="icon-tile" data-tone="info" aria-hidden="true"><Icon name="message" size={16} /></span>
+              <h2 id="comments-title">Discussion</h2>
+              <span className={styles.countPill}>{comments.length}</span>
+            </header>
 
             {product.status === "approved" &&
               (user ? (
                 <CommentForm productId={product.id} slug={product.slug} />
               ) : (
-                <p className="panel muted">
-                  <Link href={`/login?next=/p/${product.slug}`} style={{ color: "var(--brand)", fontWeight: 600 }}>Log in</Link>{" "}
-                  to join the discussion.
+                <p className={styles.prompt}>
+                  <Icon name="lock" size={14} />
+                  <span><Link href={`/login?next=/p/${product.slug}`}>Log in</Link> to join the discussion.</span>
                 </p>
               ))}
 
@@ -367,7 +401,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
                 );
               })}
             </ul>
-            {comments.length === 0 && <p className="muted">No comments yet. Start the conversation!</p>}
+            {comments.length === 0 && <p className={styles.emptyNote}><Icon name="message" size={16} />No comments yet. Start the conversation!</p>}
           </section>
 
         {isOwner && product.status === "approved" && (
@@ -381,29 +415,6 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           </section>
         )}
 
-        <section className={styles.details} aria-label="Details">
-          {product.pricing_model && (
-            <div><dt>Pricing</dt><dd className="ugc">{PRICING_MODELS.find((p) => p.value === product.pricing_model)?.label}{product.pricing_note ? ` · ${product.pricing_note}` : ""}</dd></div>
-          )}
-          {product.platforms && product.platforms.length > 0 && (
-            <div><dt>Platforms</dt><dd><span className={styles.tagRow}>{product.platforms.map((p) => <span key={p}>{p}</span>)}</span></dd></div>
-          )}
-          <div><dt>Upvotes</dt><dd>{product.upvote_count}</dd></div>
-          <div><dt>Comments</dt><dd>{product.comment_count}</dd></div>
-          <div>
-            <dt>Maker</dt>
-            <dd>
-              {product.maker?.username ? (
-                <Link href={`/u/${product.maker.username}`} className={styles.maker}>
-                  <span className={styles.avatar} aria-hidden="true">{initials(product.maker.full_name)}</span>
-                  <span className="ugc">{product.maker.full_name ?? `@${product.maker.username}`}</span>
-                </Link>
-              ) : (
-                <span className={styles.maker}><span className={styles.avatar} aria-hidden="true">{initials(product.maker?.full_name)}</span>{product.maker?.full_name ?? "Unknown"}</span>
-              )}
-            </dd>
-          </div>
-        </section>
       </div>
 
       {similar.length > 0 && (

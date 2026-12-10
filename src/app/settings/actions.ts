@@ -18,10 +18,13 @@ export async function updateProfile(_prev: ActionState, formData: FormData): Pro
 
   const supabase = await createClient();
   let { error } = await supabase.from("profiles").update(parsed.data).eq("id", user.id); // RLS: own row only
+  let partial = false;
   if (error?.code === "42703" || error?.code === "PGRST204") {
-    // Database before migration 0012: save the basic fields only.
+    // Database without migration 0012: keep what we can, but never report a partial save as success.
+    console.error("[profile.update] founder columns missing: run migration 0012");
     const { full_name, username, bio, website } = parsed.data;
     ({ error } = await supabase.from("profiles").update({ full_name, username, bio, website }).eq("id", user.id));
+    partial = !error;
   }
   if (error) {
     if (error.code === "23505") return { fieldErrors: { username: ["That username is taken"] }, values: raw };
@@ -31,6 +34,7 @@ export async function updateProfile(_prev: ActionState, formData: FormData): Pro
   }
 
   revalidatePath("/", "layout");
+  if (partial) return { error: "Name, username, bio and website were saved. Headline, location and social links could not be saved right now. Please try again later.", values: raw };
   return { success: "Profile saved", values: raw };
 }
 

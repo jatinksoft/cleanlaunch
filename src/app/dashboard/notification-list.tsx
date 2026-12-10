@@ -21,26 +21,36 @@ export function NotificationList({ items, compact = false }: { items: Notificati
   if (items.length === 0) return <p className="muted">No notifications yet. Updates about your launches will appear here.</p>;
 
   return (
-    <ul className={styles.feed}>
-      {items.map((n) => (
-        <li key={n.id} className={n.read_at ? undefined : styles.unread} style={{ paddingInline: "var(--space-2)", borderRadius: "var(--radius-sm)" }}>
-          <IconTile name={(ICONS[n.kind] ?? ["bell"])[0]} tone={(ICONS[n.kind] ?? ["bell", "neutral"])[1]} size={32} />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            {n.link ? <Link href={n.link}><strong className="ugc">{n.title}</strong></Link> : <strong className="ugc">{n.title}</strong>}
-            {n.body && !compact && <span className={`${styles.feedNote} ugc`} style={{ whiteSpace: "pre-line" }}>{n.body}</span>}
-            {!n.read_at && !compact && (
-              <form action={markNotificationRead}>
-                <input type="hidden" name="id" value={n.id} />
-                <button style={{ border: 0, padding: 0, background: "none", color: "var(--brand)", fontSize: "var(--text-xs)", cursor: "pointer" }}>
-                  Mark as read
-                </button>
-              </form>
-            )}
-          </div>
-          {!n.read_at && <span className={styles.dot} aria-label="Unread" />}
-          <time dateTime={n.created_at}>{timeAgo(n.created_at)}</time>
-        </li>
-      ))}
+    <ul className={styles.notifs}>
+      {items.map((n) => {
+        const [icon, tone] = ICONS[n.kind] ?? (["bell", "neutral"] as const);
+        return (
+          <li key={n.id} className={styles.notif} data-unread={!n.read_at || undefined}>
+            <IconTile name={icon} tone={tone} size={36} />
+            <div className={styles.notifBody}>
+              <div className={styles.notifTop}>
+                {n.link ? <Link href={n.link} className={`${styles.notifTitle} ugc`}>{n.title}</Link> : <strong className={`${styles.notifTitle} ugc`}>{n.title}</strong>}
+                <time dateTime={n.created_at} className={styles.notifTime}>
+                  {!n.read_at && <span className={styles.dot} aria-label="Unread" />}
+                  {timeAgo(n.created_at)}
+                </time>
+              </div>
+              {n.body && !compact && <p className={`${styles.feedNote} ugc`} style={{ whiteSpace: "pre-line" }}>{n.body}</p>}
+              {!compact && (n.link || !n.read_at) && (
+                <div className={styles.notifActions}>
+                  {n.link && <Link href={n.link}>View</Link>}
+                  {!n.read_at && (
+                    <form action={markNotificationRead}>
+                      <input type="hidden" name="id" value={n.id} />
+                      <button>Mark as read</button>
+                    </form>
+                  )}
+                </div>
+              )}
+            </div>
+          </li>
+        );
+      })}
     </ul>
   );
 }

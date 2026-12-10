@@ -57,7 +57,7 @@ export async function uploadScreenshot(_prev: ActionState, formData: FormData): 
 
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return { fieldErrors: { file: ["Choose an image"] } };
-  const err = await validateLogo(file, 1.9 * 1024 * 1024, "Screenshot");
+  const err = await validateLogo(file, 1024 * 1024, "Screenshot"); // = storage bucket limit (the browser compresses first)
   if (err) return { fieldErrors: { file: [err] } };
 
   const supabase = await createClient();
