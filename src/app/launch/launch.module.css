@@ -13,7 +13,7 @@
 
 /* ---------------------------------------------------------------- hero */
 .hero {
-  position: relative; isolation: isolate; overflow: hidden; display: grid; gap: var(--space-8);
+  position: relative; isolation: isolate; overflow: hidden; overflow: clip; display: grid; gap: var(--space-8);
   padding: clamp(var(--space-4), 3vw, var(--space-8)); padding-bottom: clamp(var(--space-8), 5vw, var(--space-12));
   border-radius: calc(var(--radius-lg) + 6px); border: 1px solid #efe4d0; color: var(--ink);
   background: linear-gradient(180deg, #e3eefa 0%, #f3f1ea 45%, #fff6e6 80%, #fff1dc 100%);
@@ -139,7 +139,7 @@
 
 /* invite band: always the night scene, like the other "rocket" panels */
 .crew {
-  position: relative; overflow: hidden;
+  position: relative; overflow: hidden; overflow: clip;
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: var(--space-8);
   padding: clamp(var(--space-6), 4vw, var(--space-12)); border-radius: var(--radius-lg); color: #fff;
   background:
@@ -196,7 +196,7 @@
 
 /* footer: night panel with a giant wordmark that fades into the page */
 .foot {
-  position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6);
+  position: relative; overflow: hidden; overflow: clip; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6);
   padding: clamp(var(--space-6), 4vw, var(--space-10, 2.5rem)) clamp(var(--space-4), 4vw, var(--space-10, 2.5rem)) var(--space-4);
   border-radius: var(--radius-lg); color: #e6e1ff;
   background: radial-gradient(1px 1px at 18% 30%, #fff, transparent), radial-gradient(1px 1px at 78% 20%, #cfc8ee, transparent),
@@ -414,3 +414,16 @@
   .page[data-launched] .boarded { animation: none; opacity: 1; }
 }
 :global(:root[data-theme="dark"]) .boarded { text-shadow: 0 2px 18px rgb(0 0 0 / 0.65); }
+
+/* hero bottom strip */
+.strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); padding-top: var(--space-5); border-top: 1px solid rgb(0 0 0 / 0.08); position: relative; z-index: 1; }
+:global(:root[data-theme="dark"]) .strip { border-top-color: rgb(255 255 255 / 0.1); }
+.strip ul { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-8); margin: 0; padding: 0; list-style: none; }
+.strip li { display: inline-flex; align-items: baseline; gap: var(--space-2); font-size: var(--text-sm); font-weight: 600; }
+.strip b { font: 700 var(--text-xs) var(--font-mono); color: var(--accent); letter-spacing: 0.1em; }
+.scrollCue { display: inline-flex; align-items: center; gap: var(--space-2); font: 700 var(--text-xs) var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted-sky); text-decoration: none; padding: 8px 14px; border-radius: 999px; border: 1px solid currentColor; }
+.scrollCue:hover { color: var(--accent); }
+.scrollCue span { display: inline-block; animation: cue 1.6s ease-in-out infinite; }
+@keyframes cue { 50% { transform: translateY(3px); } }
+@media (max-width: 560px) { .strip ul { flex-direction: column; } .scrollCue { display: none; } }
+@media (prefers-reduced-motion: reduce) { .scrollCue span { animation: none; } }

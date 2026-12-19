@@ -90,6 +90,16 @@ export default async function LaunchLandingPage() {
           </div>
           </div>
         </div>
+
+        {/* mission strip: fills the hero's bottom edge and points on to the brief */}
+        <div className={styles.strip}>
+          <ul>
+            <li><b>01</b><span>Free weekly launches</span></li>
+            <li><b>02</b><span>Found on Google &amp; in AI answers</span></li>
+            <li><b>03</b><span>Early access for the waitlist</span></li>
+          </ul>
+          <a href="#brief" className={styles.scrollCue}>Mission brief <span aria-hidden="true">↓</span></a>
+        </div>
       </section>
 
       <section className={styles.section} aria-labelledby="brief">
