@@ -20,10 +20,17 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/dashbo
   const user = await requireUser("/dashboard/analytics");
   const sp = await searchParams;
   const days = RANGES.find((r) => String(r) === sp.days) ?? 30;
-  const live = (await getMakerProducts(user.id)).filter((p) => p.status === "approved");
-
+  const supabase = await createClient();
+  const load = (id: string) => Promise.all([
+    supabase.from("products").select("id, slug, name, logo_url").eq("id", id).maybeSingle(),
+    getProductAnalytics(id, days),
+  ]);
   // Any product id is accepted (admins can open any); access is checked by the database.
-  const productId = typeof sp.product === "string" ? sp.product : live[0]?.id;
+  // With ?product= the product, its numbers and the picker list load in one parallel round.
+  const asked = typeof sp.product === "string" ? sp.product : null;
+  const [makerProducts, early] = await Promise.all([getMakerProducts(user.id), asked ? load(asked) : null]);
+  const live = makerProducts.filter((p) => p.status === "approved");
+  const productId = asked ?? live[0]?.id;
   if (!productId) {
     return (
       <>
@@ -33,11 +40,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/dashbo
     );
   }
 
-  const supabase = await createClient();
-  const [{ data: product }, rows] = await Promise.all([
-    supabase.from("products").select("id, slug, name, logo_url").eq("id", productId).maybeSingle(),
-    getProductAnalytics(productId, days),
-  ]);
+  const [{ data: product }, rows] = early ?? (await load(productId));
   if (!product || !rows) {
     return (
       <>

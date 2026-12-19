@@ -1,11 +1,31 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/proxy";
 import { currentWeek, isValidWeek } from "@/lib/weeks";
+import { PREVIEW_COOKIE, hasValidPreview, isOpenDuringPrelaunch, isPrelaunch } from "@/lib/prelaunch-gate";
 
 export async function proxy(request: NextRequest) {
   const moved = legacyRedirect(request);
   if (moved) return NextResponse.redirect(moved, 308);
+  const gate = await prelaunchGate(request);
+  if (gate) return gate;
   return updateSession(request);
+}
+
+/**
+ * Pre-launch mode (admin switch): visitors only see /launch; admins with a signed preview cookie
+ * see everything. When the mode is off, /launch sends people to the real site (admins can still preview it).
+ */
+async function prelaunchGate(request: NextRequest): Promise<NextResponse | null> {
+  const { pathname, search } = request.nextUrl;
+  const isLanding = pathname === "/launch" || pathname.startsWith("/launch/");
+  if (!isLanding && isOpenDuringPrelaunch(pathname)) return null;
+  const on = await isPrelaunch();
+  if (on === isLanding) return null; // on + landing, or off + any normal page
+  if (await hasValidPreview(request.cookies.get(PREVIEW_COOKIE)?.value)) return null;
+  const url = request.nextUrl.clone();
+  url.pathname = on ? "/launch" : "/";
+  url.search = on && pathname === "/" ? search : ""; // keep ?ref= on the home link
+  return NextResponse.redirect(url, 307);
 }
 
 /**

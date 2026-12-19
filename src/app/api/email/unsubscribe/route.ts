@@ -2,17 +2,18 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyLink } from "@/lib/email";
 
-const KINDS = ["activity", "newsletter"] as const;
+const KINDS = ["activity", "newsletter", "waitlist"] as const;
 type Kind = (typeof KINDS)[number];
 
 /** Apply an unsubscribe. Returns false for a bad / forged link. */
 async function apply(kind: Kind, subject: string, token: string) {
   if (!verifyLink(`unsub-${kind}`, subject, token)) return false;
   const admin = createAdminClient();
+  const now = new Date().toISOString();
   const { error } =
     kind === "activity"
       ? await admin.from("profiles").update({ email_activity: false }).eq("id", subject)
-      : await admin.from("newsletter_subscribers").update({ unsubscribed_at: new Date().toISOString() }).eq("email", subject);
+      : await admin.from(kind === "waitlist" ? "waitlist" : "newsletter_subscribers").update({ unsubscribed_at: now }).eq("email", subject);
   if (error) console.error("[unsubscribe]", kind, error.code, error.message);
   return !error;
 }

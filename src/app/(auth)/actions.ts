@@ -1,4 +1,4 @@
-﻿"use server";
+"use server";
 
 import { z } from "zod";
 import { redirect } from "next/navigation";
@@ -14,6 +14,8 @@ export type FormState = {
   error?: string;
   success?: string;
   fieldErrors?: Record<string, string[] | undefined>;
+  /** Signed in: the form does a full page load here, so the root layout (header) renders as the user. */
+  redirectTo?: string;
 };
 
 // Generic messages so we don't reveal whether an email is registered (user enumeration).
@@ -36,7 +38,9 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
   }
 
   revalidatePath("/", "layout");
-  redirect(safeRedirect(formData.get("next")));
+  // A client-side redirect keeps the root layout from before sign-in, so the header's user slot
+  // stayed empty. A full load renders every layout fresh with the new session cookies.
+  return { redirectTo: safeRedirect(formData.get("next")) };
 }
 
 export async function signup(_prev: FormState, formData: FormData): Promise<FormState> {

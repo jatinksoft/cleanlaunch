@@ -152,7 +152,7 @@ export function verifyLink(purpose: string, subject: string, token: string) {
 }
 
 /** One-click unsubscribe URL for a user's activity emails or a newsletter address. */
-export function unsubscribeUrl(kind: "activity" | "newsletter", subject: string) {
+export function unsubscribeUrl(kind: "activity" | "newsletter" | "waitlist", subject: string) {
   const q = new URLSearchParams({ k: kind, s: subject, t: signLink(`unsub-${kind}`, subject) });
   return `${env.NEXT_PUBLIC_SITE_URL}/api/email/unsubscribe?${q}`;
 }

@@ -3,9 +3,9 @@ import { getUser } from "@/lib/auth";
 import { getMyUpvotedIds, getProfileRole } from "@/lib/products";
 import { getUnreadCount } from "@/lib/dashboard";
 import { initials } from "@/lib/format";
-import { logout } from "@/app/(auth)/logout-action";
 import { Icon } from "@/components/icon";
 import { ViewerSeed } from "@/components/viewer";
+import { DismissableDetails } from "@/components/dismissable-details";
 import styles from "./site-header.module.css";
 
 /**
@@ -43,8 +43,8 @@ export async function HeaderUser() {
         {unread > 0 && <span className={styles.bellCount}>{unread > 9 ? "9+" : unread}</span>}
       </Link>
       <Link href="/submit" className="btn btn-primary btn-sm"><Icon name="plus" size={16} />Launch</Link>
-      {/* <details> gives an accessible dropdown with zero JavaScript. */}
-      <details className={styles.menu}>
+      {/* <details> works without JavaScript; the wrapper adds outside-click / Escape / pick-to-close. */}
+      <DismissableDetails className={styles.menu}>
         <summary aria-label="Account menu">
           <span className={styles.avatar}>{initials(name)}</span>
         </summary>
@@ -57,11 +57,11 @@ export async function HeaderUser() {
           <Link href="/dashboard/products"><Icon name="box" size={16} />My products</Link>
           <Link href="/settings"><Icon name="settings" size={16} />Settings</Link>
           {profile?.role === "admin" && <Link href="/admin"><Icon name="shield" size={16} />Admin console</Link>}
-          <form action={logout}>
+          <form action="/auth/logout" method="post">
             <button type="submit"><Icon name="logout" size={16} />Log out</button>
           </form>
         </div>
-      </details>
+      </DismissableDetails>
     </>
   );
 }

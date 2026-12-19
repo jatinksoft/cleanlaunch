@@ -9,6 +9,7 @@ export const metadata: Metadata = { title: "Unsubscribe", robots: { index: false
 const LABEL: Record<string, string> = {
   activity: "activity emails (comments, awards and launch tips)",
   newsletter: "the weekly CleanLaunch newsletter",
+  waitlist: "CleanLaunch launch updates (waitlist)",
 };
 
 export default async function UnsubscribePage({ searchParams }: PageProps<"/unsubscribe">) {

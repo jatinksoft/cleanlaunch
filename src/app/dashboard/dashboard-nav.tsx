@@ -12,6 +12,7 @@ export function DashboardNav({ unread, isAdmin }: { unread: number; isAdmin: boo
     { href: "/dashboard", label: "Overview", icon: "home", exact: true },
     { href: "/dashboard/products", label: "My products", icon: "box" },
     { href: "/dashboard/analytics", label: "Analytics", icon: "chart" },
+    { href: "/dashboard/backlinks", label: "Directories & backlinks", icon: "link" },
     { href: "/dashboard/notifications", label: "Notifications", icon: "bell", count: unread },
     { href: "/dashboard/upvoted", label: "Upvoted", icon: "upvote" },
     { href: "/dashboard/billing", label: "Plan & billing", icon: "wallet" },

@@ -125,6 +125,7 @@ const SAMPLE: Record<string, string | number> = {
   MESSAGE: "Hi! Could you update your pricing section? Thanks.", EXCERPT: "Love this! Does it work offline?",
   RANK: 1, UPVOTES: 128, WEEK: "Week 50", WEEK_DATES: "Dec 7 – Dec 13", PRICE: "₹1,999.00", PAYMENT_ID: "pay_sample123",
   AD_LABEL: "Feed ad", WEEKS: "Week 51, Week 52", SUBMITTER: "maker@example.com", CHANGES: "Name: Acme → Acme Notes",
+  POSITION: 42, LAUNCH_LABEL: "Jan 15, 2027", INVITE_URL: "/launch?ref=ab12cd34", STATUS_URL: "/launch/you", OPEN_URL: "/",
   SUMMARY: "1,240 views, 86 clicks", TOP_PRODUCT: "Acme Notes", DATE: "2026-12-13", HEADLINE: "12 new users, 3 submissions",
 };
 

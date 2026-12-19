@@ -340,6 +340,41 @@ export const TEMPLATES = {
     ],
   },
 
+  // ------------------------------------------------------------------ waitlist (pre-launch)
+  "waitlist-confirm": {
+    name: "Waitlist · Confirm your spot", category: "transactional",
+    subject: "Confirm your spot on the CleanLaunch waitlist", heading: "Hold your seat on the rocket",
+    blocks: [
+      { html: '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;border-radius:14px;background:#120d2a;background-image:radial-gradient(circle at 18% 30%,#ffffff 0 1px,transparent 2px),radial-gradient(circle at 72% 18%,#ffffff 0 1px,transparent 2px),radial-gradient(circle at 86% 64%,#c4b5fd 0 1px,transparent 2px),radial-gradient(circle at 40% 76%,#ffffff 0 1px,transparent 2px),linear-gradient(160deg,#1e1450 0%,#120d2a 60%,#2a1248 100%)"><tr><td style="padding:22px 22px 20px;color:#ffffff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif"><div style="font:600 11px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:#a78bfa">Pre-launch &middot; Waitlist</div><div style="margin-top:8px;font-size:22px;font-weight:800;line-height:1.25">A new launchpad for makers</div><div style="margin-top:6px;font-size:28px;line-height:1">&#128640;</div></td></tr></table>' },
+      { p: "You're one click away from the CleanLaunch waitlist. Confirm your email and we'll save your seat for launch day." },
+      btn("Confirm my spot", "CONFIRM_URL"),
+      { small: "Didn't sign up? Ignore this email and you won't hear from us." },
+    ],
+  },
+  "waitlist-welcome": {
+    name: "Waitlist · You're in", category: "transactional",
+    subject: "You're #{{{POSITION}}} on the CleanLaunch waitlist", heading: "You're on board, #{{{POSITION}}}",
+    blocks: [
+      { html: '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;border-radius:14px;background:#120d2a;background-image:radial-gradient(circle at 18% 30%,#ffffff 0 1px,transparent 2px),radial-gradient(circle at 72% 18%,#ffffff 0 1px,transparent 2px),radial-gradient(circle at 86% 64%,#c4b5fd 0 1px,transparent 2px),radial-gradient(circle at 40% 76%,#ffffff 0 1px,transparent 2px),linear-gradient(160deg,#1e1450 0%,#120d2a 60%,#2a1248 100%)"><tr><td style="padding:22px 22px 20px;color:#ffffff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif"><div style="font:600 11px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:#a78bfa">Seat confirmed</div><div style="margin-top:8px;font-size:22px;font-weight:800;line-height:1.25">The countdown is on</div><div style="margin-top:6px;font-size:28px;line-height:1">&#128640;</div></td></tr></table>' },
+      { p: "Your seat is saved. You're #{{{POSITION}}} in line, and we'll email you the moment CleanLaunch goes live ({{{LAUNCH_LABEL}}})." },
+      { p: "Want to move up? Every friend who joins with your link and confirms moves you higher in line:" },
+      { code: "{{{INVITE_URL}}}" },
+      btn("See my spot & invite friends", "STATUS_URL"),
+      { small: "Keep this email: the button above always shows your live position." },
+    ],
+  },
+  "waitlist-live": {
+    name: "Waitlist · We're live", category: "newsletter",
+    subject: "CleanLaunch is live. Your seat is ready", heading: "Liftoff! CleanLaunch is live",
+    blocks: [
+      { html: '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;border-radius:14px;background:#120d2a;background-image:radial-gradient(circle at 18% 30%,#ffffff 0 1px,transparent 2px),radial-gradient(circle at 72% 18%,#ffffff 0 1px,transparent 2px),radial-gradient(circle at 86% 64%,#c4b5fd 0 1px,transparent 2px),radial-gradient(circle at 40% 76%,#ffffff 0 1px,transparent 2px),linear-gradient(160deg,#1e1450 0%,#120d2a 60%,#2a1248 100%)"><tr><td style="padding:22px 22px 20px;color:#ffffff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif"><div style="font:600 11px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:#a78bfa">T-0 &middot; Liftoff</div><div style="margin-top:8px;font-size:22px;font-weight:800;line-height:1.25">We&#39;re live</div><div style="margin-top:6px;font-size:28px;line-height:1">&#128640;</div></td></tr></table>' },
+      { p: "The wait is over: CleanLaunch is open. Launch your product for free, discover new tools every week and upvote the ones you'd actually use." },
+      { list: ["Launch your product and reach early adopters", "Collect upvotes, reviews and real feedback", "Get found on Google and in AI answers"] },
+      btn("Open CleanLaunch", "OPEN_URL"),
+      { small: "Thanks for waiting with us. You were part of the countdown." },
+    ],
+  },
+
   // ------------------------------------------------------------------ team inbox
   "admin-submission": {
     name: "Admin · New submission", category: "transactional",

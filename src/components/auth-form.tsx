@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import type { FormState } from "@/app/(auth)/actions";
 import styles from "./auth-form.module.css";
 
@@ -23,6 +23,10 @@ type Props = {
 
 export function AuthForm({ action, fields, submitLabel, pendingLabel = "Please wait…", hidden }: Props) {
   const [state, formAction, pending] = useActionState(action, {});
+  // Same-origin path only (the server already ran it through safeRedirect).
+  useEffect(() => {
+    if (state.redirectTo?.startsWith("/") && !state.redirectTo.startsWith("//")) window.location.assign(state.redirectTo);
+  }, [state.redirectTo]);
 
   return (
     <form action={formAction} className={styles.form} noValidate>
@@ -35,9 +39,9 @@ export function AuthForm({ action, fields, submitLabel, pendingLabel = "Please w
       {state.error && <p role="alert" className={styles.alertError}>{state.error}</p>}
       {state.success && <p role="status" className={styles.alertSuccess}>{state.success}</p>}
 
-      <button type="submit" className="btn btn-primary btn-block" disabled={pending} aria-busy={pending}>
-        {pending && <span className={styles.spinner} aria-hidden="true" />}
-        {pending ? pendingLabel : submitLabel}
+      <button type="submit" className="btn btn-primary btn-block" disabled={pending || Boolean(state.redirectTo)} aria-busy={pending}>
+        {(pending || state.redirectTo) && <span className={styles.spinner} aria-hidden="true" />}
+        {pending || state.redirectTo ? pendingLabel : submitLabel}
       </button>
     </form>
   );
