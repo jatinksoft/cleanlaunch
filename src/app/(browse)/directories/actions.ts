@@ -136,3 +136,22 @@ export async function checkListing(rawSlug: string, rawListing: string, rawSite:
     ? { ok: true, found: true, message: `Live: the page links to ${siteHost}.` }
     : { ok: true, found: false, message: `No link to ${siteHost} found yet. Some sites load links with JavaScript, so you can still mark it Landed yourself.` };
 }
+
+export type ProductBrief = { name: string; url: string; tagline: string; description: string; email: string };
+
+/** Prefill for the done-for-you brief: the maker's latest product on CleanLaunch and their email (own rows via RLS). */
+export async function myProductBrief(): Promise<ProductBrief | null> {
+  const user = await getUser();
+  if (!user) return null;
+  const supabase = await createClient();
+  const { data } = await supabase.from("products").select("name, website_url, tagline, description")
+    .eq("maker_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const p = data as { name: string; website_url: string; tagline: string; description: string | null } | null;
+  return {
+    name: p?.name ?? "",
+    url: p?.website_url ?? "",
+    tagline: (p?.tagline ?? "").slice(0, 60),
+    description: (p?.description ?? "").slice(0, 500),
+    email: user.email ?? "",
+  };
+}

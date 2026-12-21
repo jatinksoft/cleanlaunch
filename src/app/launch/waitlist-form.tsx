@@ -3,6 +3,7 @@
 import { useActionState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { joinWaitlist, type JoinState } from "./actions";
+import { CopyButton } from "@/components/copy-button";
 import styles from "./launch.module.css";
 
 /** Email capture. Reads ?ref= (the friend who invited them) on the client so the page stays static. */
@@ -19,10 +20,26 @@ export function WaitlistForm({ id }: { id: string }) {
   }, [state.ok, id]);
 
   if (state.ok) {
+    const link = state.invite;
+    const text = "I just grabbed a seat on CleanLaunch, the new weekly launchpad for makers. Join with my link:";
     return (
       <div className={styles.done} role="status">
         <strong>🚀 Liftoff! Now check your inbox.</strong>
-        <span>We sent a confirmation link. Click it to lock in your seat and get your invite link.</span>
+        <span>Click the confirmation link we sent to lock in your seat.</span>
+        {link && (
+          <div className={styles.inviteBox}>
+            <small>Your invite link: every friend who joins with it moves you up the line</small>
+            <div className={styles.inviteRow}>
+              <code>{link}</code>
+              <CopyButton text={link} label="Copy" />
+            </div>
+            <div className={styles.inviteShare}>
+              <a href={`https://x.com/intent/post?${new URLSearchParams({ text, url: link })}`} target="_blank" rel="noopener noreferrer">X</a>
+              <a href={`https://wa.me/?${new URLSearchParams({ text: `${text} ${link}` })}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+              <a href={`https://www.linkedin.com/sharing/share-offsite/?${new URLSearchParams({ url: link })}`} target="_blank" rel="noopener noreferrer">LinkedIn</a>
+            </div>
+          </div>
+        )}
       </div>
     );
   }

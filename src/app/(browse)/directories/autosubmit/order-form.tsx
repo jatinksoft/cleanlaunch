@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { openRazorpay } from "@/components/razorpay-checkout";
@@ -10,6 +10,7 @@ import { formatMoney } from "@/lib/format";
 import { CURRENCY } from "@/lib/pricing";
 import { planParts, type DirectoryPlan } from "@/lib/directory-service";
 import { useDirectoryState } from "../store";
+import { myProductBrief, type ProductBrief } from "../actions";
 import { confirmDirectoryCheckout, startDirectoryCheckout } from "./checkout-actions";
 import styles from "./autosubmit.module.css";
 
@@ -29,14 +30,19 @@ export function OrderForm({ plans }: { plans: DirectoryPlan[] }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [paid, setPaid] = useState(false);
+  // Signed in: fill blanks from their CleanLaunch product (the launch kit, if filled, still wins).
+  const [brief, setBrief] = useState<ProductBrief | null>(null);
+  useEffect(() => {
+    if (viewer.authed) myProductBrief().then(setBrief, () => {});
+  }, [viewer.authed]);
 
   // Untouched fields follow the launch kit (which loads after hydration); typed values win.
   const values: Record<Field, string> = {
-    productName: edits.productName ?? kit.name,
-    productUrl: edits.productUrl ?? (kit.url ? (kit.url.startsWith("http") ? kit.url : `https://${kit.url}`) : ""),
-    tagline: edits.tagline ?? kit.tagline,
-    description: edits.description ?? kit.description,
-    contactEmail: edits.contactEmail ?? "",
+    productName: edits.productName ?? (kit.name || brief?.name || ""),
+    productUrl: edits.productUrl ?? (kit.url ? (kit.url.startsWith("http") ? kit.url : `https://${kit.url}`) : brief?.url ?? ""),
+    tagline: edits.tagline ?? (kit.tagline || brief?.tagline || ""),
+    description: edits.description ?? (kit.description || brief?.description || ""),
+    contactEmail: edits.contactEmail ?? brief?.email ?? "",
     notes: edits.notes ?? "",
   };
   const set = (f: Field) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setEdits((cur) => ({ ...cur, [f]: e.target.value }));
@@ -89,7 +95,7 @@ export function OrderForm({ plans }: { plans: DirectoryPlan[] }) {
       </fieldset>
 
       <div className={styles.brief}>
-        <h3>Your product <small>What we&apos;ll submit{kit.name ? " (filled from your launch kit)" : ""}</small></h3>
+        <h3>Your product <small>What we&apos;ll submit{kit.name ? " (filled from your launch kit)" : brief?.name ? " (filled from your CleanLaunch product)" : ""}</small></h3>
         <div className={styles.grid2}>
           <label className="field"><span>Product name</span><input className="input" required maxLength={LIMIT.productName} value={values.productName} onChange={set("productName")} /></label>
           <label className="field"><span>Website</span><input className="input" type="url" required placeholder="https://" pattern="https://.*" maxLength={LIMIT.productUrl} value={values.productUrl} onChange={set("productUrl")} /></label>

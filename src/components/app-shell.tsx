@@ -24,14 +24,14 @@ async function getShellData() {
   cacheLife("board");
   const [ad, best, cats, live, pricing, stats, upcoming] = await Promise.all([
     getActiveAd("sidebar"),
-    getLastWeeksBest().catch(() => []),
+    getLastWeeksBest().catch(() => ({ list: [], period: "last week" as const })),
     getCategoriesWithCounts().catch(() => []),
     getWeekBoard(currentWeek(), 50).catch(() => []),
     getPricing(),
     getPublicStats().catch(() => null),
     getUpcoming(4).catch(() => []),
   ]);
-  return { ad, best, cats, live, pricing, stats, upcoming };
+  return { ad, best: best.list, bestPeriod: best.period, cats, live, pricing, stats, upcoming };
 }
 
 /**
@@ -43,7 +43,7 @@ async function getShellData() {
  * Per-user parts (Workspace links, the join card) read the client viewer store.
  */
 export async function AppShell({ children }: { children: React.ReactNode }) {
-  const { ad, best, cats, live, pricing, stats, upcoming } = await getShellData();
+  const { ad, best, bestPeriod, cats, live, pricing, stats, upcoming } = await getShellData();
   const sidebarPlan = pricing.ads.sidebar;
   // Real listed products orbit the logo (this week's board first, then last week's best).
   const orbiters = [...live, ...best].filter((p, i, a) => a.findIndex((q) => q.id === p.id) === i).slice(0, 5);
@@ -55,6 +55,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/explore", label: "Explore", icon: "compass" },
     { href: "/tools", label: "Free tools", icon: "wrench", section: true },
     { href: "/directories", label: "Directories", icon: "satellite" },
+    { href: "/investors", label: "Investors", icon: "wallet" },
     { href: "/pricing", label: "Pricing", icon: "tag" },
   ];
 
@@ -74,7 +75,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
         <div className={styles.leftStick}>
         {best.length > 0 && (
           <section className={styles.best}>
-            <h2>Hall of fame <span>last week</span></h2>
+            <h2>Hall of fame <span>{bestPeriod}</span></h2>
             <ol>
               {best.map((p, i) => (
                 <li key={p.id}>

@@ -46,12 +46,21 @@ export async function getWeekBoard(week: string, limit = 30): Promise<FeedProduc
   return board.slice(0, limit);
 }
 
-/** Last week's top 5 for the sidebar. */
-export async function getLastWeeksBest() {
+/**
+ * Sidebar hall of fame: last week's top 5. A quiet week (nothing launched) falls back to the all-time
+ * top 5, so the hall of fame never disappears. `period` tells the UI which label to show.
+ */
+export async function getLastWeeksBest(): Promise<{ list: FeedProduct[]; period: "last week" | "all time" }> {
   "use cache";
   cacheTag(TAGS.board);
   cacheLife("board");
-  return getWeekBoard(shiftWeek(currentWeek(), -1), 5);
+  const week = await getWeekBoard(shiftWeek(currentWeek(), -1), 5);
+  if (week.length > 0) return { list: week, period: "last week" };
+  const run = (cols: string) => publicDb.from("products").select(cols).eq("status", "approved")
+    .lte("launch_date", todayUTC()).order("upvote_count", { ascending: false }).order("launch_date", { ascending: true }).limit(5);
+  let { data, error } = await run(CARD);
+  if (error) ({ data, error } = await run(CARD_LEGACY));
+  return { list: ((error ? [] : data) ?? []) as unknown as FeedProduct[], period: "all time" };
 }
 
 /** The paid ad for a placement (this week by default), or null (then we show "Your ad here"). */

@@ -8,13 +8,15 @@ const AUTH_PAGES = ["/login", "/signup"];
 
 /** Machine endpoints (webhooks, cron, beacons): no user session needed, skip the auth round-trip. */
 const NO_SESSION = ["/api/webhooks/", "/api/cron/", "/api/track", "/api/email/", "/api/auth/send-email", "/api/tools/", "/go/"];
+/** The pre-launch landing (/launch, /launch/you) needs no session. Exact match: "/launches" is a normal page. */
+const isLanding = (p: string) => p === "/launch" || p.startsWith("/launch/");
 
 /** Supabase keeps the session in "sb-<ref>-auth-token" cookies (chunked as .0, .1 when large). */
 const hasAuthCookie = (request: NextRequest) => request.cookies.getAll().some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
 
 export async function updateSession(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  if (NO_SESSION.some((p) => pathname.startsWith(p))) return NextResponse.next();
+  if (NO_SESSION.some((p) => pathname.startsWith(p)) || isLanding(pathname)) return NextResponse.next();
 
   // Guests (most traffic): no session to refresh, so skip the auth client entirely.
   if (!hasAuthCookie(request)) {

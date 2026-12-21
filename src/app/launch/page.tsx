@@ -150,7 +150,7 @@ export default async function LaunchLandingPage() {
         <div className={styles.crewCopy}>
           <p className={styles.eyebrow}>Bring your crew</p>
           <h2 id="crew">Invite friends, move up the line</h2>
-          <p>Confirm your email and you get a personal invite link. Every friend who joins with it and confirms moves your seat closer to the front, and the front hears about launch first.</p>
+          <p>Join and your personal invite link appears right away (it&apos;s also in your welcome email once you confirm). Every friend who joins with it and confirms moves your seat closer to the front, and the front hears about launch first.</p>
           <ul className={styles.crewSteps}>
             <li><b>1</b>Join and confirm your email</li>
             <li><b>2</b>Share your link with friends</li>

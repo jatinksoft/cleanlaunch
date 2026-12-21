@@ -1,11 +1,14 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
+import { getDirectories } from "@/lib/directories-data";
 import { createClient } from "@/lib/supabase/server";
 import { Icon } from "@/components/icon";
 import { EmptyState } from "@/components/product-card";
 import { MyOrders } from "@/app/(browse)/directories/autosubmit/my-orders";
 import ui from "@/components/console.module.css";
+import { AddListing } from "./add-listing";
+import { removeCustomBacklink } from "./actions";
 import styles from "./backlinks.module.css";
 
 // Per-visitor page: rendered per request, never prerendered.
@@ -35,9 +38,16 @@ export default async function BacklinksPage() {
   let { data, error } = await run("name, slug, url, dr, link_type");
   if (error?.code === "42703") ({ data, error } = await run("name, slug, url, dr")); // before migration 0025
   const rows = ((error ? [] : data) ?? []) as unknown as Row[];
+  // Listings on sites outside the directory list (0030), and the list for the "add" picker.
+  const [{ data: customData }, allDirs] = await Promise.all([
+    supabase.from("user_backlinks").select("id, site_name, listing_url, link_type, created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(500),
+    getDirectories().catch(() => []),
+  ]);
+  const custom = (customData ?? []) as { id: string; site_name: string; listing_url: string; link_type: "dofollow" | "nofollow" | null; created_at: string }[];
+  const directories = allDirs.map((d) => ({ slug: d.slug, name: d.name })).sort((a, b) => a.name.localeCompare(b.name));
 
   const live = rows.filter((r) => r.status === "live");
-  const dofollow = live.filter((r) => r.directories?.link_type === "dofollow").length;
+  const dofollow = live.filter((r) => r.directories?.link_type === "dofollow").length + custom.filter((c) => c.link_type === "dofollow").length;
 
   return (
     <>
@@ -53,9 +63,9 @@ export default async function BacklinksPage() {
       </header>
 
       <dl className={styles.stats}>
-        <div><dt>Tracked</dt><dd>{rows.length}</dd></div>
+        <div><dt>Tracked</dt><dd>{rows.length + custom.length}</dd></div>
         <div><dt>Waiting review</dt><dd>{rows.length - live.length}</dd></div>
-        <div><dt>Live listings</dt><dd>{live.length}</dd></div>
+        <div><dt>Live listings</dt><dd>{live.length + custom.length}</dd></div>
         <div><dt>Dofollow backlinks</dt><dd>{dofollow}</dd></div>
       </dl>
 
@@ -65,11 +75,12 @@ export default async function BacklinksPage() {
 
       <section className={styles.section} aria-labelledby="mine">
         <h2 id="mine">Your directory list</h2>
-        {rows.length === 0 ? (
+        <AddListing directories={directories} />
+        {rows.length === 0 && custom.length === 0 ? (
           <EmptyState
             icon="link"
             title="Nothing listed yet"
-            text="Mark a directory as submitted or live on the board and it shows up here, with its link once it goes live."
+            text="Mark a directory on the board, order done-for-you submissions, or add a listing you already have. It shows up here, with its link once it goes live."
             action={<Link href="/directories" className="btn btn-primary">Open the directory board</Link>}
           />
         ) : (
@@ -95,6 +106,20 @@ export default async function BacklinksPage() {
                 </li>
               );
             })}
+            {custom.map((c) => (
+              <li key={c.id} data-status="live">
+                <span className={styles.lamp} aria-hidden="true" />
+                <div className={styles.name}>
+                  <strong className="ugc">{c.site_name}</strong>
+                  <small>Live · added by you · {new Date(c.created_at).toLocaleDateString("en", { month: "short", day: "numeric" })}</small>
+                </div>
+                {c.link_type && <span className={styles.type} data-type={c.link_type}>{LINK_LABEL[c.link_type]}</span>}
+                <span className={styles.actions}>
+                  <a href={c.listing_url} target="_blank" rel="noopener nofollow ugc" className={styles.open}>View listing <Icon name="external" size={12} /></a>
+                  <form action={removeCustomBacklink.bind(null, c.id)}><button type="submit" className={styles.remove} aria-label={`Remove ${c.site_name}`}><Icon name="x" size={14} /></button></form>
+                </span>
+              </li>
+            ))}
           </ul>
         )}
       </section>

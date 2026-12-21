@@ -1,0 +1,50 @@
+"use client";
+
+import { useActionState, useRef, useState } from "react";
+import { Icon } from "@/components/icon";
+import { addExistingListing, type AddState } from "./actions";
+import styles from "./backlinks.module.css";
+
+/** "Already listed somewhere?": add a listing made before CleanLaunch, on a known directory or any site. */
+export function AddListing({ directories }: { directories: { slug: string; name: string }[] }) {
+  const [choice, setChoice] = useState("");
+  const form = useRef<HTMLFormElement>(null);
+  const [state, action, pending] = useActionState<AddState, FormData>(async (prev, data) => {
+    const res = await addExistingListing(prev, data);
+    if (res.ok) { form.current?.reset(); setChoice(""); }
+    return res;
+  }, {});
+  const other = choice === "other";
+
+  return (
+    <details className={styles.add}>
+      <summary><Icon name="plus" size={15} />Already listed somewhere? Add it</summary>
+      <form ref={form} action={action} className={styles.addForm}>
+        <label className="field">
+          <span>Where is it listed?</span>
+          <select className="input" name="directory" required value={choice} onChange={(e) => setChoice(e.target.value)}>
+            <option value="" disabled>Pick a directory…</option>
+            <option value="other">Another site (not in the list)</option>
+            {directories.map((d) => <option key={d.slug} value={d.slug}>{d.name}</option>)}
+          </select>
+        </label>
+        {other && (
+          <label className="field">
+            <span>Site name</span>
+            <input className="input" name="name" maxLength={60} placeholder="e.g. Indie Hackers" />
+          </label>
+        )}
+        <label className="field">
+          <span>Link to your listing</span>
+          <input className="input" name="url" type="url" required pattern="https://.*" maxLength={500} placeholder="https://…" />
+        </label>
+        {other && (
+          <label className={styles.check}><input type="checkbox" name="dofollow" />It&apos;s a dofollow link</label>
+        )}
+        <button type="submit" className="btn btn-primary btn-sm" disabled={pending || !choice}>{pending ? "Saving…" : "Add listing"}</button>
+        {state.error && <p className={styles.error} role="alert">{state.error}</p>}
+        {state.ok && <p className={styles.saved} role="status">Added. It counts as live.</p>}
+      </form>
+    </details>
+  );
+}

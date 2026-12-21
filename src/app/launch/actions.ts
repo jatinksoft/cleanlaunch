@@ -11,7 +11,7 @@ import { REF_RE, confirmUrl, getWaitlistStatus, inviteUrl, launchLabel, newRefCo
 import { getSiteSettings } from "@/lib/site-settings";
 import { unsubscribeUrl } from "@/lib/email";
 
-export type JoinState = { ok?: boolean; error?: string };
+export type JoinState = { ok?: boolean; error?: string; invite?: string };
 
 /**
  * Join the waitlist. Same answer for new and existing emails (no enumeration); the confirm email
@@ -29,30 +29,25 @@ export async function joinWaitlist(_prev: JoinState, formData: FormData): Promis
   if (!allowRequest(`waitlist:${ip}`, 5, 10 * 60_000)) return { error: "Too many tries. Please wait a few minutes." };
   if (!hasServerEnv("SUPABASE_SECRET_KEY")) return { error: "The waitlist isn't open yet. Please try again later." };
 
+  // One RPC: insert-if-new with the referrer resolved in SQL (was 3 sequential round trips).
   const admin = createAdminClient();
-  const { data: existing, error: readError } = await admin.from("waitlist").select("id").eq("email", email.data).maybeSingle();
-  if (readError) {
-    console.error("[waitlist.read]", readError.code, readError.message);
-    return { error: "Could not save your spot right now. Please try again." };
-  }
-
-  if (!existing) {
-    const referrer = ref ? (await admin.from("waitlist").select("id").eq("ref_code", ref).maybeSingle()).data : null;
-    let inserted = false;
-    for (let attempt = 0; attempt < 3 && !inserted; attempt++) {
-      const { error } = await admin.from("waitlist").insert({ email: email.data, ref_code: newRefCode(), referred_by: referrer?.id ?? null });
-      if (!error) inserted = true;
-      else if (error.code === "23505" && error.message.includes("email")) inserted = true; // joined in a parallel request
-      else if (error.code !== "23505") {
-        console.error("[waitlist.insert]", error.code, error.message);
-        return { error: "Could not save your spot right now. Please try again." };
-      }
+  let row: { ref_code: string; is_new: boolean } | null = null;
+  for (let attempt = 0; attempt < 3 && !row; attempt++) {
+    const { data, error } = await admin
+      .rpc("waitlist_join", { p_email: email.data, p_ref: ref ?? "", p_code: newRefCode() })
+      .maybeSingle<{ ref_code: string; is_new: boolean }>();
+    if (data) row = data;
+    else if (error?.code !== "23505") { // 23505 here = rare ref_code collision: retry with a new code
+      if (error) console.error("[waitlist.join]", error.code, error.message);
+      return { error: "Could not save your spot right now. Please try again." };
     }
-    if (!inserted) return { error: "Could not save your spot right now. Please try again." };
   }
+  if (!row) return { error: "Could not save your spot right now. Please try again." };
 
   after(() => sendConfirm(email.data));
-  return { ok: true };
+  // New signup: show their invite link right away (friends count once both have confirmed).
+  // Existing email: no link, so typing someone else's address never reveals theirs.
+  return row.is_new ? { ok: true, invite: inviteUrl(row.ref_code) } : { ok: true };
 }
 
 /**

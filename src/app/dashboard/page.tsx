@@ -121,7 +121,7 @@ export default async function DashboardOverview({ searchParams }: PageProps<"/da
           ) : (
             <div className={styles.queue}>
               {products.slice(0, 5).map((p) => (
-                <Link key={p.id} href={`/p/${p.slug}`} className={styles.queueItem}>
+                <Link key={p.id} href={`/dashboard/products/${p.slug}`} className={styles.queueItem}>
                   <ProductLogo name={p.name} src={p.logo_url} size={40} />
                   <div>
                     <strong className="with-icon ugc">{p.featured && <Icon name="star" size={14} style={{ color: "#d4a017" }} />}{p.name}</strong>
