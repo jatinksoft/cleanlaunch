@@ -32,7 +32,7 @@ const FREE_PERKS = [
   "Listed on the weekly launch board",
   "Public product page with upvotes, reviews & discussion",
   "Maker dashboard with views and clicks",
-  "Embeddable “Featured on CleanLaunch” badge",
+  "Embeddable “Featured on Launchevo” badge",
   "Reviewed by a human within 24 hours",
 ];
 
@@ -111,7 +111,7 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
           <li><Icon name="shield" size={16} />Human review in 24h</li>
           <li><Icon name="lock" size={16} />Secure checkout</li>
         </ul>
-        <AskAi prompt={`Is it worth launching on CleanLaunch (${site}/pricing)? Compare the free launch, Premium and ads with other launch platforms.`} />
+        <AskAi prompt={`Is it worth launching on Launchevo (${site}/pricing)? Compare the free launch, Premium and ads with other launch platforms.`} />
       </header>
 
       <dl className={styles.stats}>
@@ -300,7 +300,7 @@ function compareRows(requirePlan: boolean): [string, CellValue, CellValue][] {
     ["Live on the weekly launch board", !requirePlan, true],
     ["Product page with upvotes, reviews & discussion", requirePlan ? "Private preview" : true, true],
     ["Maker dashboard with views & clicks", true, true],
-    ["“Featured on CleanLaunch” badge", !requirePlan, true],
+    ["“Featured on Launchevo” badge", !requirePlan, true],
     ["Verified badge", false, true],
     ["Priority placement in launch week", false, true],
     ["Link to your website", requirePlan ? false : "nofollow", "dofollow"],

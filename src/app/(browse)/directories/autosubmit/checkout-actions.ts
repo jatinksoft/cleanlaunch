@@ -6,6 +6,7 @@ import { getUser } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createRazorpayOrder, verifyCheckoutSignature } from "@/lib/payments/razorpay";
 import { completeDirectoryOrder } from "@/lib/directory-service-data";
+import { alreadyLive, queueDirectories } from "@/lib/directory-queue";
 import { briefSchema, planParts } from "@/lib/directory-service";
 import { allowRequest } from "@/lib/rate-limit";
 import { hasServerEnv, serverEnv } from "@/lib/server-env";
@@ -33,6 +34,10 @@ export async function startDirectoryCheckout(input: unknown): Promise<DirectoryC
   }
 
   const admin = createAdminClient();
+  if (b.productId) {
+    const { data: own } = await admin.from("products").select("id").eq("id", b.productId).eq("maker_id", user.id).maybeSingle();
+    if (!own) return { ok: false, error: "Pick one of your products." };
+  }
   const { data: plan } = await admin
     .from("directory_plans")
     .select("*") // social_count / backlink_count exist after migration 0027
@@ -40,26 +45,52 @@ export async function startDirectoryCheckout(input: unknown): Promise<DirectoryC
     .maybeSingle();
   if (!plan?.is_active) return { ok: false, error: "This package isn't available right now. Pick another one." };
 
-  const { data: order, error } = await admin
-    .from("directory_orders")
-    .insert({
-      user_id: user.id,
-      plan_id: plan.id,
-      plan_name: plan.name,
-      directory_count: plan.directory_count,
-      ...(plan.social_count != null ? { social_count: plan.social_count, backlink_count: plan.backlink_count } : {}),
-      delivery_days: plan.delivery_days,
-      amount_cents: plan.price_cents,
-      currency: CURRENCY,
-      product_name: b.productName,
-      product_url: b.productUrl,
-      tagline: b.tagline,
-      description: b.description,
-      contact_email: contactEmail,
-      notes: b.notes,
-    })
-    .select("id")
-    .single();
+  // The maker's skips, checked against the live list: enough directories must remain to fill the package.
+  // Same rule the paid order's queue uses (completeDirectoryOrder), so the maker never pays for fewer.
+  const liveQuery = (cols: string) => admin.from("directory_submissions").select(cols).eq("user_id", user.id).eq("status", "live").limit(2000);
+  const [{ data: active }, liveRes, { count: productCount }] = await Promise.all([
+    admin.from("directories").select("id, slug, name").eq("is_active", true).limit(1000),
+    liveQuery("directory_id, product_id").then((r) => (r.error?.code === "42703" ? liveQuery("directory_id") : r)), // before 0031
+    admin.from("products").select("id", { count: "exact", head: true }).eq("maker_id", user.id).neq("status", "rejected"),
+  ]);
+  const liveRows = ((liveRes.data ?? []) as unknown as { directory_id: string; product_id?: string | null }[]).map((r) => ({ directory: r.directory_id, productId: r.product_id ?? null }));
+  const live = alreadyLive(liveRows, b.productId ?? null, productCount ?? 0);
+  const skip = new Set(b.skip);
+  const skipped = (active ?? []).filter((d) => skip.has(d.slug as string));
+  const ids = (active ?? []).map((d) => d.id as string);
+  const need = Math.min(plan.directory_count, ids.filter((id) => !live.has(id)).length);
+  if (skipped.length > 0 && queueDirectories(ids, skipped.map((d) => d.id as string), live, plan.directory_count).length < need) {
+    return { ok: false, error: `Keep at least ${need} directories in your list.` };
+  }
+
+  const row = {
+    user_id: user.id,
+    plan_id: plan.id,
+    plan_name: plan.name,
+    directory_count: plan.directory_count,
+    ...(plan.social_count != null ? { social_count: plan.social_count, backlink_count: plan.backlink_count } : {}),
+    delivery_days: plan.delivery_days,
+    amount_cents: plan.price_cents,
+    currency: CURRENCY,
+    product_name: b.productName,
+    product_url: b.productUrl,
+    tagline: b.tagline,
+    description: b.description,
+    contact_email: contactEmail,
+    notes: b.notes,
+  };
+  const insert = (r: Record<string, unknown>) => admin.from("directory_orders").insert(r).select("id").single();
+  // Missing column (PGRST204) = migration 0032 (skips) or 0031 (product) not run yet. Never lose the order:
+  // drop the newest column and retry; skips then go into the notes so the admin still sees them.
+  const skipNote = skipped.length ? `Don't list on: ${skipped.map((d) => d.name).join(", ")}` : "";
+  const attempts: Record<string, unknown>[] = [
+    { ...row, ...(b.productId ? { product_id: b.productId } : {}), ...(skipped.length ? { skipped_directories: skipped.map((d) => d.id) } : {}) },
+    { ...row, ...(b.productId ? { product_id: b.productId } : {}), notes: [row.notes, skipNote].filter(Boolean).join(" · ").slice(0, 500) || null },
+    { ...row, notes: [row.notes, skipNote].filter(Boolean).join(" · ").slice(0, 500) || null },
+  ];
+  let res = await insert(attempts[0]);
+  for (let i = 1; res.error?.code === "PGRST204" && i < attempts.length; i++) res = await insert(attempts[i]);
+  const { data: order, error } = res;
   if (error || !order) {
     console.error("[dir-checkout.create]", error?.code, error?.message);
     return { ok: false, error: "Could not start checkout. Please retry." };

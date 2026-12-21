@@ -33,12 +33,16 @@ export const PLAN_COLUMNS_V1 = "id, name, blurb, directory_count, price_cents, d
 /** What the maker fills in before paying. Same limits as the DB checks. */
 export const briefSchema = z.object({
   planId: z.uuid(),
+  /** The maker's Launchevo product this order is for; empty = a site not listed here. Ownership is checked on the server. */
+  productId: z.union([z.literal(""), z.uuid()]).optional().transform((v) => v || null),
   productName: z.string().trim().min(2, "Product name is too short").max(60),
   productUrl: z.url({ protocol: /^https$/, message: "Use a full https:// link" }).max(200),
   tagline: z.string().trim().min(5, "Tagline is too short").max(60),
   description: z.string().trim().min(20, "Write at least 20 characters").max(500),
   contactEmail: z.union([z.literal(""), z.email("Enter a valid email").max(254)]).optional(), // empty = the account email
   notes: z.string().trim().max(500).optional().transform((v) => v || null),
+  /** Directories (slugs) the maker doesn't want; the next ones in line take their place. Checked against the live list on the server. */
+  skip: z.array(z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(60)).max(500).optional().default([]),
 });
 export type Brief = z.input<typeof briefSchema>;
 

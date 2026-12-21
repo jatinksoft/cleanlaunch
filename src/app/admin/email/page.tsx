@@ -47,7 +47,7 @@ export default async function AdminEmailPage() {
       <div className={styles.head}>
         <div>
           <h1>Email</h1>
-          <p>Choose who delivers CleanLaunch emails (sign-up, password reset, notifications, newsletter). Switch any time, no deploy needed.</p>
+          <p>Choose who delivers Launchevo emails (sign-up, password reset, notifications, newsletter). Switch any time, no deploy needed.</p>
         </div>
       </div>
 

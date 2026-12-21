@@ -53,7 +53,7 @@ export function OnboardingForm({ profile, categories }: { profile: OnboardingPro
       )}
 
       <fieldset className={styles.step} hidden={step !== 1}>
-        <legend>What brings you to CleanLaunch?</legend>
+        <legend>What brings you to Launchevo?</legend>
         <div className={styles.personas}>
           {PERSONAS.map((p) => (
             <label key={p.value} className={styles.persona}>
@@ -109,7 +109,7 @@ export function OnboardingForm({ profile, categories }: { profile: OnboardingPro
         <div className="field">
           <label htmlFor="username">Username</label>
           <div className={styles.prefixed}>
-            <span>cleanlaunch.com/u/</span>
+            <span>launchevo.com/u/</span>
             <input id="username" name="username" className="input" required minLength={3} maxLength={30} pattern="[a-zA-Z0-9_]{3,30}" autoComplete="username" defaultValue={v?.username ?? profile?.username ?? ""} aria-invalid={!!fe.username || undefined} />
           </div>
           {fe.username ? <p className="error">{fe.username[0]}</p> : <small>Lowercase letters, numbers and underscores.</small>}

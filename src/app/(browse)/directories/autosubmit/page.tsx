@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getDirectoryPlans } from "@/lib/directory-service-data";
+import { getDirectories } from "@/lib/directories-data";
 import { DaySky } from "@/components/day-sky";
 import { Icon } from "@/components/icon";
 import { OrderForm } from "./order-form";
@@ -57,7 +58,8 @@ export default function AutosubmitPage() {
 
 /** Packages on sale. Streamed so the page shell never waits on them. */
 async function Plans() {
-  const plans = await getDirectoryPlans();
+  // Both cached: the packages and the directory list the picker previews (in the admin's order).
+  const [plans, dirs] = await Promise.all([getDirectoryPlans(), getDirectories().catch(() => [])]);
   if (!plans.length) {
     return (
       <p className={styles.closed}>
@@ -65,5 +67,6 @@ async function Plans() {
       </p>
     );
   }
-  return <OrderForm plans={plans} />;
+  const pool = dirs.map((d) => ({ slug: d.slug, code: d.code, name: d.name, category: d.category, dr: d.dr, link_type: d.link_type ?? null }));
+  return <OrderForm plans={plans} pool={pool} />;
 }

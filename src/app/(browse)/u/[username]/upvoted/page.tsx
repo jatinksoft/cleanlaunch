@@ -6,7 +6,7 @@ import { getProfilePage, getProfileUpvoted } from "@/lib/profile-page";
 import { ProfileView } from "../profile-view";
 
 export async function generateStaticParams() {
-  return [{ username: "cleanlaunch" }];
+  return [{ username: "launchevo" }];
 }
 
 export async function generateMetadata({ params }: PageProps<"/u/[username]/upvoted">): Promise<Metadata> {

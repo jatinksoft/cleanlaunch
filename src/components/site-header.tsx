@@ -1,3 +1,4 @@
+import { Logo } from "@/components/brand-mark";
 import { Suspense } from "react";
 import Link from "next/link";
 import { PendingBar } from "@/components/pending-bar";
@@ -18,8 +19,7 @@ export async function SiteHeader() {
     <header className={styles.header}>
       <div className={`container ${styles.inner}`}>
         <Link href="/" className={styles.logo}>
-          <span className={styles.mark} aria-hidden="true" />
-          CleanLaunch
+          <Logo />
         </Link>
 
         <nav className={styles.nav} aria-label="Main">

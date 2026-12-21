@@ -83,9 +83,9 @@ const stripTags = (h: string) =>
 type LayoutOptions = { category?: EmailCategory; unsubscribeUrl?: string; site?: string; siteLabel?: string };
 
 function footerText(o: { category?: EmailCategory; unsubscribeUrl?: string }) {
-  if (o.category === "newsletter") return "You're getting this because you subscribed to the CleanLaunch newsletter.";
-  if (o.category === "activity") return "You're getting this because of activity on your CleanLaunch products.";
-  return "You're getting this because of an action on your CleanLaunch account.";
+  if (o.category === "newsletter") return "You're getting this because you subscribed to the Launchevo newsletter.";
+  if (o.category === "activity") return "You're getting this because of activity on your Launchevo products.";
+  return "You're getting this because of an action on your Launchevo account.";
 }
 
 /** Tiny, client-safe email layout. All text is escaped; links must be https or site-relative. */
@@ -110,7 +110,7 @@ export function emailLayout(heading: string, blocks: Block[], o: LayoutOptions =
 <body style="margin:0;background:#fafaf9;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1c1917">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(firstP.slice(0, 140))}</div>
 <div style="max-width:560px;margin:0 auto;padding:32px 20px">
-<p style="margin:0 0 24px;font-weight:800;font-size:18px;color:#5b3df5">CleanLaunch</p>
+<p style="margin:0 0 24px;font-weight:800;font-size:18px;color:#5b3df5">Launchevo</p>
 <div style="background:#fff;border:1px solid #e7e5e4;border-radius:16px;padding:28px">
 <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3">${esc(heading)}</h1>${body}</div>
 <p style="margin:20px 0 0;font-size:12px;line-height:1.6;color:#78716c">${esc(footerText(o))}<br><a href="${esc(site)}" style="color:#78716c">${esc(siteLabel)}</a>${prefs}${unsub}</p>

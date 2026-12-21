@@ -70,16 +70,16 @@ export default async function ProductWorkspace({ params }: PageProps<"/dashboard
   const publicUrl = `${site}/p/${p.slug}`;
   const live = p.status === "approved";
   const ctr = p.view_count ? ((p.click_count / p.view_count) * 100).toFixed(1) : "0";
-  const badge = `<a href="${publicUrl}" target="_blank"><img src="${site}/badge/${p.slug}" alt="Featured on CleanLaunch" width="220" height="54" /></a>`;
-  const shareText = `${p.name}: ${p.tagline}. We just launched on CleanLaunch, an upvote would mean a lot!`;
+  const badge = `<a href="${publicUrl}" target="_blank"><img src="${site}/badge/${p.slug}" alt="Featured on Launchevo" width="220" height="54" /></a>`;
+  const shareText = `${p.name}: ${p.tagline}. We just launched on Launchevo, an upvote would mean a lot!`;
 
   const tools: { href: string; icon: IconName; title: string; text: string; tone?: string }[] = [
     { href: `/p/${p.slug}/edit`, icon: "edit", title: p.status === "changes_requested" ? "Fix & resubmit" : "Edit listing", text: "Copy, links, screenshots" },
     ...(live ? [{ href: `/dashboard/analytics?product=${p.id}`, icon: "chart" as IconName, title: "Full analytics", text: "Impressions, views, clicks", tone: "#0ea5e9" }] : []),
     { href: `/pricing?product=${p.id}#premium`, icon: "sparkles", title: p.status === "awaiting_plan" ? "Choose a plan" : "Promote", text: "Premium spot or sidebar ads", tone: "#d97706" },
     { href: "/directories", icon: "satellite", title: "Directory board", text: "Submit to 100+ sites yourself", tone: "#16a34a" },
-    { href: "/directories/autosubmit", icon: "rocket", title: "We submit for you", text: "Done-for-you listings", tone: "#7c3aed" },
-    { href: "/dashboard/backlinks", icon: "link", title: "Backlinks", text: "Every listing pointing back", tone: "#0d9488" },
+    { href: `/directories/autosubmit?product=${p.id}#order`, icon: "rocket", title: "We submit for you", text: "Done-for-you listings", tone: "#7c3aed" },
+    { href: `/dashboard/backlinks?product=${p.slug}`, icon: "link", title: "Backlinks", text: "Every listing pointing back", tone: "#0d9488" },
     { href: "/investors", icon: "wallet", title: "Find investors", text: "252 first-check funds", tone: "#db2777" },
   ];
 
@@ -170,7 +170,7 @@ export default async function ProductWorkspace({ params }: PageProps<"/dashboard
           <div className={`panel ${styles.share}`}>
             <div className={styles.sectionTitle}><h2>Embed badge</h2></div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/badge/${p.slug}`} alt="Featured on CleanLaunch badge" width={220} height={54} className={styles.badgeImg} />
+            <img src={`/badge/${p.slug}`} alt="Featured on Launchevo badge" width={220} height={54} className={styles.badgeImg} />
             <div className={styles.shareRow}><code>{badge}</code><CopyButton text={badge} label="Copy code" /></div>
             <small className="muted">Paste it on your site: it links here and shows your live upvote count (and gives you a backlink).</small>
           </div>

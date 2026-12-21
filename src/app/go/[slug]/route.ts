@@ -21,6 +21,6 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/go/[s
   });
 
   const target = new URL(product.website_url);
-  if (!target.searchParams.has("ref")) target.searchParams.set("ref", "cleanlaunch");
+  if (!target.searchParams.has("ref")) target.searchParams.set("ref", "launchevo");
   return NextResponse.redirect(target, { status: 302, headers: { "X-Robots-Tag": "noindex", "Cache-Control": "no-store" } });
 }

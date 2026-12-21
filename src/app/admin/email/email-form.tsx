@@ -113,7 +113,7 @@ export function EmailSettingsForm({ row, updatedAgo }: { row: EmailSettingsRow |
       <div className={styles.planGrid}>
         <div className="field">
           <label htmlFor="em-from">From</label>
-          <input id="em-from" name="from_address" className="input" required maxLength={200} placeholder="CleanLaunch <hello@yourdomain.com>" defaultValue={row?.from_address ?? ""} />
+          <input id="em-from" name="from_address" className="input" required maxLength={200} placeholder="Launchevo <hello@yourdomain.com>" defaultValue={row?.from_address ?? ""} />
           <small>Must be on a domain verified with {meta.label}.</small>
         </div>
         <div className="field">

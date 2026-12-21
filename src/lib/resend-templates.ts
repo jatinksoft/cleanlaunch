@@ -58,7 +58,7 @@ export function buildRemoteTemplate(id: TemplateId) {
     siteLabel: "{{{SITE_LABEL}}}",
   });
   return {
-    name: `CleanLaunch · ${def.name}`,
+    name: `Launchevo · ${def.name}`,
     alias: resendAlias(id),
     subject: def.subject.replace(/\{\{\{([A-Z0-9_]+)\}\}\}/g, "{{{$1_TXT}}}"),
     html,

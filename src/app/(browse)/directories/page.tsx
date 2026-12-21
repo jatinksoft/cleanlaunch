@@ -66,7 +66,7 @@ export default async function DirectoriesPage() {
           </dl>
           <div className={styles.heroCta}>
             <a href="#board-title" className={styles.heroPrimary}>Open the board <Icon name="arrowRight" size={16} /></a>
-            <Link href="/submit" className={styles.heroGhost}>Launch on CleanLaunch first</Link>
+            <Link href="/submit" className={styles.heroGhost}>Launch on Launchevo first</Link>
           </div>
         </div>
         <figure className={styles.radarWrap}>
@@ -114,7 +114,7 @@ export default async function DirectoriesPage() {
         <span aria-hidden="true">CL</span>
         <div>
           <h2>Start here</h2>
-          <p>Put your product on this week&apos;s CleanLaunch board first.</p>
+          <p>Put your product on this week&apos;s Launchevo board first.</p>
         </div>
         <Link href="/submit" className="btn">Launch it <Icon name="arrowRight" size={16} /></Link>
       </aside>

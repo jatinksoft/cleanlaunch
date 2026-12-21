@@ -17,7 +17,7 @@ const PHASES: { title: string; steps: Step[] }[] = [
       { id: "signup", text: "Sign up as a new user on a phone and fix whatever slows you down" },
       { id: "payment", text: "Make one real payment and refund it" },
       { id: "analytics", text: "Check that analytics counts a visit and a sign-up" },
-      { id: "submit", text: "Submit your product and pick a launch date", link: { href: "/submit", label: "Submit on CleanLaunch" } },
+      { id: "submit", text: "Submit your product and pick a launch date", link: { href: "/submit", label: "Submit on Launchevo" } },
     ],
   },
   {

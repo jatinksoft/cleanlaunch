@@ -1,9 +1,10 @@
 "use client";
 
-import { useOptimistic, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { toggleUpvote } from "@/app/products/actions";
 import { useViewer, viewerStore } from "@/components/viewer";
+import { playChime } from "@/lib/chime";
 import styles from "./upvote-button.module.css";
 
 type Props = {
@@ -26,8 +27,13 @@ export function UpvoteButton({ productId, count, upvoted: upvotedProp, isAuthed:
   const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
+  // After a vote succeeds, the count prop is still the cached number until the board refreshes.
+  // Keep our own result, tied to the count it was based on, so the button never jumps back:
+  // as soon as the server sends a different count, that one wins.
+  const [settled, setSettled] = useState<{ base: number; count: number; upvoted: boolean } | null>(null);
+  const shown = settled && settled.base === count ? settled : { count, upvoted };
   const [optimistic, setOptimistic] = useOptimistic(
-    { count, upvoted },
+    { count: shown.count, upvoted: shown.upvoted },
     (state) => ({ upvoted: !state.upvoted, count: state.count + (state.upvoted ? -1 : 1) }),
   );
 
@@ -38,10 +44,15 @@ export function UpvoteButton({ productId, count, upvoted: upvotedProp, isAuthed:
       router.push(`/login?next=${encodeURIComponent(pathname)}`);
       return;
     }
+    const next = !shown.upvoted;
+    if (next) playChime("rise");
     startTransition(async () => {
       setOptimistic(null);
-      const res = await toggleUpvote(productId, !upvoted);
-      if (res.ok) viewerStore.setUpvoted(productId, !upvoted);
+      const res = await toggleUpvote(productId, next);
+      if (res.ok) {
+        setSettled({ base: count, count: shown.count + (next ? 1 : -1), upvoted: next });
+        viewerStore.setUpvoted(productId, next);
+      }
       else if (res.error === "auth") router.push(`/login?next=${encodeURIComponent(pathname)}`);
     });
   }

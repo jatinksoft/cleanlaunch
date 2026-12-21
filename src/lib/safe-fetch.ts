@@ -16,7 +16,7 @@ import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
  * - Standard ports only, no credentials in the URL, one deadline for the whole chain, capped body.
  */
 
-const UA = "Mozilla/5.0 (compatible; CleanLaunchBot/1.0; +https://cleanlaunch.vercel.app)";
+const UA = "Mozilla/5.0 (compatible; LaunchevoBot/1.0; +https://launchevo.com)";
 
 const blockedV4 = new BlockList();
 for (const [net, bits] of [

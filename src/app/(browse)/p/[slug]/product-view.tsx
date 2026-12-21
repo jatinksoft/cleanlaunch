@@ -38,7 +38,7 @@ export function ProductView({ data, adminSlot }: { data: ProductPageData; adminS
   // Live products go through /go/<slug> so outbound clicks are counted.
   const websiteHref = product.status === "approved" ? `/go/${product.slug}` : product.website_url;
 
-  const badgeSnippet = `<a href="${siteUrl}/p/${product.slug}" target="_blank"><img src="${siteUrl}/badge/${product.slug}" alt="${product.name} on CleanLaunch" width="220" height="54" /></a>`;
+  const badgeSnippet = `<a href="${siteUrl}/p/${product.slug}" target="_blank"><img src="${siteUrl}/badge/${product.slug}" alt="${product.name} on Launchevo" width="220" height="54" /></a>`;
   const jsonLd =
     product.status === "approved"
       ? [
@@ -60,7 +60,7 @@ export function ProductView({ data, adminSlot }: { data: ProductPageData; adminS
                   review: reviews.slice(0, 5).map((r) => ({
                     "@type": "Review",
                     reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5 },
-                    author: { "@type": "Person", name: "CleanLaunch user" },
+                    author: { "@type": "Person", name: "Launchevo user" },
                     ...(r.body ? { reviewBody: r.body } : {}),
                     datePublished: r.created_at.slice(0, 10),
                   })),
@@ -370,7 +370,7 @@ export function ProductView({ data, adminSlot }: { data: ProductPageData; adminS
             <h2 className={styles.h2} style={{ marginBottom: 0 }}>Embed badge</h2>
             <p className="muted" style={{ fontSize: "var(--text-sm)" }}>Show your launch on your website. It updates with your upvote count.</p>
             {/* eslint-disable-next-line @next/next/no-img-element -- SVG served by our own route */}
-            <img src={`/badge/${product.slug}`} alt="Featured on CleanLaunch" width={220} height={54} />
+            <img src={`/badge/${product.slug}`} alt="Featured on Launchevo" width={220} height={54} />
             <code>{badgeSnippet}</code>
             <CopyButton text={badgeSnippet} label="Copy embed code" />
           </section>

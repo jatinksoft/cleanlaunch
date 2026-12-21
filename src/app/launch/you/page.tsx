@@ -1,3 +1,4 @@
+import { Logo } from "@/components/brand-mark";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -22,7 +23,7 @@ export default function YourSeatPage({ searchParams }: { searchParams: Search })
       <section className={`${base.hero} ${styles.hero}`} aria-labelledby="seat-title">
         <DaySky />
         <div className={base.top}>
-          <Link href="/launch" className={base.logo}><span className={base.mark} aria-hidden="true" />CleanLaunch</Link>
+          <Link href="/launch" className={base.logo}><Logo /></Link>
         </div>
         <Suspense fallback={<div className={styles.loading} aria-hidden="true" />}>
           <Seat searchParams={searchParams} />
@@ -41,12 +42,12 @@ async function Seat({ searchParams }: { searchParams: Search }) {
   if (!status?.confirmed) return <Invalid />;
 
   const link = inviteUrl(code);
-  const text = "I just grabbed a seat on CleanLaunch, the new weekly launchpad for makers. Join the waitlist with my link:";
+  const text = "I just grabbed a seat on Launchevo, the new weekly launchpad for makers. Join the waitlist with my link:";
   const share = [
     { label: "X", href: `https://x.com/intent/post?${new URLSearchParams({ text, url: link })}` },
     { label: "WhatsApp", href: `https://wa.me/?${new URLSearchParams({ text: `${text} ${link}` })}` },
     { label: "LinkedIn", href: `https://www.linkedin.com/sharing/share-offsite/?${new URLSearchParams({ url: link })}` },
-    { label: "Email", href: `mailto:?${new URLSearchParams({ subject: "Join me on CleanLaunch", body: `${text}\n${link}` }).toString().replace(/\+/g, "%20")}` },
+    { label: "Email", href: `mailto:?${new URLSearchParams({ subject: "Join me on Launchevo", body: `${text}\n${link}` }).toString().replace(/\+/g, "%20")}` },
   ];
 
   return (
@@ -54,7 +55,7 @@ async function Seat({ searchParams }: { searchParams: Search }) {
       <div className={styles.seatCard}>
         <p className={base.kicker}><span className={base.pulse} aria-hidden="true" />Seat confirmed</p>
         <h1 id="seat-title">You&apos;re <span>#{status.position}</span> in line</h1>
-        <p className={base.lede}>Out of {status.total} confirmed {status.total === 1 ? "seat" : "seats"}. We&apos;ll email you the moment CleanLaunch goes live.</p>
+        <p className={base.lede}>Out of {status.total} confirmed {status.total === 1 ? "seat" : "seats"}. We&apos;ll email you the moment Launchevo goes live.</p>
         <dl className={styles.stats}>
           <div><dt>Your seat</dt><dd>#{status.position}</dd></div>
           <div><dt>Friends joined</dt><dd>{status.referrals}</dd></div>

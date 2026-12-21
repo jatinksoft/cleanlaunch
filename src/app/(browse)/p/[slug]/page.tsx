@@ -11,7 +11,7 @@ import { AdminSlot } from "./admin-slot";
 export async function generateStaticParams() {
   const slugs = await getTopProductSlugs().catch(() => []);
   // Cache Components needs at least one param to validate the route at build time.
-  return (slugs.length ? slugs : ["cleanlaunch"]).map((slug) => ({ slug }));
+  return (slugs.length ? slugs : ["launchevo"]).map((slug) => ({ slug }));
 }
 
 export async function generateMetadata({ params }: PageProps<"/p/[slug]">): Promise<Metadata> {

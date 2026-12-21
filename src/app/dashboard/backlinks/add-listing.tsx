@@ -5,8 +5,13 @@ import { Icon } from "@/components/icon";
 import { addExistingListing, type AddState } from "./actions";
 import styles from "./backlinks.module.css";
 
-/** "Already listed somewhere?": add a listing made before CleanLaunch, on a known directory or any site. */
-export function AddListing({ directories }: { directories: { slug: string; name: string }[] }) {
+/** "Already listed somewhere?": add a listing made before Launchevo, on a known directory or any site. */
+export function AddListing({ directories, products, productId }: {
+  directories: { slug: string; name: string }[];
+  products: { id: string; name: string }[];
+  /** Preselected product (the tab being viewed). */
+  productId?: string;
+}) {
   const [choice, setChoice] = useState("");
   const form = useRef<HTMLFormElement>(null);
   const [state, action, pending] = useActionState<AddState, FormData>(async (prev, data) => {
@@ -20,6 +25,14 @@ export function AddListing({ directories }: { directories: { slug: string; name:
     <details className={styles.add}>
       <summary><Icon name="plus" size={15} />Already listed somewhere? Add it</summary>
       <form ref={form} action={action} className={styles.addForm}>
+        {products.length > 0 && (
+          <label className="field">
+            <span>For which product?</span>
+            <select className="input" name="product" defaultValue={productId ?? products[0].id}>
+              {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </label>
+        )}
         <label className="field">
           <span>Where is it listed?</span>
           <select className="input" name="directory" required value={choice} onChange={(e) => setChoice(e.target.value)}>

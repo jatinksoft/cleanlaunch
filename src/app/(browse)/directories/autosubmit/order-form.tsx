@@ -10,8 +10,10 @@ import { formatMoney } from "@/lib/format";
 import { CURRENCY } from "@/lib/pricing";
 import { planParts, type DirectoryPlan } from "@/lib/directory-service";
 import { useDirectoryState } from "../store";
-import { myProductBrief, type ProductBrief } from "../actions";
+import { myProducts, type MyProducts } from "../actions";
 import { confirmDirectoryCheckout, startDirectoryCheckout } from "./checkout-actions";
+import { DirectoryPicker, pickDirectories, type PoolDirectory } from "./directory-picker";
+import { alreadyLive } from "@/lib/directory-queue";
 import styles from "./autosubmit.module.css";
 
 type Field = "productName" | "productUrl" | "tagline" | "description" | "contactEmail" | "notes";
@@ -21,7 +23,7 @@ const LIMIT: Record<Field, number> = { productName: 60, productUrl: 200, tagline
  * Pick a package, fill the brief (prefilled from this browser's launch kit), pay with Razorpay.
  * Prices shown here are display-only: the server re-reads the plan before charging.
  */
-export function OrderForm({ plans }: { plans: DirectoryPlan[] }) {
+export function OrderForm({ plans, pool }: { plans: DirectoryPlan[]; pool: PoolDirectory[] }) {
   const router = useRouter();
   const viewer = useViewer();
   const { kit } = useDirectoryState();
@@ -30,23 +32,42 @@ export function OrderForm({ plans }: { plans: DirectoryPlan[] }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [paid, setPaid] = useState(false);
-  // Signed in: fill blanks from their CleanLaunch product (the launch kit, if filled, still wins).
-  const [brief, setBrief] = useState<ProductBrief | null>(null);
+  const [skip, setSkip] = useState<string[]>([]);
+  // Signed in: which of their Launchevo products this order is for. Its listings are filed under it.
+  const [mine, setMine] = useState<MyProducts | null>(null);
+  const [chosen, setChosen] = useState<string | null>(null); // null = default (newest product); "" = another site
   useEffect(() => {
-    if (viewer.authed) myProductBrief().then(setBrief, () => {});
+    if (!viewer.authed) return;
+    myProducts().then((m) => {
+      setMine(m);
+      // Opened from a product workspace (?product=<id>): preselect that product.
+      const want = new URLSearchParams(window.location.search).get("product");
+      if (want && m?.products.some((x) => x.id === want)) setChosen(want);
+    }, () => {});
   }, [viewer.authed]);
+  const productId = chosen ?? mine?.products[0]?.id ?? "";
+  const product = mine?.products.find((p) => p.id === productId);
+  function pick(id: string) {
+    setChosen(id);
+    setEdits((cur) => ({ contactEmail: cur.contactEmail, notes: cur.notes })); // the brief follows the new product
+  }
 
-  // Untouched fields follow the launch kit (which loads after hydration); typed values win.
+  // Untouched fields follow the chosen product, else the launch kit (which loads after hydration); typed values win.
+  const kitUrl = kit.url ? (kit.url.startsWith("http") ? kit.url : `https://${kit.url}`) : "";
   const values: Record<Field, string> = {
-    productName: edits.productName ?? (kit.name || brief?.name || ""),
-    productUrl: edits.productUrl ?? (kit.url ? (kit.url.startsWith("http") ? kit.url : `https://${kit.url}`) : brief?.url ?? ""),
-    tagline: edits.tagline ?? (kit.tagline || brief?.tagline || ""),
-    description: edits.description ?? (kit.description || brief?.description || ""),
-    contactEmail: edits.contactEmail ?? brief?.email ?? "",
+    productName: edits.productName ?? (product ? product.name : kit.name || ""),
+    productUrl: edits.productUrl ?? (product ? product.url : kitUrl),
+    tagline: edits.tagline ?? (product ? product.tagline : kit.tagline || ""),
+    description: edits.description ?? (product ? product.description : kit.description || ""),
+    contactEmail: edits.contactEmail ?? mine?.email ?? "",
     notes: edits.notes ?? "",
   };
   const set = (f: Field) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setEdits((cur) => ({ ...cur, [f]: e.target.value }));
   const plan = plans.find((p) => p.id === planId);
+  const needed = plan?.directory_count ?? 0;
+  const live = alreadyLive(mine?.live ?? [], productId || null, mine?.products.length ?? 0);
+  const available = pool.filter((d) => !live.has(d.slug)).length;
+  const short = needed > 0 && pickDirectories(pool, skip, needed, live).length < Math.min(needed, available);
 
   if (paid) {
     return (
@@ -61,7 +82,7 @@ export function OrderForm({ plans }: { plans: DirectoryPlan[] }) {
     e.preventDefault();
     setError("");
     setBusy(true);
-    const session = await startDirectoryCheckout({ planId, ...values });
+    const session = await startDirectoryCheckout({ planId, productId, skip, ...values });
     if (!session.ok) {
       setBusy(false);
       if (session.login) return router.push("/login?next=/directories/autosubmit");
@@ -94,8 +115,19 @@ export function OrderForm({ plans }: { plans: DirectoryPlan[] }) {
         ))}
       </fieldset>
 
+      {needed > 0 && pool.length > 0 && <DirectoryPicker pool={pool} count={needed} skip={skip} live={live} onChange={setSkip} />}
+
       <div className={styles.brief}>
-        <h3>Your product <small>What we&apos;ll submit{kit.name ? " (filled from your launch kit)" : brief?.name ? " (filled from your CleanLaunch product)" : ""}</small></h3>
+        <h3>Your product <small>What we&apos;ll submit{product ? " (filled from your Launchevo product)" : kit.name ? " (filled from your launch kit)" : ""}</small></h3>
+        {mine && mine.products.length > 0 && (
+          <label className="field">
+            <span>Which product is this for? <small className="muted">its listings show up under it on your dashboard</small></span>
+            <select className="input" value={productId} onChange={(e) => pick(e.target.value)}>
+              {mine.products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              <option value="">Another site (not on Launchevo)</option>
+            </select>
+          </label>
+        )}
         <div className={styles.grid2}>
           <label className="field"><span>Product name</span><input className="input" required maxLength={LIMIT.productName} value={values.productName} onChange={set("productName")} /></label>
           <label className="field"><span>Website</span><input className="input" type="url" required placeholder="https://" pattern="https://.*" maxLength={LIMIT.productUrl} value={values.productUrl} onChange={set("productUrl")} /></label>
@@ -112,7 +144,7 @@ export function OrderForm({ plans }: { plans: DirectoryPlan[] }) {
       {viewer.ready && !viewer.authed ? (
         <Link href="/login?next=/directories/autosubmit" className="btn btn-primary btn-block"><Icon name="lock" size={16} />Log in to order</Link>
       ) : (
-        <button type="submit" className="btn btn-primary btn-block" disabled={busy || !plan}>
+        <button type="submit" className="btn btn-primary btn-block" disabled={busy || !plan || short}>
           {busy ? "Opening checkout…" : plan ? `Pay ${formatMoney(plan.price_cents, CURRENCY)} · ${plan.name}` : "Pick a package"}
         </button>
       )}

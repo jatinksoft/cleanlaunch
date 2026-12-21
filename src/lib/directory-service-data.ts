@@ -5,6 +5,7 @@ import { publicDb } from "@/lib/supabase/public";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { alertAdmin, notifyUser } from "@/lib/notify";
 import { formatMoney } from "@/lib/format";
+import { alreadyLive, queueDirectories } from "@/lib/directory-queue";
 import { PLAN_COLUMNS, PLAN_COLUMNS_V1, planParts, type DirectoryPlan } from "@/lib/directory-service";
 
 /** Active packages for the public page. Cached for everyone; admin edits expire the tag. */
@@ -17,7 +18,7 @@ export async function getDirectoryPlans(): Promise<DirectoryPlan[]> {
   let { data, error } = await run(PLAN_COLUMNS);
   if (error?.code === "42703") ({ data, error } = await run(PLAN_COLUMNS_V1)); // migration 0027 not run yet
   if (error || !data) {
-    cacheLife("seconds"); // table missing (migration not run) or a blip: retry soon instead of hiding plans for hours
+    cacheLife("minutes"); // table missing (migration not run) or a blip: retry within a minute; "seconds" would make prerendered shells dynamic
     return [];
   }
   return (data as unknown as Partial<DirectoryPlan>[]).map((p) => ({ social_count: 0, backlink_count: 0, ...p }) as DirectoryPlan);
@@ -42,12 +43,24 @@ export async function completeDirectoryOrder(orderId: string, providerRef: strin
   const socialCount: number = order.social_count ?? 0;
   const backlinkCount: number = order.backlink_count ?? 0;
 
-  const [{ data: dirs }, { data: mine }] = await Promise.all([
+  const liveRows = async () => {
+    const q = (cols: string) => admin.from("directory_submissions").select(cols).eq("user_id", order.user_id).eq("status", "live").limit(2000);
+    let res = await q("directory_id, product_id");
+    if (res.error?.code === "42703") res = await q("directory_id"); // before migration 0031
+    return ((res.data ?? []) as unknown as { directory_id: string; product_id?: string | null }[]).map((r) => ({ directory: r.directory_id, productId: r.product_id ?? null }));
+  };
+  const [{ data: dirs }, live, { count: productCount }] = await Promise.all([
     admin.from("directories").select("id").eq("is_active", true).order("sort_order", { ascending: true }).order("name", { ascending: true }).limit(1000),
-    admin.from("directory_submissions").select("directory_id").eq("user_id", order.user_id).eq("status", "live"),
+    liveRows(),
+    admin.from("products").select("id", { count: "exact", head: true }).eq("maker_id", order.user_id).neq("status", "rejected"),
   ]);
-  const done = new Set((mine ?? []).map((r) => r.directory_id as string));
-  const picks = (dirs ?? []).filter((d) => !done.has(d.id as string)).slice(0, order.directory_count);
+  // Same rule as the checkout preview: skip what's already live for this product and what the maker dropped (0032).
+  const picks = queueDirectories(
+    (dirs ?? []).map((d) => d.id as string),
+    (order.skipped_directories as string[] | undefined) ?? [],
+    alreadyLive(live, (order.product_id as string | null | undefined) ?? null, productCount ?? 0),
+    order.directory_count,
+  ).map((id) => ({ id }));
   if (picks.length) {
     const { error: itemsErr } = await admin
       .from("directory_order_items")
@@ -76,14 +89,14 @@ export async function completeDirectoryOrder(orderId: string, providerRef: strin
     DAYS: String(order.delivery_days),
     PRICE: formatMoney(order.amount_cents, order.currency),
     ORDER_ID: order.id,
-    ORDER_URL: "/directories/autosubmit#orders",
+    ORDER_URL: `/dashboard/orders/${order.id}`,
   };
   await notifyUser(
     order.user_id,
-    { kind: "payment", title: `We're on it: ${order.product_name}`, body: `${order.plan_name}: ${parts} within ${order.delivery_days} days.`, link: "/directories/autosubmit#orders" },
+    { kind: "payment", title: `We're on it: ${order.product_name}`, body: `${order.plan_name}: ${parts} within ${order.delivery_days} days.`, link: `/dashboard/orders/${order.id}` },
     { template: "receipt-directory", vars, key: `receipt-dir-${order.id}` },
   );
-  alertAdmin("admin-directory-order", { ...vars, ADMIN_URL: "/admin/directories/orders" }, `admin-dir-${order.id}`);
+  alertAdmin("admin-directory-order", { ...vars, ADMIN_URL: `/admin/directories/orders/${order.id}` }, `admin-dir-${order.id}`);
   revalidatePath("/admin/directories/orders");
   return true;
 }

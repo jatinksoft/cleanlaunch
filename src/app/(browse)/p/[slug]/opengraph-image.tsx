@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { getProductBySlug } from "@/lib/products";
 
-export const alt = "Product on CleanLaunch";
+export const alt = "Product on Launchevo";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -9,7 +9,7 @@ export const contentType = "image/png";
 export default async function ProductOg({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const p = await getProductBySlug(slug);
-  const name = p?.name ?? "CleanLaunch";
+  const name = p?.name ?? "Launchevo";
   const tagline = p?.tagline ?? "Discover new products";
   return new ImageResponse(
     (
@@ -30,7 +30,7 @@ export default async function ProductOg({ params }: { params: Promise<{ slug: st
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 30 }}>
           <div style={{ display: "flex", color: "#c6ff3d" }}>▲ {p?.upvote_count ?? 0} upvotes</div>
-          <div style={{ display: "flex", fontWeight: 800 }}>CleanLaunch</div>
+          <div style={{ display: "flex", fontWeight: 800 }}>Launchevo</div>
         </div>
       </div>
     ),

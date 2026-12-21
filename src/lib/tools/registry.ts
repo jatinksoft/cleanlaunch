@@ -185,7 +185,7 @@ export const TOOLS = [
     seo: { title: "Product launch checklist: week before to week after", description: "An interactive launch checklist for makers: site, email, listing, launch day and follow-up. Your progress is saved in your browser." },
     faq: [
       ["Where is my progress saved?", "In this browser, on this device. Nothing is sent to us, and clearing your browser data resets the list."],
-      ["Which day is best for a launch?", "On CleanLaunch each board runs Monday to Sunday (UTC), so launching early in the week gives your product more days to collect upvotes."],
+      ["Which day is best for a launch?", "On Launchevo each board runs Monday to Sunday (UTC), so launching early in the week gives your product more days to collect upvotes."],
     ],
     related: ["website-checker", "utm-link-builder", "copy-checker"],
   },

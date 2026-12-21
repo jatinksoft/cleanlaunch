@@ -57,7 +57,7 @@ export default function InvestorsPage() {
           <li><b>Match the check.</b> Ask for what they usually write. A $25K fund won&apos;t lead your $2M round.</li>
           <li><b>Match the sector.</b> A focused fund that knows your market beats ten generalists.</li>
           <li><b>Get a warm intro.</b> A portfolio founder is the best way in. A short, specific cold note is the next best.</li>
-          <li><b>Show traction.</b> Launch on <Link href="/submit">CleanLaunch</Link> first and link your upvotes, users and listings.</li>
+          <li><b>Show traction.</b> Launch on <Link href="/submit">Launchevo</Link> first and link your upvotes, users and listings.</li>
         </ol>
       </aside>
 

@@ -209,7 +209,7 @@ export async function updateProduct(productId: string, _prev: ActionState, formD
   if (isAdmin) {
     await notifyUser(
       current.maker_id,
-      { kind: "admin_message", title: "The CleanLaunch team updated your listing", body: "We made a small fix to keep it accurate. Have a look.", link: `/p/${current.slug}` },
+      { kind: "admin_message", title: "The Launchevo team updated your listing", body: "We made a small fix to keep it accurate. Have a look.", link: `/p/${current.slug}` },
       { template: "team-edited", vars: { PRODUCT: parsed.data.name, PRODUCT_URL: `/p/${current.slug}` } },
     );
   }

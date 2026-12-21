@@ -52,7 +52,7 @@ export default function LaunchTimeConverter() {
               </li>
             ))}
           </ul>
-          <p className={styles.note}>In UTC: {utc}. CleanLaunch boards run Monday to Sunday in UTC. Awake means between 7 am and 11 pm.</p>
+          <p className={styles.note}>In UTC: {utc}. Launchevo boards run Monday to Sunday in UTC. Awake means between 7 am and 11 pm.</p>
         </section>
       ) : (
         <p className={`panel ${styles.empty}`}>Pick a launch time to see it around the world.</p>

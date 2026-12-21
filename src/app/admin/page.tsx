@@ -26,7 +26,7 @@ export default async function AdminOverview() {
       <header className={styles.head}>
         <div>
           <h1>Overview</h1>
-          <p>What&apos;s happening on CleanLaunch right now.</p>
+          <p>What&apos;s happening on Launchevo right now.</p>
         </div>
         <Link href="/admin/review" className="btn btn-primary">Open review queue →</Link>
       </header>

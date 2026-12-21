@@ -10,11 +10,11 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: { default: "CleanLaunch: weekly launch board for new products", template: "%s · CleanLaunch" },
-  description: "Launch your product free, collect upvotes and reviews from early adopters, and discover new software every week.",
-  applicationName: "CleanLaunch",
+  title: { default: "Launchevo: the startup launch & growth platform", template: "%s · Launchevo" },
+  description: "Launch. Evolve. Grow. Launch your startup free, collect upvotes and reviews from early adopters, and discover new software every week.",
+  applicationName: "Launchevo",
   keywords: ["product launch", "startup launch platform", "launch board", "Product Hunt alternative", "new software", "indie makers"],
-  openGraph: { type: "website", siteName: "CleanLaunch", locale: "en_US" },
+  openGraph: { type: "website", siteName: "Launchevo", locale: "en_US" },
   twitter: { card: "summary_large_image" },
   formatDetection: { telephone: false, email: false, address: false },
   alternates: { types: { "text/markdown": "/llms.txt" } },
@@ -36,11 +36,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <JsonLd
           data={[
-            { "@context": "https://schema.org", "@type": "Organization", name: "CleanLaunch", url: siteUrl, logo: `${siteUrl}/icon.svg` },
+            { "@context": "https://schema.org", "@type": "Organization", name: "Launchevo", url: siteUrl, logo: `${siteUrl}/icon.svg` },
             {
               "@context": "https://schema.org",
               "@type": "WebSite",
-              name: "CleanLaunch",
+              name: "Launchevo",
               url: siteUrl,
               potentialAction: { "@type": "SearchAction", target: `${siteUrl}/search?q={search_term_string}`, "query-input": "required name=search_term_string" },
             },

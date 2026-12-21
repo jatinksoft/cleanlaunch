@@ -1,0 +1,54 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Icon } from "@/components/icon";
+import { InfoPage } from "@/components/info-page";
+import styles from "@/components/info-page.module.css";
+
+export const metadata: Metadata = {
+  title: "Contact",
+  description: "Get in touch with the Launchevo team about your launch, a payment, partnerships or your account.",
+  alternates: { canonical: "/contact" },
+};
+
+/** The inbox is configured per deployment (SUPPORT_EMAIL, also the reply-to of our emails). */
+const SUPPORT = process.env.SUPPORT_EMAIL?.trim() || "";
+
+export default function ContactPage() {
+  const mail = (subject: string) => `mailto:${SUPPORT}?subject=${encodeURIComponent(subject)}`;
+  return (
+    <InfoPage
+      kicker="Contact"
+      title="Talk to the Launchevo team"
+      lead={SUPPORT
+        ? <>Write to <a href={`mailto:${SUPPORT}`}><strong>{SUPPORT}</strong></a>. A real person reads every message, usually within one working day.</>
+        : <>Reply to any email you have received from us. A real person reads every message, usually within one working day.</>}
+    >
+      <div className={styles.cards}>
+        <div className={styles.card}>
+          <span className={styles.cardIcon}><Icon name="rocket" size={20} /></span>
+          <h3>Your launch</h3>
+          <p>Questions about submitting, scheduling or editing your product.</p>
+          {SUPPORT ? <a href={mail("Question about my launch")}>Email us</a> : <Link href="/faq">Read the FAQ</Link>}
+        </div>
+        <div className={styles.card}>
+          <span className={styles.cardIcon}><Icon name="wallet" size={20} /></span>
+          <h3>Payments &amp; receipts</h3>
+          <p>A charge, a refund or an invoice. Include the receipt number from Billing.</p>
+          {SUPPORT ? <a href={mail("Payment question")}>Email us</a> : <Link href="/dashboard/billing">Open Billing</Link>}
+        </div>
+        <div className={styles.card}>
+          <span className={styles.cardIcon}><Icon name="users" size={20} /></span>
+          <h3>Partnerships &amp; press</h3>
+          <p>Directories, communities, investors and media who want to work with us.</p>
+          {SUPPORT ? <a href={mail("Partnership")}>Email us</a> : <Link href="/about">About us</Link>}
+        </div>
+        <div className={styles.card}>
+          <span className={styles.cardIcon}><Icon name="shield" size={20} /></span>
+          <h3>Account &amp; privacy</h3>
+          <p>Delete your account, export your data or report abuse.</p>
+          {SUPPORT ? <a href={mail("Account or privacy request")}>Email us</a> : <Link href="/privacy">Privacy policy</Link>}
+        </div>
+      </div>
+    </InfoPage>
+  );
+}

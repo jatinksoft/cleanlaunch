@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { MIN_INTERESTS } from "@/lib/onboarding";
 
-const RESERVED = new Set(["admin", "root", "support", "help", "cleanlaunch", "api", "settings", "dashboard", "login", "signup"]);
+const RESERVED = new Set(["admin", "root", "support", "help", "launchevo", "api", "settings", "dashboard", "login", "signup"]);
 
 /** Empty string from a form field -> null. */
 const emptyToNull = (v: unknown) => (typeof v === "string" && v.trim() === "" ? null : v);

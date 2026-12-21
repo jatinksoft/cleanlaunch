@@ -79,7 +79,7 @@ export async function getActiveAd(placement: "feed" | "sidebar", week?: string):
     if (error) throw error;
     return (data?.product as unknown as AdProduct) ?? null;
   } catch {
-    cacheLife("seconds"); // a failed lookup is retried soon instead of hiding the ad for a minute
+    cacheLife("minutes"); // a failed lookup is retried soon instead of hiding the ad for a minute
     return null;
   }
 }

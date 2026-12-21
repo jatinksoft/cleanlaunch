@@ -21,7 +21,7 @@ export function WaitlistForm({ id }: { id: string }) {
 
   if (state.ok) {
     const link = state.invite;
-    const text = "I just grabbed a seat on CleanLaunch, the new weekly launchpad for makers. Join with my link:";
+    const text = "I just grabbed a seat on Launchevo, the new weekly launchpad for makers. Join with my link:";
     return (
       <div className={styles.done} role="status">
         <strong>🚀 Liftoff! Now check your inbox.</strong>

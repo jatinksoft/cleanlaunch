@@ -31,7 +31,7 @@ export async function openRazorpay(
     order_id: session.rzpOrderId,
     amount: session.amount,
     currency: session.currency,
-    name: "CleanLaunch",
+    name: "Launchevo",
     description: session.description.slice(0, 250),
     prefill: { email: session.email },
     theme: { color: "#5b3df5" },

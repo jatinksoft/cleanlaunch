@@ -1,4 +1,4 @@
-# CleanLaunch
+# Launchevo
 
 Startup launches + discovery feed + lifetime deals.
 
@@ -38,12 +38,12 @@ where id = (select id from auth.users where email = 'you@example.com');
 1. Resend → Domains: verify the sending domain (SPF + DKIM + DMARC records).
 2. Supabase → Authentication → Emails → **SMTP Settings** → enable custom SMTP:
    host `smtp.resend.com`, port `465`, user `resend`, password = Resend API key,
-   sender `CleanLaunch <noreply@your-domain>`.
+   sender `Launchevo <noreply@your-domain>`.
 3. Supabase → Authentication → Emails → **Templates**, paste from `supabase/templates/`:
    | Template | Subject | File |
    |---|---|---|
-   | Confirm signup | Confirm your CleanLaunch email | `confirm-signup.html` |
-   | Reset password | Reset your CleanLaunch password | `reset-password.html` |
+   | Confirm signup | Confirm your Launchevo email | `confirm-signup.html` |
+   | Reset password | Reset your Launchevo password | `reset-password.html` |
    | Change email address | Confirm your new email | `change-email.html` |
 4. Authentication → Rate Limits: raise "emails per hour" (only possible with custom SMTP).
 
@@ -79,7 +79,7 @@ supabase/migrations/       # SQL schema + RLS policies (source of truth)
 
 ## Business model & payments (Razorpay)
 
-CleanLaunch is a weekly launch board (no marketplace). Revenue: a one-time **Premium** listing per product and **weekly ad slots** (homepage feed + sidebar), one advertiser per slot per ISO week. Prices live in `src/lib/pricing.ts`.
+Launchevo is a weekly launch board (no marketplace). Revenue: a one-time **Premium** listing per product and **weekly ad slots** (homepage feed + sidebar), one advertiser per slot per ISO week. Prices live in `src/lib/pricing.ts`.
 
 1. Fill `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `SUPABASE_SECRET_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `ADMIN_EMAIL` in `.env.local` (see `.env.example`). Never commit them.
 2. Razorpay → Payment capture: **automatic**. Webhook: `https://<domain>/api/webhooks/razorpay` with `payment.captured`, `order.paid`, `refund.processed`.

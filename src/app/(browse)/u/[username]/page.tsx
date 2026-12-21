@@ -7,7 +7,7 @@ import { ProfileView } from "./profile-view";
 
 /** Profiles render on first visit and are cached from then on (no list to prebuild). */
 export async function generateStaticParams() {
-  return [{ username: "cleanlaunch" }]; // Cache Components validates the route with at least one param
+  return [{ username: "launchevo" }]; // Cache Components validates the route with at least one param
 }
 
 export async function generateMetadata({ params }: PageProps<"/u/[username]">): Promise<Metadata> {
@@ -18,9 +18,9 @@ export async function generateMetadata({ params }: PageProps<"/u/[username]">): 
   const name = profile.full_name ?? profile.username;
   return {
     title: `${name} (@${profile.username})${profile.headline ? `: ${profile.headline}` : ""}`,
-    description: profile.bio ?? profile.headline ?? `Products launched by ${name} on CleanLaunch.`,
+    description: profile.bio ?? profile.headline ?? `Products launched by ${name} on Launchevo.`,
     alternates: { canonical: `/u/${profile.username}` },
-    openGraph: { type: "profile", title: `${name} on CleanLaunch` },
+    openGraph: { type: "profile", title: `${name} on Launchevo` },
   };
 }
 

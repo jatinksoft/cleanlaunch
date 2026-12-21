@@ -25,7 +25,7 @@ export async function getDirectories(): Promise<Directory[]> {
   if (error || !data?.length) {
     // Never keep an empty or failed answer for hours: it would hide the list after the migration
     // runs or the database recovers. The shortest cacheLife called wins.
-    cacheLife("seconds");
+    cacheLife("minutes");
     if (error && !missingTable(error.code)) console.error("[directories.read]", error.code, error.message);
     return [];
   }

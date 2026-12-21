@@ -12,7 +12,7 @@ export const PREVIEW_COOKIE = "cl_preview";
 /** Paths that stay reachable while the site is in pre-launch mode. */
 const OPEN = [
   "/launch", "/admin", "/api/", "/auth/", "/login", "/forgot-password", "/reset-password", "/check-email",
-  "/unsubscribe", "/privacy", "/terms", "/opengraph-image", "/icon", "/robots.txt", "/sitemap.xml", "/llms.txt",
+  "/unsubscribe", "/privacy", "/terms", "/about", "/faq", "/contact", "/opengraph-image", "/icon", "/apple-icon", "/robots.txt", "/sitemap.xml", "/llms.txt",
 ];
 export const isOpenDuringPrelaunch = (pathname: string) => OPEN.some((p) => (p.endsWith("/") ? pathname.startsWith(p) : pathname === p || pathname.startsWith(`${p}/`)));
 

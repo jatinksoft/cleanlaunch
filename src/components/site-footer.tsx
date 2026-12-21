@@ -1,3 +1,4 @@
+import { Logo } from "@/components/brand-mark";
 import Link from "next/link";
 import { Suspense } from "react";
 import { cacheLife } from "next/cache";
@@ -11,41 +12,42 @@ async function CopyrightYear() {
   return <>{new Date().getUTCFullYear()}</>;
 }
 
+const COLUMNS: { title: string; links: [string, string][] }[] = [
+  { title: "Product", links: [["/week", "This week"], ["/launches", "Launches"], ["/explore", "Explore"], ["/pricing", "Pricing"]] },
+  { title: "Makers", links: [["/submit", "Launch a product"], ["/directories", "Directories"], ["/directories/autosubmit", "Done-for-you listing"], ["/tools", "Free tools"], ["/investors", "Investors"]] },
+  { title: "Company", links: [["/about", "About"], ["/faq", "FAQ"], ["/contact", "Contact"], ["/dashboard", "Dashboard"]] },
+  { title: "Legal", links: [["/terms", "Terms"], ["/privacy", "Privacy"]] },
+];
+
+/** Night panel with the big fading wordmark, matching the launch page footer. */
 export function SiteFooter() {
   return (
-    <footer className={styles.footer}>
-      <div className={`container ${styles.inner}`}>
-        <div className={styles.brand}>
-          <strong>CleanLaunch</strong>
-          <p className="muted">Launch, discover &amp; get discovered.</p>
-          <p className={styles.nlLabel}>Get the best new launches in your inbox.</p>
-          <Suspense fallback={<div className={styles.nlSkeleton} aria-hidden="true" />}>
-            <NewsletterForm />
-          </Suspense>
+    <footer className={`container ${styles.wrap}`}>
+      <div className={styles.footer}>
+        <div className={styles.top}>
+          <div className={styles.brand}>
+            <Link href="/" className={styles.logo} aria-label="Launchevo home"><Logo /></Link>
+            <p className={styles.tagline}>Launch. Evolve. Grow. The startup launch &amp; growth platform.</p>
+            <p className={styles.nlLabel}>Get the best new launches in your inbox.</p>
+            <Suspense fallback={<div className={styles.nlSkeleton} aria-hidden="true" />}>
+              <NewsletterForm />
+            </Suspense>
+          </div>
+          <nav className={styles.cols} aria-label="Footer">
+            {COLUMNS.map((c) => (
+              <div key={c.title}>
+                <h3>{c.title}</h3>
+                {c.links.map(([href, label]) => <Link key={href} href={href}>{label}</Link>)}
+              </div>
+            ))}
+          </nav>
         </div>
-        <nav className={styles.cols} aria-label="Footer">
-          <div>
-            <h3>Discover</h3>
-            <Link href="/launches">Launches</Link>
-            <Link href="/explore">Explore</Link>
-            <Link href="/pricing">Pricing</Link>
-          </div>
-          <div>
-            <h3>Makers</h3>
-            <Link href="/submit">Launch a product</Link>
-            <Link href="/tools">Free tools</Link>
-            <Link href="/directories">Directories</Link>
-            <Link href="/investors">Investors</Link>
-            <Link href="/dashboard">Dashboard</Link>
-          </div>
-          <div>
-            <h3>Legal</h3>
-            <Link href="/terms">Terms</Link>
-            <Link href="/privacy">Privacy</Link>
-          </div>
-        </nav>
+        <p className={styles.wordmark} aria-hidden="true">Launchevo</p>
+        <div className={styles.bottom}>
+          <span>© <CopyrightYear /> Launchevo. Built for makers who ship.</span>
+          <a href="#main">Back to top ↑</a>
+        </div>
       </div>
-      <div className={`container ${styles.bottom}`}>© <CopyrightYear /> CleanLaunch</div>
     </footer>
   );
 }

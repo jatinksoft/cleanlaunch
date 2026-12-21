@@ -117,14 +117,16 @@ export function syncAccount(authed: boolean) {
     try {
       const guest = Object.entries(read().status).filter(([, e]) => e).map(([slug, e]) => [slug, e!.status] as [string, Status]);
       if (guest.length) await importSubmissions(guest);
-      const { data, error } = await createClient()
-        .from("directory_submissions")
-        .select("status, listing_url, checked_at, directories(slug)")
-        .limit(1000);
+      // The board is the maker's own checklist (product_id null): only those rows can be toggled or
+      // reset from here. Per-product rows (since 0031) live on the dashboard's backlinks page.
+      const query = () => createClient().from("directory_submissions").select("status, listing_url, checked_at, directories(slug)");
+      let { data, error } = await query().is("product_id", null).limit(1000);
+      if (error?.code === "42703") ({ data, error } = await query().limit(1000)); // before 0031: no product_id yet
       if (error) throw error;
       const status: Record<string, Entry> = {};
       for (const row of (data ?? []) as unknown as { status: Status; listing_url: string | null; checked_at: string | null; directories: { slug: string } | null }[]) {
-        if (row.directories?.slug) status[row.directories.slug] = { status: row.status, listingUrl: row.listing_url ?? undefined, checkedAt: row.checked_at ?? undefined };
+        const slug = row.directories?.slug;
+        if (slug) status[slug] = { status: row.status, listingUrl: row.listing_url ?? undefined, checkedAt: row.checked_at ?? undefined };
       }
       set({ ...read(), mode: "account", status, error: null }); // persist() drops guest statuses now they are in the account
     } catch {

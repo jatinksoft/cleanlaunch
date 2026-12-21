@@ -1,3 +1,4 @@
+import { Logo } from "@/components/brand-mark";
 import styles from "./auth.module.css";
 import Link from "next/link";
 import { Icon } from "@/components/icon";
@@ -21,9 +22,8 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         </div>
       </aside>
       <div className={styles.formSide}>
-        <Link href="/" className={styles.brand} aria-label="CleanLaunch home">
-          <span className={styles.brandMark} aria-hidden="true" />
-          CleanLaunch
+        <Link href="/" className={styles.brand} aria-label="Launchevo home">
+          <Logo />
         </Link>
         <div className={styles.card}>{children}</div>
       </div>

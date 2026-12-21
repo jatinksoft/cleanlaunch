@@ -4,7 +4,7 @@ import { HomeNotices } from "./home-notices";
 import { LaunchesView } from "./launches/launches-view";
 
 export const metadata: Metadata = {
-  title: { absolute: "CleanLaunch: launch your product & discover new tools every week" },
+  title: { absolute: "Launchevo: launch your product & discover new tools every week" },
   description: "A weekly launch board for new software. Launch free, collect upvotes and reviews from early adopters, and get found on Google and in AI answers.",
   alternates: { canonical: "/" },
 };

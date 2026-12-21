@@ -104,7 +104,7 @@ export async function sendTestEmail(): Promise<EmailSettingsState> {
 
   const label = EMAIL_PROVIDERS[config.provider].label;
   const blocks = [
-    { p: `This is a test from CleanLaunch, sent through ${label}${config.source === "env" ? " (environment fallback)" : ""}.` },
+    { p: `This is a test from Launchevo, sent through ${label}${config.source === "env" ? " (environment fallback)" : ""}.` },
     { p: "If you can read this, email delivery works." },
     { button: { label: "Open admin", href: "/admin/email" } },
   ];

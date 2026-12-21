@@ -2,7 +2,7 @@ import "server-only";
 import type { Block, EmailCategory } from "@/lib/email";
 
 /**
- * Every email CleanLaunch sends. One entry = one hosted template in Resend (alias "cl-<id>").
+ * Every email Launchevo sends. One entry = one hosted template in Resend (alias "cl-<id>").
  *
  * - Content is edited in Resend after the first sync (/admin/email → Templates). Syncing never
  *   overwrites an existing template; "Reset" does, on purpose.
@@ -22,16 +22,16 @@ export const TEMPLATES = {
   // ------------------------------------------------------------------ account & security
   "auth-signup": {
     name: "Account · Confirm sign-up", category: "transactional",
-    subject: "Confirm your CleanLaunch account", heading: "Confirm your email",
+    subject: "Confirm your Launchevo account", heading: "Confirm your email",
     blocks: [
-      { p: "Welcome to CleanLaunch! Confirm your email to start upvoting, reviewing and launching your own products." },
+      { p: "Welcome to Launchevo! Confirm your email to start upvoting, reviewing and launching your own products." },
       btn("Confirm my email", "CONFIRM_URL"),
       { small: "Or enter this code: {{{CODE}}}\nIf you didn't create an account, you can safely ignore this email." },
     ],
   },
   "auth-recovery": {
     name: "Account · Reset password", category: "transactional",
-    subject: "Reset your CleanLaunch password", heading: "Reset your password",
+    subject: "Reset your Launchevo password", heading: "Reset your password",
     blocks: [
       { p: "Someone (hopefully you) asked to reset your password. This link expires in 1 hour." },
       btn("Choose a new password", "RESET_URL"),
@@ -40,7 +40,7 @@ export const TEMPLATES = {
   },
   "auth-magiclink": {
     name: "Account · Login link", category: "transactional",
-    subject: "Your CleanLaunch login link", heading: "Log in to CleanLaunch",
+    subject: "Your Launchevo login link", heading: "Log in to Launchevo",
     blocks: [
       btn("Log in", "LOGIN_URL"),
       { small: "Or enter this code: {{{CODE}}}\nIf you didn't try to log in, you can safely ignore this email." },
@@ -48,40 +48,40 @@ export const TEMPLATES = {
   },
   "auth-invite": {
     name: "Account · Invite", category: "transactional",
-    subject: "You're invited to CleanLaunch", heading: "You've been invited",
-    blocks: [{ p: "You've been invited to join CleanLaunch, the weekly launch board for new products." }, btn("Accept invite", "INVITE_URL")],
+    subject: "You're invited to Launchevo", heading: "You've been invited",
+    blocks: [{ p: "You've been invited to join Launchevo, the weekly launch board for new products." }, btn("Accept invite", "INVITE_URL")],
   },
   "auth-email-change-new": {
     name: "Account · Confirm new email", category: "transactional",
     subject: "Confirm your new email", heading: "Confirm your new email",
-    blocks: [{ p: "Confirm that you want to use {{{NEW_EMAIL}}} for your CleanLaunch account." }, btn("Confirm new email", "CONFIRM_URL")],
+    blocks: [{ p: "Confirm that you want to use {{{NEW_EMAIL}}} for your Launchevo account." }, btn("Confirm new email", "CONFIRM_URL")],
   },
   "auth-email-change-current": {
     name: "Account · Approve email change", category: "transactional",
     subject: "Confirm your email change", heading: "Confirm email change",
     blocks: [
-      { p: "A request was made to change your CleanLaunch email to {{{NEW_EMAIL}}}." },
+      { p: "A request was made to change your Launchevo email to {{{NEW_EMAIL}}}." },
       btn("Approve change", "CONFIRM_URL"),
       { small: "Didn't request this? Don't click the button, and reset your password." },
     ],
   },
   "auth-reauth": {
     name: "Account · Verification code", category: "transactional",
-    subject: "Your CleanLaunch verification code", heading: "Verification code",
+    subject: "Your Launchevo verification code", heading: "Verification code",
     blocks: [{ p: "Use this code to confirm it's you:" }, { code: "{{{CODE}}}" }, { small: "The code expires soon. Never share it with anyone." }],
   },
   "security-password-changed": {
     name: "Security · Password changed", category: "transactional",
-    subject: "Your CleanLaunch password was changed", heading: "Your password was changed",
+    subject: "Your Launchevo password was changed", heading: "Your password was changed",
     blocks: [
-      { p: "The password for your CleanLaunch account was changed on {{{WHEN}}}." },
+      { p: "The password for your Launchevo account was changed on {{{WHEN}}}." },
       { p: "If this was you, you're all set. If not, reset your password right away and reply to this email." },
       btn("Reset password", "RESET_URL"),
     ],
   },
   "welcome-maker": {
     name: "Onboarding · Welcome (maker)", category: "transactional",
-    subject: "Welcome to CleanLaunch, {{{NAME}}}", heading: "Welcome to CleanLaunch 👋",
+    subject: "Welcome to Launchevo, {{{NAME}}}", heading: "Welcome to Launchevo 👋",
     blocks: [
       { p: "Every week, new products launch on our board and the community picks the best ones. Here's how to get the most out of your launch:" },
       { list: ["Submit your product: it's free and reviewed within 24 hours", "Pick a launch day when you can be around to reply to comments", "Share your product page: upvotes from your audience help you climb", "Top 3 each week earn a 'Product of the week' badge"] },
@@ -91,7 +91,7 @@ export const TEMPLATES = {
   },
   "welcome-explorer": {
     name: "Onboarding · Welcome (explorer)", category: "transactional",
-    subject: "Welcome to CleanLaunch, {{{NAME}}}", heading: "Welcome to CleanLaunch 👋",
+    subject: "Welcome to Launchevo, {{{NAME}}}", heading: "Welcome to Launchevo 👋",
     blocks: [
       { p: "Every week, new products launch on our board and the community picks the best ones." },
       { list: ["Upvote what you'd actually use", "Leave a review or ask makers a question", "Get the best launches every Monday in our newsletter"] },
@@ -113,12 +113,12 @@ export const TEMPLATES = {
   },
   "product-approved-live": {
     name: "Product · Approved (live now)", category: "transactional",
-    subject: "{{{PRODUCT}}} is live on CleanLaunch 🎉", heading: "You're live!",
+    subject: "{{{PRODUCT}}} is live on Launchevo 🎉", heading: "You're live!",
     blocks: [
       { p: "Good news: {{{PRODUCT}}} passed review and is live on this week's board right now." },
       { html: "{{{NOTE_HTML}}}" },
       { p: "To climb the board this week:" },
-      { list: ["Share your product page with your audience and ask for honest feedback", "Reply to every comment: activity keeps you visible", "Add the CleanLaunch badge to your site (it's on your product page)"] },
+      { list: ["Share your product page with your audience and ask for honest feedback", "Reply to every comment: activity keeps you visible", "Add the Launchevo badge to your site (it's on your product page)"] },
       btn("See it live", "PRODUCT_URL"),
     ],
   },
@@ -176,7 +176,7 @@ export const TEMPLATES = {
   },
   "team-message": {
     name: "Product · Message from the team", category: "transactional",
-    subject: "About your listing: {{{PRODUCT}}}", heading: "A message from the CleanLaunch team",
+    subject: "About your listing: {{{PRODUCT}}}", heading: "A message from the Launchevo team",
     blocks: [{ p: "{{{MESSAGE}}}" }, btn("Open your listing", "EDIT_URL"), { small: "Reply to this email if you have questions." }],
   },
   "team-edited": {
@@ -192,17 +192,17 @@ export const TEMPLATES = {
     name: "Launch · Tomorrow", category: "activity",
     subject: "{{{PRODUCT}}} launches tomorrow: your checklist", heading: "Launch day is tomorrow",
     blocks: [
-      { p: "{{{PRODUCT}}} goes live on CleanLaunch tomorrow, {{{LAUNCH_DATE}}} at 00:00 UTC. The first hours decide where you land on the board." },
+      { p: "{{{PRODUCT}}} goes live on Launchevo tomorrow, {{{LAUNCH_DATE}}} at 00:00 UTC. The first hours decide where you land on the board." },
       { list: ["Write your launch post for X, LinkedIn and your communities now", "Tell your users and friends the exact time you go live", "Block an hour to reply to every comment", "Double-check your tagline, screenshots and maker note"] },
       btn("Preview your listing", "PRODUCT_URL"),
     ],
   },
   "launch-day": {
     name: "Launch · Live today", category: "activity",
-    subject: "{{{PRODUCT}}} is live on CleanLaunch today 🚀", heading: "Launch day is here",
+    subject: "{{{PRODUCT}}} is live on Launchevo today 🚀", heading: "Launch day is here",
     blocks: [
       { p: "{{{PRODUCT}}} is now on this week's board. The board closes Sunday 23:59 UTC." },
-      { list: ["Post your product link on X, LinkedIn and your communities", "Reply to every comment within a few hours", "Add the CleanLaunch badge to your website", "Check impressions and clicks in your analytics"] },
+      { list: ["Post your product link on X, LinkedIn and your communities", "Reply to every comment within a few hours", "Add the Launchevo badge to your website", "Check impressions and clicks in your analytics"] },
       btn("Open your launch", "PRODUCT_URL"),
     ],
   },
@@ -210,7 +210,7 @@ export const TEMPLATES = {
     name: "Launch · Day-one recap", category: "activity",
     subject: "{{{PRODUCT}}}: your launch day in numbers", heading: "Your launch day recap",
     blocks: [
-      { p: "Here's how {{{PRODUCT}}} did in its first 24 hours on CleanLaunch:" },
+      { p: "Here's how {{{PRODUCT}}} did in its first 24 hours on Launchevo:" },
       { html: "{{{STATS_HTML}}}" },
       { p: "The board stays open until Sunday 23:59 UTC, so there's still time to climb. Keep sharing and replying to comments." },
       btn("Open your analytics", "ANALYTICS_URL"),
@@ -220,7 +220,7 @@ export const TEMPLATES = {
     name: "Launch · Product of the week", category: "activity",
     subject: "🏆 {{{PRODUCT}}} is #{{{RANK}}} Product of the week", heading: "Congratulations: #{{{RANK}}} Product of the week",
     blocks: [
-      { p: "{{{PRODUCT}}} finished #{{{RANK}}} on CleanLaunch for {{{WEEK}}} ({{{WEEK_DATES}}}) with {{{UPVOTES}}} upvotes." },
+      { p: "{{{PRODUCT}}} finished #{{{RANK}}} on Launchevo for {{{WEEK}}} ({{{WEEK_DATES}}}) with {{{UPVOTES}}} upvotes." },
       { p: "The award now shows on your product page and your founder profile. Share it: it's social proof that helps you convert." },
       btn("See your award", "PRODUCT_URL"),
     ],
@@ -246,7 +246,7 @@ export const TEMPLATES = {
   },
   "maker-weekly": {
     name: "Weekly · Maker stats", category: "activity",
-    subject: "Your products last week: {{{SUMMARY}}}", heading: "Your week on CleanLaunch",
+    subject: "Your products last week: {{{SUMMARY}}}", heading: "Your week on Launchevo",
     blocks: [
       { p: "Here's how your products did in {{{WEEK}}} ({{{WEEK_DATES}}}):" },
       { html: "{{{STATS_HTML}}}" },
@@ -321,9 +321,9 @@ export const TEMPLATES = {
   // ------------------------------------------------------------------ newsletter
   "newsletter-confirm": {
     name: "Newsletter · Confirm subscription", category: "newsletter",
-    subject: "Confirm your CleanLaunch subscription", heading: "One click to confirm",
+    subject: "Confirm your Launchevo subscription", heading: "One click to confirm",
     blocks: [
-      { p: "Please confirm you want the best new launches from CleanLaunch, once a week." },
+      { p: "Please confirm you want the best new launches from Launchevo, once a week." },
       btn("Yes, subscribe me", "CONFIRM_URL"),
       { small: "Didn't sign up? Ignore this email and you won't hear from us." },
     ],
@@ -336,27 +336,27 @@ export const TEMPLATES = {
       { html: "{{{P1_HTML}}}{{{P2_HTML}}}{{{P3_HTML}}}{{{P4_HTML}}}{{{P5_HTML}}}" },
       { html: "{{{P6_HTML}}}{{{P7_HTML}}}{{{P8_HTML}}}{{{P9_HTML}}}{{{P10_HTML}}}" },
       btn("See the full board", "BOARD_URL"),
-      { small: "Building something? Launching on CleanLaunch is free." },
+      { small: "Building something? Launching on Launchevo is free." },
     ],
   },
 
   // ------------------------------------------------------------------ waitlist (pre-launch)
   "waitlist-confirm": {
     name: "Waitlist · Confirm your spot", category: "transactional",
-    subject: "Confirm your spot on the CleanLaunch waitlist", heading: "Hold your seat on the rocket",
+    subject: "Confirm your spot on the Launchevo waitlist", heading: "Hold your seat on the rocket",
     blocks: [
       { html: '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;border-radius:14px;background:#120d2a;background-image:radial-gradient(circle at 18% 30%,#ffffff 0 1px,transparent 2px),radial-gradient(circle at 72% 18%,#ffffff 0 1px,transparent 2px),radial-gradient(circle at 86% 64%,#c4b5fd 0 1px,transparent 2px),radial-gradient(circle at 40% 76%,#ffffff 0 1px,transparent 2px),linear-gradient(160deg,#1e1450 0%,#120d2a 60%,#2a1248 100%)"><tr><td style="padding:22px 22px 20px;color:#ffffff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif"><div style="font:600 11px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:#a78bfa">Pre-launch &middot; Waitlist</div><div style="margin-top:8px;font-size:22px;font-weight:800;line-height:1.25">A new launchpad for makers</div><div style="margin-top:6px;font-size:28px;line-height:1">&#128640;</div></td></tr></table>' },
-      { p: "You're one click away from the CleanLaunch waitlist. Confirm your email and we'll save your seat for launch day." },
+      { p: "You're one click away from the Launchevo waitlist. Confirm your email and we'll save your seat for launch day." },
       btn("Confirm my spot", "CONFIRM_URL"),
       { small: "Didn't sign up? Ignore this email and you won't hear from us." },
     ],
   },
   "waitlist-welcome": {
     name: "Waitlist · You're in", category: "transactional",
-    subject: "You're #{{{POSITION}}} on the CleanLaunch waitlist", heading: "You're on board, #{{{POSITION}}}",
+    subject: "You're #{{{POSITION}}} on the Launchevo waitlist", heading: "You're on board, #{{{POSITION}}}",
     blocks: [
       { html: '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;border-radius:14px;background:#120d2a;background-image:radial-gradient(circle at 18% 30%,#ffffff 0 1px,transparent 2px),radial-gradient(circle at 72% 18%,#ffffff 0 1px,transparent 2px),radial-gradient(circle at 86% 64%,#c4b5fd 0 1px,transparent 2px),radial-gradient(circle at 40% 76%,#ffffff 0 1px,transparent 2px),linear-gradient(160deg,#1e1450 0%,#120d2a 60%,#2a1248 100%)"><tr><td style="padding:22px 22px 20px;color:#ffffff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif"><div style="font:600 11px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:#a78bfa">Seat confirmed</div><div style="margin-top:8px;font-size:22px;font-weight:800;line-height:1.25">The countdown is on</div><div style="margin-top:6px;font-size:28px;line-height:1">&#128640;</div></td></tr></table>' },
-      { p: "Your seat is saved. You're #{{{POSITION}}} in line, and we'll email you the moment CleanLaunch goes live ({{{LAUNCH_LABEL}}})." },
+      { p: "Your seat is saved. You're #{{{POSITION}}} in line, and we'll email you the moment Launchevo goes live ({{{LAUNCH_LABEL}}})." },
       { p: "Want to move up? Every friend who joins with your link and confirms moves you higher in line:" },
       { code: "{{{INVITE_URL}}}" },
       btn("See my spot & invite friends", "STATUS_URL"),
@@ -365,12 +365,12 @@ export const TEMPLATES = {
   },
   "waitlist-live": {
     name: "Waitlist · We're live", category: "newsletter",
-    subject: "CleanLaunch is live. Your seat is ready", heading: "Liftoff! CleanLaunch is live",
+    subject: "Launchevo is live. Your seat is ready", heading: "Liftoff! Launchevo is live",
     blocks: [
       { html: '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;border-radius:14px;background:#120d2a;background-image:radial-gradient(circle at 18% 30%,#ffffff 0 1px,transparent 2px),radial-gradient(circle at 72% 18%,#ffffff 0 1px,transparent 2px),radial-gradient(circle at 86% 64%,#c4b5fd 0 1px,transparent 2px),radial-gradient(circle at 40% 76%,#ffffff 0 1px,transparent 2px),linear-gradient(160deg,#1e1450 0%,#120d2a 60%,#2a1248 100%)"><tr><td style="padding:22px 22px 20px;color:#ffffff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif"><div style="font:600 11px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:#a78bfa">T-0 &middot; Liftoff</div><div style="margin-top:8px;font-size:22px;font-weight:800;line-height:1.25">We&#39;re live</div><div style="margin-top:6px;font-size:28px;line-height:1">&#128640;</div></td></tr></table>' },
-      { p: "The wait is over: CleanLaunch is open. Launch your product for free, discover new tools every week and upvote the ones you'd actually use." },
+      { p: "The wait is over: Launchevo is open. Launch your product for free, discover new tools every week and upvote the ones you'd actually use." },
       { list: ["Launch your product and reach early adopters", "Collect upvotes, reviews and real feedback", "Get found on Google and in AI answers"] },
-      btn("Open CleanLaunch", "OPEN_URL"),
+      btn("Open Launchevo", "OPEN_URL"),
       { small: "Thanks for waiting with us. You were part of the countdown." },
     ],
   },
@@ -378,17 +378,17 @@ export const TEMPLATES = {
   // ------------------------------------------------------------------ team inbox
   "admin-submission": {
     name: "Admin · New submission", category: "transactional",
-    subject: "[CleanLaunch] New submission: {{{PRODUCT}}}", heading: "New submission: {{{PRODUCT}}}",
+    subject: "[Launchevo] New submission: {{{PRODUCT}}}", heading: "New submission: {{{PRODUCT}}}",
     blocks: [{ p: "{{{PRODUCT}}} was submitted by {{{SUBMITTER}}}." }, btn("Open review queue", "REVIEW_URL")],
   },
   "admin-resubmitted": {
     name: "Admin · Resubmitted", category: "transactional",
-    subject: "[CleanLaunch] Resubmitted: {{{PRODUCT}}}", heading: "Resubmitted: {{{PRODUCT}}}",
+    subject: "[Launchevo] Resubmitted: {{{PRODUCT}}}", heading: "Resubmitted: {{{PRODUCT}}}",
     blocks: [{ p: "{{{PRODUCT}}} was updated and is back in the review queue." }, btn("Open review queue", "REVIEW_URL")],
   },
   "admin-listing-edited": {
     name: "Admin · Live listing edited", category: "transactional",
-    subject: "[CleanLaunch] Live listing edited: {{{PRODUCT}}}", heading: "Live listing edited: {{{PRODUCT}}}",
+    subject: "[Launchevo] Live listing edited: {{{PRODUCT}}}", heading: "Live listing edited: {{{PRODUCT}}}",
     blocks: [
       { p: "A maker changed a live listing (no re-review). Please check it's still legit." },
       { p: "{{{CHANGES}}}" },
@@ -397,7 +397,7 @@ export const TEMPLATES = {
   },
   "admin-directory-order": {
     name: "Admin · New directory submission order", category: "transactional",
-    subject: "[CleanLaunch] New order: {{{PLAN}}} for {{{PRODUCT}}}", heading: "New submission order",
+    subject: "[Launchevo] New order: {{{PLAN}}} for {{{PRODUCT}}}", heading: "New submission order",
     blocks: [
       { p: "{{{PRODUCT}}} bought {{{PLAN}}} ({{{COUNT}}}, {{{PRICE}}}). Due within {{{DAYS}}} days." },
       btn("Open orders", "ADMIN_URL"),
@@ -405,7 +405,7 @@ export const TEMPLATES = {
   },
   "admin-payment-attention": {
     name: "Admin · Payment needs attention", category: "transactional",
-    subject: "[CleanLaunch] Payment needs attention: {{{PRODUCT}}}", heading: "Payment needs attention",
+    subject: "[Launchevo] Payment needs attention: {{{PRODUCT}}}", heading: "Payment needs attention",
     blocks: [
       { p: "Payment {{{PAYMENT_ID}}} ({{{AD_LABEL}}}, {{{PRICE}}}) for {{{PRODUCT}}} was paid but needs a refund or a week change (duplicate Premium or a taken ad week)." },
       btn("Open payments", "PAYMENTS_URL"),
@@ -413,7 +413,7 @@ export const TEMPLATES = {
   },
   "admin-daily": {
     name: "Admin · Daily summary", category: "transactional",
-    subject: "[CleanLaunch] {{{DATE}}}: {{{HEADLINE}}}", heading: "Yesterday on CleanLaunch",
+    subject: "[Launchevo] {{{DATE}}}: {{{HEADLINE}}}", heading: "Yesterday on Launchevo",
     blocks: [{ p: "Summary for {{{DATE}}} (UTC):" }, { html: "{{{STATS_HTML}}}" }, btn("Open admin", "ADMIN_URL")],
   },
 } satisfies Record<string, TemplateDef>;

@@ -28,7 +28,7 @@ export default async function CheckEmailPage({ searchParams }: PageProps<"/check
       </div>
 
       <ol className={styles.steps}>
-        <li>Open the email from CleanLaunch</li>
+        <li>Open the email from Launchevo</li>
         <li>Click <strong>Confirm email address</strong></li>
         <li>You&apos;ll land on your dashboard, signed in</li>
       </ol>

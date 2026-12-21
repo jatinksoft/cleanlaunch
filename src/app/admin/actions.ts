@@ -16,6 +16,7 @@ import { formatMoney } from "@/lib/format";
 import { currentWeek, isValidWeek, shiftWeek, weekDates, weekLabel } from "@/lib/weeks";
 import { directorySchema } from "@/lib/directories";
 import { planParts, planSchema as directoryPlanSchema, targetSchema as growthTargetSchema } from "@/lib/directory-service";
+import { upsertSubmissions } from "@/lib/submissions";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -171,7 +172,7 @@ export async function setProductFlag(formData: FormData) {
   const updates: Record<string, Record<string, unknown>> = {
     feature: { featured: true },
     unfeature: { featured: false },
-    unpublish: { status: "changes_requested", featured: false, review_note: reason || "Temporarily unpublished by the CleanLaunch team. Please check your listing and resubmit." },
+    unpublish: { status: "changes_requested", featured: false, review_note: reason || "Temporarily unpublished by the Launchevo team. Please check your listing and resubmit." },
     restore: { status: "approved", launch_date: publishDate },
   };
   if (typeof op !== "string" || !(op in updates)) return;
@@ -234,7 +235,7 @@ export async function messageMaker(formData: FormData) {
 
   await notifyUser(
     product.maker_id,
-    { kind: "admin_message", title: `Message from the CleanLaunch team about ${product.name}`, body: parsed.data.message, link: `/p/${product.slug}/edit` },
+    { kind: "admin_message", title: `Message from the Launchevo team about ${product.name}`, body: parsed.data.message, link: `/p/${product.slug}/edit` },
     { template: "team-message", vars: { PRODUCT: product.name, MESSAGE: parsed.data.message, EDIT_URL: `/p/${product.slug}/edit` } },
   );
   await audit(supabase, admin.id, { action: "product.message", target_type: "product", target_id: product.id, target_label: product.name, note: parsed.data.message });
@@ -349,7 +350,7 @@ export async function grantPackage(_prev: GrantState, formData: FormData): Promi
       ? notifyPublished(product, !product.launch_date || product.launch_date < todayUTC() ? todayUTC() : product.launch_date)
       : notifyUser(
           product.maker_id,
-          { kind: "package_granted", title: `${product.name} got ${label}`, body: `The CleanLaunch team added ${what}, ${paid}.${input.note ? ` ${input.note}` : ""}`, link: "/dashboard/billing" },
+          { kind: "package_granted", title: `${product.name} got ${label}`, body: `The Launchevo team added ${what}, ${paid}.${input.note ? ` ${input.note}` : ""}`, link: "/dashboard/billing" },
           {
             template: "team-message",
             vars: { PRODUCT: product.name, MESSAGE: `We added ${what} to ${product.name}, ${paid}.${input.note ? ` ${input.note}` : ""}`, EDIT_URL: `/p/${product.slug}` },
@@ -493,7 +494,7 @@ export type DirectoryState = { ok?: string; error?: string };
 
 function revalidateDirectories(slugs: string[] = []) {
   updateTag(TAGS.directories); // expire the cached public list now (read-your-own-writes)
-  revalidatePath("/admin/directories");
+  revalidatePath("/admin/directories", "layout"); // the list and each directory's page
   revalidatePath("/directories");
   for (const slug of slugs) revalidatePath(`/directories/${slug}`);
 }
@@ -549,10 +550,14 @@ export async function deleteDirectory(formData: FormData) {
   const parsed = directoryIdSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return;
   const supabase = await createClient();
-  const { data, error } = await supabase.from("directories").delete().eq("id", parsed.data.id).select("slug, name").maybeSingle();
+  // A directory used in a paid order is hidden, not deleted: the cascade would wipe those orders' items.
+  const { count: used } = await supabase.from("directory_order_items").select("directory_id", { count: "exact", head: true }).eq("directory_id", parsed.data.id);
+  const q = supabase.from("directories");
+  const { data, error } = await (used ? q.update({ is_active: false }) : q.delete()).eq("id", parsed.data.id).select("slug, name").maybeSingle();
   if (error || !data) return console.error("[directory.delete]", error?.code, error?.message);
-  await audit(supabase, admin.id, { action: "directory.delete", target_type: "directory", target_id: data.slug, target_label: data.name });
+  await audit(supabase, admin.id, { action: used ? "directory.hide" : "directory.delete", target_type: "directory", target_id: data.slug, target_label: data.name });
   revalidateDirectories([data.slug]);
+  if (formData.get("back") === "1") redirect("/admin/directories"); // deleted from its own page
 }
 
 
@@ -560,11 +565,12 @@ export async function deleteDirectory(formData: FormData) {
 
 export type DirectoryPlanState = { ok?: string; error?: string };
 const ORDERS_PATH = "/admin/directories/orders";
+const PACKAGES_PATH = "/admin/directories/packages";
 
 function revalidateDirectoryPlans() {
   updateTag(TAGS.directoryPlans);
   revalidatePath("/directories/autosubmit");
-  revalidatePath(ORDERS_PATH);
+  revalidatePath(PACKAGES_PATH, "layout"); // the list and each package's page
 }
 
 /** Create or edit a package. Price is typed in rupees, stored in paise. */
@@ -598,6 +604,7 @@ export async function deleteDirectoryPlan(formData: FormData) {
   if (error || !data) return console.error("[directory-plan.delete]", error?.code, error?.message);
   await audit(supabase, admin.id, { action: "directory_plan.delete", target_type: "directory_plan", target_id: parsed.data.id, target_label: data.name });
   revalidateDirectoryPlans();
+  if (formData.get("back") === "1") redirect(PACKAGES_PATH); // deleted from its own page
 }
 
 const orderUpdateSchema = z.object({
@@ -606,23 +613,21 @@ const orderUpdateSchema = z.object({
   admin_note: z.string().trim().max(500).transform((v) => v || null),
 });
 
-/** Order status + the note the maker sees. Marking it done emails the maker their report once. */
-export async function updateDirectoryOrder(formData: FormData) {
-  const admin = await requireAdmin(ORDERS_PATH);
-  const parsed = orderUpdateSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return;
-  const { id, status, admin_note } = parsed.data;
-  const supabase = await createClient();
+/**
+ * Set one order's status (and optionally the note the maker sees). Marking it done emails the maker their report
+ * once. Shared by the single form and the bulk bar. Unpaid orders are never touched.
+ */
+async function applyOrderStatus(supabase: Awaited<ReturnType<typeof createClient>>, adminId: string, id: string, status: "paid" | "in_progress" | "done" | "refunded", adminNote?: string | null) {
   const { data: before } = await supabase.from("directory_orders").select("status").eq("id", id).maybeSingle();
-  if (!before || before.status === "pending" || before.status === "failed") return; // unpaid orders are not editable
+  if (!before || before.status === "pending" || before.status === "failed") return;
   const { data: order, error } = await supabase
     .from("directory_orders")
-    .update({ status, admin_note, ...(status === "done" && before.status !== "done" ? { done_at: new Date().toISOString() } : {}) })
+    .update({ status, ...(adminNote !== undefined ? { admin_note: adminNote } : {}), ...(status === "done" && before.status !== "done" ? { done_at: new Date().toISOString() } : {}) })
     .eq("id", id)
     .select("*, directory_order_items(status)")
     .maybeSingle();
   if (error || !order) return console.error("[directory-order.update]", error?.code, error?.message);
-  await audit(supabase, admin.id, { action: `directory_order.${status}`, target_type: "directory_order", target_id: id, target_label: order.product_name, note: admin_note });
+  await audit(supabase, adminId, { action: `directory_order.${status}`, target_type: "directory_order", target_id: id, target_label: order.product_name, note: adminNote ?? null });
 
   if (status === "done" && before.status !== "done") {
     const items = (order.directory_order_items ?? []) as { status: string }[];
@@ -633,16 +638,151 @@ export async function updateDirectoryOrder(formData: FormData) {
     const count = planParts({ directory_count: order.directory_count, social_count: order.social_count ?? 0, backlink_count: order.backlink_count ?? 0 }).join(", ");
     await notifyUser(
       order.user_id,
-      { kind: "payment", title: `${order.product_name}: order done`, body: `${submitted} directories submitted, ${live} live, ${tasksDone} profiles and backlinks done.`, link: "/directories/autosubmit#orders" },
+      { kind: "payment", title: `${order.product_name}: order done`, body: `${submitted} directories submitted, ${live} live, ${tasksDone} profiles and backlinks done.`, link: `/dashboard/orders/${id}` },
       {
         template: "directory-order-done",
-        vars: { PRODUCT: order.product_name, PLAN: order.plan_name, COUNT: count, SUBMITTED: String(submitted), LIVE: String(live), TASKS_DONE: String(tasksDone), NOTE_HTML: htmlNote("Note from our team:", admin_note), ORDER_URL: "/directories/autosubmit#orders" },
+        vars: { PRODUCT: order.product_name, PLAN: order.plan_name, COUNT: count, SUBMITTED: String(submitted), LIVE: String(live), TASKS_DONE: String(tasksDone), NOTE_HTML: htmlNote("Note from our team:", order.admin_note), ORDER_URL: `/dashboard/orders/${id}` },
         key: `dir-done-${id}`,
       },
     );
   }
-  revalidatePath(ORDERS_PATH);
+}
+
+function revalidateOrder() {
+  revalidatePath(ORDERS_PATH, "layout"); // the list and every order page
   revalidatePath("/directories/autosubmit");
+  revalidatePath("/dashboard", "layout"); // the maker's backlinks and order pages
+}
+
+/** Order status + the note the maker sees (order page form). */
+export async function updateDirectoryOrder(formData: FormData) {
+  const admin = await requireAdmin(ORDERS_PATH);
+  const parsed = orderUpdateSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return;
+  const supabase = await createClient();
+  await applyOrderStatus(supabase, admin.id, parsed.data.id, parsed.data.status, parsed.data.admin_note);
+  revalidateOrder();
+}
+
+const MAX_BULK = 200;
+const idsOf = (formData: FormData) => z.array(z.uuid()).min(1).max(MAX_BULK).safeParse(formData.getAll("ids"));
+
+/** Bulk bar on the orders list: set many orders' status at once (done still emails each maker once). */
+export async function bulkDirectoryOrders(formData: FormData) {
+  const admin = await requireAdmin(ORDERS_PATH);
+  const ids = idsOf(formData);
+  const status = z.enum(["paid", "in_progress", "done", "refunded"]).safeParse(formData.get("status"));
+  if (!ids.success || !status.success) return;
+  const supabase = await createClient();
+  // Refunded and done orders stay as they are (no second "done" email, no un-refunding by accident).
+  const { data: open } = await supabase.from("directory_orders").select("id").in("id", ids.data).in("status", ["paid", "in_progress"]);
+  const targets = (open ?? []).map((o) => o.id as string);
+  // Small parallel batches: 200 one-by-one emails could outlive the function's time limit halfway through.
+  try {
+    for (let i = 0; i < targets.length; i += 8) {
+      const res = await Promise.allSettled(targets.slice(i, i + 8).map((id) => applyOrderStatus(supabase, admin.id, id, status.data)));
+      for (const r of res) if (r.status === "rejected") console.error("[directory-order.bulk]", r.reason);
+    }
+  } finally {
+    revalidateOrder();
+  }
+}
+
+/** Bulk bar on an order page: one status for many directories. The 0030 trigger files live ones on the maker's dashboard. */
+export async function bulkDirectoryOrderItems(formData: FormData) {
+  const admin = await requireAdmin(ORDERS_PATH);
+  const ids = idsOf(formData);
+  const parsed = z.object({ order_id: z.uuid(), status: z.enum(["queued", "submitted", "live", "rejected"]) }).safeParse({ order_id: formData.get("order_id"), status: formData.get("status") });
+  if (!ids.success || !parsed.success) return;
+  const { order_id, status } = parsed.data;
+  const supabase = await createClient();
+  const { data: order } = await supabase.from("directory_orders").select("status, product_name").eq("id", order_id).maybeSingle();
+  if (!order || order.status === "pending" || order.status === "failed") return;
+  const { error } = await supabase.from("directory_order_items").update({ status }).eq("order_id", order_id).in("directory_id", ids.data);
+  if (error) return console.error("[directory-order.items-bulk]", error.code, error.message);
+  if (order.status === "paid" && status !== "queued") await supabase.from("directory_orders").update({ status: "in_progress" }).eq("id", order_id);
+  await audit(supabase, admin.id, { action: `directory_order.item_${status}`, target_type: "directory_order", target_id: order_id, target_label: `${order.product_name} · ${ids.data.length} directories` });
+  revalidateOrder();
+}
+
+/** Bulk bar for an order's social profiles and backlinks. */
+export async function bulkDirectoryOrderTasks(formData: FormData) {
+  const admin = await requireAdmin(ORDERS_PATH);
+  const ids = idsOf(formData);
+  const parsed = z.object({ order_id: z.uuid(), status: z.enum(["queued", "in_progress", "done", "rejected"]) }).safeParse({ order_id: formData.get("order_id"), status: formData.get("status") });
+  if (!ids.success || !parsed.success) return;
+  const { order_id, status } = parsed.data;
+  const supabase = await createClient();
+  const { data: order } = await supabase.from("directory_orders").select("status, product_name").eq("id", order_id).maybeSingle();
+  if (!order || order.status === "pending" || order.status === "failed") return;
+  const { error } = await supabase.from("directory_order_tasks").update({ status }).eq("order_id", order_id).in("id", ids.data);
+  if (error) return console.error("[directory-order.tasks-bulk]", error.code, error.message);
+  if (order.status === "paid" && status !== "queued") await supabase.from("directory_orders").update({ status: "in_progress" }).eq("id", order_id);
+  await audit(supabase, admin.id, { action: `directory_order.task_${status}`, target_type: "directory_order", target_id: order_id, target_label: `${order.product_name} · ${ids.data.length} tasks` });
+  revalidateOrder();
+}
+
+/** Bulk bar on the directory list: show, hide or delete many. */
+export async function bulkDirectories(formData: FormData) {
+  const admin = await requireAdmin("/admin/directories");
+  const ids = idsOf(formData);
+  const op = z.enum(["show", "hide", "delete"]).safeParse(formData.get("op"));
+  if (!ids.success || !op.success) return;
+  const supabase = await createClient();
+  let toDelete: string[] = [];
+  let toHide: string[] = [];
+  if (op.data === "delete") {
+    // Deleting cascades into makers' paid orders (directory_order_items), live links included.
+    // Directories that any order uses are hidden instead, so that history stays.
+    const { data: used, error: usedErr } = await supabase.from("directory_order_items").select("directory_id").in("directory_id", ids.data).limit(5000);
+    if (usedErr) return console.error("[directory.bulk-used]", usedErr.code, usedErr.message);
+    const inOrders = new Set((used ?? []).map((u) => u.directory_id as string));
+    toHide = ids.data.filter((id) => inOrders.has(id));
+    toDelete = ids.data.filter((id) => !inOrders.has(id));
+  }
+  const res = op.data === "delete"
+    ? await supabase.from("directories").delete().in("id", toDelete.length ? toDelete : ["00000000-0000-0000-0000-000000000000"]).select("slug, name")
+    : await supabase.from("directories").update({ is_active: op.data === "show" }).in("id", ids.data).select("slug, name");
+  if (res.error) return console.error("[directory.bulk]", res.error.code, res.error.message);
+  const rows = (res.data ?? []) as { slug: string; name: string }[];
+  const extra: { slug: string; name: string }[] = [];
+  if (toHide.length) {
+    const hid = await supabase.from("directories").update({ is_active: false }).in("id", toHide).select("slug, name");
+    if (hid.error) console.error("[directory.bulk-hide]", hid.error.code, hid.error.message);
+    const hidden = (hid.data ?? []) as { slug: string; name: string }[];
+    await audit(supabase, admin.id, { action: "directory.hide", target_type: "directory", target_id: hidden.map((r) => r.slug).join(",").slice(0, 200), target_label: `${hidden.length} directories (in paid orders, not deleted)` });
+    extra.push(...hidden);
+  }
+  await audit(supabase, admin.id, { action: `directory.${op.data}`, target_type: "directory", target_id: rows.map((r) => r.slug).join(",").slice(0, 200), target_label: `${rows.length} directories` });
+  revalidateDirectories([...rows, ...extra].map((r) => r.slug));
+}
+
+/** Bulk bar on the packages list: put many on sale or take them off. */
+export async function bulkDirectoryPlans(formData: FormData) {
+  const admin = await requireAdmin(PACKAGES_PATH);
+  const ids = idsOf(formData);
+  const op = z.enum(["on", "off"]).safeParse(formData.get("op"));
+  if (!ids.success || !op.success) return;
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("directory_plans").update({ is_active: op.data === "on" }).in("id", ids.data).select("name");
+  if (error) return console.error("[directory-plan.bulk]", error.code, error.message);
+  await audit(supabase, admin.id, { action: op.data === "on" ? "directory_plan.on" : "directory_plan.off", target_type: "directory_plan", target_id: ids.data[0], target_label: `${data?.length ?? 0} packages` });
+  revalidateDirectoryPlans();
+}
+
+/** Bulk bar on social platforms / backlink sources: turn on, off, or delete. */
+export async function bulkGrowthTargets(formData: FormData) {
+  const admin = await requireAdmin(PACKAGES_PATH);
+  const ids = idsOf(formData);
+  const op = z.enum(["on", "off", "delete"]).safeParse(formData.get("op"));
+  if (!ids.success || !op.success) return;
+  const supabase = await createClient();
+  const res = op.data === "delete"
+    ? await supabase.from("growth_targets").delete().in("id", ids.data).select("name")
+    : await supabase.from("growth_targets").update({ is_active: op.data === "on" }).in("id", ids.data).select("name");
+  if (res.error) return console.error("[growth-target.bulk]", res.error.code, res.error.message);
+  await audit(supabase, admin.id, { action: `growth_target.${op.data}`, target_type: "growth_target", target_id: ids.data[0], target_label: `${res.data?.length ?? 0} sources` });
+  revalidatePath(PACKAGES_PATH);
 }
 
 const itemSchema = z.object({
@@ -662,25 +802,27 @@ export async function updateDirectoryOrderItem(formData: FormData) {
   if (!parsed.success) return;
   const { order_id, directory_id, status, listing_url } = parsed.data;
   const supabase = await createClient();
-  const { data: order } = await supabase.from("directory_orders").select("id, user_id, status, product_name").eq("id", order_id).maybeSingle();
+  const { data: order } = await supabase.from("directory_orders").select("*").eq("id", order_id).maybeSingle(); // * : product_id exists after 0031
   if (!order || order.status === "pending" || order.status === "failed") return;
   const { error } = await supabase.from("directory_order_items").update({ status, listing_url }).eq("order_id", order_id).eq("directory_id", directory_id);
   if (error) return console.error("[directory-order.item]", error.code, error.message);
   if (order.status === "paid" && status !== "queued") await supabase.from("directory_orders").update({ status: "in_progress" }).eq("id", order_id);
 
   if (status === "submitted" || status === "live") {
+    // The 0030 trigger does this in the database; this copy covers projects that haven't run it yet.
     const service = createAdminClient();
-    const { data: mine } = await service.from("directory_submissions").select("status").eq("user_id", order.user_id).eq("directory_id", directory_id).maybeSingle();
+    const productId = (order.product_id as string | null | undefined) ?? null;
+    const q = service.from("directory_submissions").select("status").eq("user_id", order.user_id).eq("directory_id", directory_id);
+    const first = await (productId ? q.eq("product_id", productId) : q.is("product_id", null)).limit(1).maybeSingle();
+    let mine = first.data;
+    if (first.error?.code === "42703") ({ data: mine } = await service.from("directory_submissions").select("status").eq("user_id", order.user_id).eq("directory_id", directory_id).limit(1).maybeSingle()); // before 0031
     if (!(mine?.status === "live" && status === "submitted")) {
-      const { error: mirrorErr } = await service.from("directory_submissions").upsert(
-        { user_id: order.user_id, directory_id, status, ...(listing_url ? { listing_url } : {}), updated_at: new Date().toISOString() },
-        { onConflict: "user_id,directory_id" },
-      );
+      const { error: mirrorErr } = await upsertSubmissions(service, [{ user_id: order.user_id, directory_id, product_id: productId, status, ...(listing_url ? { listing_url } : {}) }]);
       if (mirrorErr) console.error("[directory-order.mirror]", mirrorErr.code, mirrorErr.message);
     }
   }
   await audit(supabase, admin.id, { action: `directory_order.item_${status}`, target_type: "directory_order", target_id: order_id, target_label: order.product_name });
-  revalidatePath(ORDERS_PATH);
+  revalidatePath(ORDERS_PATH, "layout"); // the list and every order page
   revalidatePath("/directories/autosubmit");
 }
 
@@ -693,7 +835,7 @@ export async function addDirectoryOrderItem(formData: FormData) {
   const { error } = await supabase.from("directory_order_items").upsert(parsed.data, { onConflict: "order_id,directory_id", ignoreDuplicates: true });
   if (error) return console.error("[directory-order.add]", error.code, error.message);
   await audit(supabase, admin.id, { action: "directory_order.item_add", target_type: "directory_order", target_id: parsed.data.order_id });
-  revalidatePath(ORDERS_PATH);
+  revalidatePath(ORDERS_PATH, "layout"); // the list and every order page
 }
 
 // Social platforms and backlink sources (migration 0027).
@@ -706,7 +848,7 @@ export async function saveGrowthTarget(formData: FormData) {
   const { error } = await supabase.from("growth_targets").upsert(parsed.data, { onConflict: "kind,name" });
   if (error) return console.error("[growth-target.save]", error.code, error.message);
   await audit(supabase, admin.id, { action: "growth_target.save", target_type: "growth_target", target_id: `${parsed.data.kind}:${parsed.data.name}`, target_label: parsed.data.name });
-  revalidatePath(ORDERS_PATH);
+  revalidatePath(PACKAGES_PATH);
 }
 
 export async function setGrowthTargetActive(formData: FormData) {
@@ -717,7 +859,7 @@ export async function setGrowthTargetActive(formData: FormData) {
   const { data, error } = await supabase.from("growth_targets").update({ is_active: parsed.data.active === "1" }).eq("id", parsed.data.id).select("name").maybeSingle();
   if (error || !data) return console.error("[growth-target.active]", error?.code, error?.message);
   await audit(supabase, admin.id, { action: parsed.data.active === "1" ? "growth_target.on" : "growth_target.off", target_type: "growth_target", target_id: parsed.data.id, target_label: data.name });
-  revalidatePath(ORDERS_PATH);
+  revalidatePath(PACKAGES_PATH);
 }
 
 export async function deleteGrowthTarget(formData: FormData) {
@@ -728,7 +870,7 @@ export async function deleteGrowthTarget(formData: FormData) {
   const { data, error } = await supabase.from("growth_targets").delete().eq("id", parsed.data.id).select("name").maybeSingle();
   if (error || !data) return console.error("[growth-target.delete]", error?.code, error?.message);
   await audit(supabase, admin.id, { action: "growth_target.delete", target_type: "growth_target", target_id: parsed.data.id, target_label: data.name });
-  revalidatePath(ORDERS_PATH);
+  revalidatePath(PACKAGES_PATH);
 }
 
 const taskSchema = z.object({
@@ -753,7 +895,7 @@ export async function updateDirectoryOrderTask(formData: FormData) {
   if (error) return console.error("[directory-order.task]", error.code, error.message);
   if (order.status === "paid" && row.status !== "queued") await supabase.from("directory_orders").update({ status: "in_progress" }).eq("id", order_id);
   await audit(supabase, admin.id, { action: `directory_order.task_${row.status}`, target_type: "directory_order", target_id: order_id, target_label: `${order.product_name} · ${row.label}` });
-  revalidatePath(ORDERS_PATH);
+  revalidatePath(ORDERS_PATH, "layout"); // the list and every order page
   revalidatePath("/directories/autosubmit");
 }
 
@@ -766,5 +908,5 @@ export async function addDirectoryOrderTask(formData: FormData) {
   const { error } = await supabase.from("directory_order_tasks").insert(parsed.data);
   if (error) return console.error("[directory-order.task-add]", error.code, error.message);
   await audit(supabase, admin.id, { action: "directory_order.task_add", target_type: "directory_order", target_id: parsed.data.order_id, target_label: parsed.data.label });
-  revalidatePath(ORDERS_PATH);
+  revalidatePath(ORDERS_PATH, "layout"); // the list and every order page
 }

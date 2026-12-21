@@ -8,7 +8,7 @@ import styles from "./tools.module.css";
 
 const LIMITS = [
   ["Search title", 60],
-  ["CleanLaunch tagline", 120],
+  ["Launchevo tagline", 120],
   ["Meta description", 160],
   ["X post", 280],
   ["LinkedIn post", 3000],

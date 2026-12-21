@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: PageProps<"/week/[week]">): P
   if (!isValidWeek(week)) return {};
   return {
     title: `${weekLabel(week, true)} launches (${weekDates(week)})`,
-    description: `Every product launched on CleanLaunch in ${weekLabel(week, true)}, ranked by upvotes.`,
+    description: `Every product launched on Launchevo in ${weekLabel(week, true)}, ranked by upvotes.`,
     alternates: { canonical: `/week/${week}` },
   };
 }

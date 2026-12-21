@@ -75,7 +75,7 @@ export async function WeekBoard({ week: requested }: { week?: string }) {
         data={{
           "@context": "https://schema.org",
           "@type": "ItemList",
-          name: `CleanLaunch ${weekLabel(week)} launches`,
+          name: `Launchevo ${weekLabel(week)} launches`,
           itemListElement: board.slice(0, 10).map((p, i) => ({ "@type": "ListItem", position: i + 1, url: `${site}/p/${p.slug}`, name: p.name })),
         }}
       />
@@ -135,7 +135,7 @@ export async function WeekBoard({ week: requested }: { week?: string }) {
             <Icon name="arrowRight" size={16} />
           </Link>
         )}
-        <AskAi prompt={`What are the best new products launched on CleanLaunch this week? ${site}`} />
+        <AskAi prompt={`What are the best new products launched on Launchevo this week? ${site}`} />
         <Link href="/launches" className={styles.seeAll}>Browse all launches <Icon name="arrowRight" size={14} /></Link>
       </section>
 
@@ -167,7 +167,7 @@ export async function WeekBoard({ week: requested }: { week?: string }) {
 
       <GuestOnly>
         <section className={styles.block} aria-labelledby="faq">
-          <h2 id="faq" className={styles.h2}><Icon name="info" size={18} />How CleanLaunch works</h2>
+          <h2 id="faq" className={styles.h2}><Icon name="info" size={18} />How Launchevo works</h2>
           <div className={styles.faq}>
             {FAQ.map(([q, a]) => (
               <details key={q}><summary>{q}</summary><p className="muted">{a}</p></details>

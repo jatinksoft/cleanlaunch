@@ -8,7 +8,7 @@ import { TextField } from "./text-field";
 import styles from "./tools.module.css";
 
 const PRESETS = [
-  ["CleanLaunch", "cleanlaunch", "launch"],
+  ["Launchevo", "launchevo", "launch"],
   ["X", "x", "social"],
   ["LinkedIn", "linkedin", "social"],
   ["Reddit", "reddit", "community"],

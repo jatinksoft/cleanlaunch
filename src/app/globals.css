@@ -1,5 +1,5 @@
 /* =========================================================
-   CleanLaunch design system — zero dependencies.
+   Launchevo design system — zero dependencies.
    Change the brand by editing tokens here only.
    ========================================================= */
 
@@ -220,3 +220,20 @@
   .input:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 18%, transparent); }
   .input[aria-invalid="true"] { border-color: var(--danger); }
 }
+
+/* Receipt pages print as the receipt alone. */
+@media print {
+  body:has([data-receipt]) :is(header:not([data-receipt] *), footer:not([data-receipt] *), [data-console] > aside) { display: none !important; }
+  body:has([data-receipt]) { background: #fff; }
+}
+
+/* Row checkbox for bulk actions (see components/bulk-bar.tsx). */
+.bulk-check { width: 16px; height: 16px; margin: 0; accent-color: var(--brand); cursor: pointer; vertical-align: middle; }
+
+/* Launchevo wordmark: "evo" in brand purple, champagne on dark where purple loses contrast. */
+.wordmark-evo { color: var(--brand); }
+:root[data-theme="dark"] .wordmark-evo { color: #e7d3b5; }
+
+/* Launchevo logo: the "L" is an SVG sized to the font's cap height, sitting on the text baseline. */
+.lv-logo { display: inline-flex; align-items: baseline; font-size: 1.45em; font-weight: 900; letter-spacing: -0.035em; white-space: nowrap; line-height: 1; }
+.lv-l { height: 0.94em; width: auto; aspect-ratio: 60 / 90; margin-right: -0.02em; overflow: visible; }

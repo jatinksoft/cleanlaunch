@@ -1,0 +1,35 @@
+.page { display: grid; gap: var(--space-4); max-width: 760px; width: 100%; }
+.bar { display: flex; justify-content: space-between; gap: var(--space-2); }
+
+.sheet { display: grid; gap: var(--space-6, 1.5rem); padding: clamp(1.25rem, 4vw, 2.5rem); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-4); padding-bottom: var(--space-4); border-bottom: 1px solid var(--border); }
+.brand { margin: 0; font-size: var(--text-xl); font-weight: 800; letter-spacing: -0.02em; }
+.muted { margin: 0; font-size: var(--text-sm); color: var(--text-muted); }
+.meta { display: grid; gap: 4px; margin: 0; font-size: var(--text-sm); }
+.meta div { display: flex; justify-content: space-between; gap: var(--space-4); }
+.meta dt { color: var(--text-muted); }
+.meta dd { margin: 0; font-weight: 700; font-family: var(--font-mono); }
+.meta dd[data-status="Paid"] { color: var(--success); }
+.meta dd[data-status="Refunded"] { color: var(--danger, #dc2626); }
+
+.parties { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-4); }
+.parties h2 { margin: 0 0 4px; font: 600 11px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
+.parties p { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+.table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.table th { padding: 8px 0; text-align: left; font: 600 11px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); border-bottom: 1px solid var(--border); }
+.table th:last-child, .table td:last-child { text-align: right; white-space: nowrap; }
+.table td { padding: 12px 0; vertical-align: top; border-bottom: 1px solid var(--border); }
+.table td small { display: block; margin-top: 2px; color: var(--text-muted); }
+.table tfoot td { border-bottom: 0; font-size: var(--text-base); font-weight: 800; }
+
+.foot { display: grid; gap: 4px; font-size: var(--text-xs); color: var(--text-muted); }
+.foot p { margin: 0; }
+.foot code { font-family: var(--font-mono); color: var(--text); }
+
+/* Print: just the sheet, black on white (the site chrome is hidden in globals.css via [data-receipt]). */
+@media print {
+  .bar { display: none; }
+  .sheet { border: 0; padding: 0; background: #fff; color: #000; }
+  .page { max-width: none; }
+}

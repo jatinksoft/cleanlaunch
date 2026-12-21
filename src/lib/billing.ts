@@ -17,7 +17,9 @@ export type BillingProduct = {
 };
 export type BillingPayment = {
   id: string;
-  kind: "premium" | "ad_feed" | "ad_sidebar";
+  kind: "premium" | "ad_feed" | "ad_sidebar" | "directory";
+  /** Directory orders: the package name. */
+  label?: string;
   weeks: string[];
   amount_cents: number;
   currency: string;
@@ -40,7 +42,7 @@ export type BillingAd = {
  */
 export async function getBillingOverview(userId: string) {
   const supabase = await createClient();
-  const [products, payments, ads] = await Promise.all([
+  const [products, payments, ads, orders] = await Promise.all([
     supabase
       .from("products")
       .select("id, slug, name, logo_url, status, is_premium, created_at, media:product_media(count)")
@@ -58,13 +60,27 @@ export async function getBillingOverview(userId: string) {
       .eq("product.maker_id", userId)
       .order("iso_week", { ascending: false })
       .limit(50),
+    // "We submit for you" orders are paid through their own table (0026).
+    supabase
+      .from("directory_orders")
+      .select("id, plan_name, amount_cents, currency, status, paid_at, created_at, product_name")
+      .eq("user_id", userId)
+      .not("status", "in", "(pending,failed)")
+      .order("created_at", { ascending: false })
+      .limit(50),
   ]);
   for (const [name, res] of [["products", products], ["payments", payments], ["ads", ads]] as const) {
     if (res.error) console.error(`[billing:${name}]`, res.error.message);
   }
   type Raw = Omit<BillingProduct, "screenshots" | "is_premium"> & { is_premium?: boolean; media?: { count: number }[] };
   const now = Date.now();
-  const allPayments = (payments.data ?? []) as unknown as BillingPayment[];
+  type Order = { id: string; plan_name: string; amount_cents: number; currency: string; status: string; paid_at: string | null; created_at: string; product_name: string };
+  const orderRows: BillingPayment[] = ((orders.error ? [] : orders.data ?? []) as Order[]).map((o) => ({
+    id: o.id, kind: "directory", label: o.plan_name, weeks: [], amount_cents: o.amount_cents, currency: o.currency,
+    status: o.status === "refunded" ? "refunded" : "paid", paid_at: o.paid_at, created_at: o.created_at, product: { name: o.product_name, slug: "" },
+  }));
+  const allPayments = [...((payments.data ?? []) as unknown as BillingPayment[]), ...orderRows]
+    .sort((a, b) => (b.paid_at ?? b.created_at).localeCompare(a.paid_at ?? a.created_at));
   const allProducts = (products.data ?? []) as unknown as Raw[];
   return {
     /** Products created in the last 24 hours (daily submission limit). */

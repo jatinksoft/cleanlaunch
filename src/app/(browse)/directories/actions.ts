@@ -6,6 +6,7 @@ import { baseHost, SLUG_RE } from "@/lib/directories";
 import { allowRequest } from "@/lib/rate-limit";
 import { safeFetch } from "@/lib/safe-fetch";
 import { createClient } from "@/lib/supabase/server";
+import { checklistStatus, deleteChecklist, upsertSubmissions } from "@/lib/submissions";
 
 /**
  * A signed-in maker's directory progress. Every write goes through RLS as that user
@@ -36,8 +37,8 @@ export async function setSubmission(rawSlug: string, rawStatus: "submitted" | "l
   if (!dir) return { error: "Directory not found" };
 
   const { error } = parsed.data.status
-    ? await supabase.from("directory_submissions").upsert({ user_id: user.id, directory_id: dir.id, status: parsed.data.status }, { onConflict: "user_id,directory_id" })
-    : await supabase.from("directory_submissions").delete().eq("user_id", user.id).eq("directory_id", dir.id);
+    ? await upsertSubmissions(supabase, [{ user_id: user.id, directory_id: dir.id, status: parsed.data.status }])
+    : await deleteChecklist(supabase, user.id, dir.id);
   if (error) {
     console.error("[directories.set]", error.code, error.message);
     return { error: "Could not save. Please retry." };
@@ -50,7 +51,7 @@ export async function clearSubmissions(): Promise<Result> {
   if (!user) return { error: "Sign in first." };
   if (!allowRequest(`dir:clear:${user.id}`, 5, 60_000)) return { error: "Too many requests. Wait a minute." };
   const supabase = await createClient();
-  const { error } = await supabase.from("directory_submissions").delete().eq("user_id", user.id);
+  const { error } = await deleteChecklist(supabase, user.id); // product listings (orders, dashboard) are kept
   if (error) {
     console.error("[directories.clear]", error.code, error.message);
     return { error: "Could not reset. Please retry." };
@@ -71,7 +72,7 @@ export async function importSubmissions(entries: [string, "submitted" | "live"][
   const idOf = new Map((dirs ?? []).map((d) => [d.slug as string, d.id as string]));
   const rows = parsed.data.filter(([s]) => idOf.has(s)).map(([s, st]) => ({ user_id: user.id, directory_id: idOf.get(s)!, status: st }));
   if (rows.length === 0) return { ok: true };
-  const { error } = await supabase.from("directory_submissions").upsert(rows, { onConflict: "user_id,directory_id", ignoreDuplicates: true });
+  const { error } = await upsertSubmissions(supabase, rows, { ignoreDuplicates: true });
   if (error) {
     console.error("[directories.import]", error.code, error.message);
     return { error: "Could not import your progress." };
@@ -124,12 +125,11 @@ export async function checkListing(rawSlug: string, rawListing: string, rawSite:
     return { found: false, message: "We could not open that page. Check the link and try again." };
   }
 
-  const { data: existing } = await supabase.from("directory_submissions").select("status").eq("user_id", user.id).eq("directory_id", dir.id).maybeSingle();
+  const existing = await checklistStatus(supabase, user.id, dir.id);
   const found = new RegExp(`https?:\\/\\/(?:www\\.)?${escapeRe(siteHost)}(?=[\\/"'?#:\\s<]|$)`, "i").test(body);
-  const { error } = await supabase.from("directory_submissions").upsert(
-    { user_id: user.id, directory_id: dir.id, status: found ? "live" : ((existing?.status as "submitted" | "live" | undefined) ?? "submitted"), listing_url: listing, checked_at: new Date().toISOString() },
-    { onConflict: "user_id,directory_id" },
-  );
+  const { error } = await upsertSubmissions(supabase, [
+    { user_id: user.id, directory_id: dir.id, status: found ? "live" : (existing ?? "submitted"), listing_url: listing, checked_at: new Date().toISOString() },
+  ]);
   if (error) console.error("[directories.check]", error.code, error.message);
 
   return found
@@ -137,21 +137,29 @@ export async function checkListing(rawSlug: string, rawListing: string, rawSite:
     : { ok: true, found: false, message: `No link to ${siteHost} found yet. Some sites load links with JavaScript, so you can still mark it Landed yourself.` };
 }
 
-export type ProductBrief = { name: string; url: string; tagline: string; description: string; email: string };
+export type ProductBrief = { id: string; name: string; url: string; tagline: string; description: string };
+/** live: the maker's live listings (directory slug + product, null = board checklist), for the checkout preview. */
+export type MyProducts = { email: string; products: ProductBrief[]; live: { directory: string; productId: string | null }[] };
 
-/** Prefill for the done-for-you brief: the maker's latest product on CleanLaunch and their email (own rows via RLS). */
-export async function myProductBrief(): Promise<ProductBrief | null> {
+/** Prefill for the done-for-you brief: the maker's products on Launchevo (newest first) and their email. RLS: own rows. */
+export async function myProducts(): Promise<MyProducts | null> {
   const user = await getUser();
   if (!user) return null;
   const supabase = await createClient();
-  const { data } = await supabase.from("products").select("name, website_url, tagline, description")
-    .eq("maker_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  const p = data as { name: string; website_url: string; tagline: string; description: string | null } | null;
+  const liveQ = (cols: string) => supabase.from("directory_submissions").select(cols).eq("user_id", user.id).eq("status", "live").limit(2000);
+  const [{ data }, liveFirst] = await Promise.all([
+    supabase.from("products").select("id, name, website_url, tagline, description")
+      .eq("maker_id", user.id).neq("status", "rejected").order("created_at", { ascending: false }).limit(20),
+    liveQ("product_id, directories(slug)"),
+  ]);
+  const liveRes = liveFirst.error?.code === "42703" ? await liveQ("directories(slug)") : liveFirst; // before migration 0031
+  const live = ((liveRes.data ?? []) as unknown as { product_id?: string | null; directories: { slug: string } | null }[])
+    .filter((r) => r.directories?.slug)
+    .map((r) => ({ directory: r.directories!.slug, productId: r.product_id ?? null }));
+  const rows = (data ?? []) as { id: string; name: string; website_url: string; tagline: string; description: string | null }[];
   return {
-    name: p?.name ?? "",
-    url: p?.website_url ?? "",
-    tagline: (p?.tagline ?? "").slice(0, 60),
-    description: (p?.description ?? "").slice(0, 500),
     email: user.email ?? "",
+    live,
+    products: rows.map((p) => ({ id: p.id, name: p.name, url: p.website_url, tagline: p.tagline.slice(0, 60), description: (p.description ?? "").slice(0, 500) })),
   };
 }

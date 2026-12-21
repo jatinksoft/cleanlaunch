@@ -1,20 +1,97 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { InfoPage } from "@/components/info-page";
 
-export const metadata: Metadata = { title: "Privacy Policy" };
+export const metadata: Metadata = {
+  title: "Privacy Policy",
+  description: "What data Launchevo collects, why, who processes it and how to have it deleted.",
+  alternates: { canonical: "/privacy" },
+};
 
-// TODO(legal): replace with a reviewed Privacy Policy before public launch.
+// Written from what the code actually stores and which services it uses. Have it reviewed before relying on it.
 export default function PrivacyPage() {
   return (
-    <div className="container page" style={{ maxWidth: 720 }}>
-      <header className="page-head">
-        <h1>Privacy Policy</h1>
-        <p className="muted">Draft. Our full policy will be published before public launch.</p>
-      </header>
-      <div className="panel" style={{ display: "grid", gap: "var(--space-3)", lineHeight: 1.7 }}>
-        <p>We collect only what we need to run CleanLaunch: your name, email address and the content you post.</p>
-        <p>We never sell your personal data. Emails are sent only for account security and activity you opt into.</p>
-        <p>You can request deletion of your account and data at any time.</p>
-      </div>
-    </div>
+    <InfoPage
+      kicker="Legal"
+      title="Privacy Policy"
+      lead="We collect only what we need to run Launchevo, we never sell your data, and you can ask us to delete it at any time."
+      updated="21 December 2026"
+      sections={[
+        {
+          id: "collect",
+          title: "What we collect",
+          body: (
+            <ul>
+              <li><strong>Account:</strong> your email address, and your name and avatar if you sign in with Google or GitHub. Passwords are stored hashed by our authentication provider; we never see them.</li>
+              <li><strong>Profile and products:</strong> what you choose to publish: username, bio, product names, descriptions, links, logos and screenshots.</li>
+              <li><strong>Activity:</strong> your upvotes, reviews and comments, so the board works.</li>
+              <li><strong>Payments:</strong> what you bought, the amount and the payment reference. Card details go straight to Razorpay and never reach us.</li>
+              <li><strong>Usage:</strong> anonymous counts of product views and clicks, used to show makers how their listing performs.</li>
+              <li><strong>Newsletter and waitlist:</strong> your email, if you subscribe or join.</li>
+            </ul>
+          ),
+        },
+        {
+          id: "use",
+          title: "How we use it",
+          body: (
+            <ul>
+              <li>To run your account, show your products and count votes fairly.</li>
+              <li>To send emails you expect: sign-in links, receipts, order updates and, if you subscribed, the newsletter.</li>
+              <li>To prevent spam, vote manipulation and abuse.</li>
+              <li>To improve the product using aggregated, non-identifying statistics.</li>
+            </ul>
+          ),
+        },
+        {
+          id: "processors",
+          title: "Who processes it",
+          body: (
+            <>
+              <p>We use a small number of trusted services, each only for its job:</p>
+              <ul>
+                <li><strong>Supabase:</strong> database, authentication and file storage.</li>
+                <li><strong>Vercel:</strong> hosting the website.</li>
+                <li><strong>Razorpay:</strong> processing payments.</li>
+                <li><strong>Resend:</strong> sending emails.</li>
+                <li><strong>Google and GitHub:</strong> only if you choose to sign in with them.</li>
+              </ul>
+              <p>We do not sell or rent your personal data, and we do not use advertising trackers.</p>
+            </>
+          ),
+        },
+        {
+          id: "cookies",
+          title: "Cookies and local storage",
+          body: <p>We use essential cookies to keep you signed in. Your browser also stores small preferences, such as light or dark theme and unsaved drafts of a product submission. We do not use third-party advertising cookies.</p>,
+        },
+        {
+          id: "public",
+          title: "What is public",
+          body: <p>Your username, profile, launched products, reviews and comments are public by design. Your email address and payments are never shown publicly.</p>,
+        },
+        {
+          id: "retention",
+          title: "How long we keep it",
+          body: <p>We keep your data while your account is active. Payment records are kept as long as tax and accounting rules require. When you delete your account, we delete or anonymise the rest.</p>,
+        },
+        {
+          id: "rights",
+          title: "Your choices",
+          body: (
+            <ul>
+              <li>Edit your profile and products any time from the <Link href="/dashboard">dashboard</Link>.</li>
+              <li>Unsubscribe from any email with the link at its bottom.</li>
+              <li>Ask for a copy of your data, or for your account and data to be deleted, from the <Link href="/contact">contact page</Link>.</li>
+            </ul>
+          ),
+        },
+        {
+          id: "changes",
+          title: "Changes",
+          body: <p>If we change this policy, we will update the date at the top and announce material changes on the site or by email.</p>,
+        },
+      ]}
+    />
   );
 }

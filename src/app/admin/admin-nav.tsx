@@ -1,5 +1,6 @@
 "use client";
 
+import { Fragment } from "react";
 import Link from "next/link";
 import { PendingBar } from "@/components/pending-bar";
 import { usePathname } from "next/navigation";
@@ -13,29 +14,59 @@ const ITEMS = [
   { href: "/admin/payments", label: "Payments", icon: "wallet" },
   { href: "/admin/pricing", label: "Pricing", icon: "tag" },
   { href: "/admin/packages", label: "Packages", icon: "gift" },
-  { href: "/admin/directories", label: "Directories", icon: "satellite" },
+  {
+    href: "/admin/directories", label: "Directories", icon: "satellite", exact: true,
+    children: [
+      { href: "/admin/directories/orders", label: "Orders", badge: "orders" as const },
+      { href: "/admin/directories/packages", label: "Packages" },
+    ],
+  },
   { href: "/admin/email", label: "Email", icon: "mail" },
   { href: "/admin/waitlist", label: "Waitlist", icon: "rocket" },
   { href: "/admin/users", label: "Users", icon: "users" },
   { href: "/admin/activity", label: "Activity log", icon: "activity" },
 ];
 
-export function AdminNav({ pendingProducts }: { pendingProducts: number }) {
+type Item = { href: string; label: string; icon: string; exact?: boolean; badge?: "products" | "orders"; children?: { href: string; label: string; badge?: "orders" }[] };
+
+export function AdminNav({ pendingProducts, openOrders }: { pendingProducts: number; openOrders: number }) {
   const pathname = usePathname();
-  const counts = { products: pendingProducts };
+  const counts = { products: pendingProducts, orders: openOrders };
 
   return (
     <nav className={styles.nav} aria-label="Admin">
-      {ITEMS.map((item) => {
-        const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
+      {(ITEMS as Item[]).map((item) => {
+        // A parent with sub-pages is active on its own pages (e.g. /admin/directories/<id>), not on a child's.
+        const inChild = item.children?.some((c) => pathname === c.href || pathname.startsWith(`${c.href}/`));
+        const active = item.children
+          ? !inChild && (pathname === item.href || pathname.startsWith(`${item.href}/`))
+          : item.exact ? pathname === item.href : pathname.startsWith(item.href);
         const count = item.badge ? counts[item.badge] : 0;
         return (
-          <Link key={item.href} href={item.href} className={styles.navItem} aria-current={active ? "page" : undefined}>
-            <Icon name={item.icon as IconName} />
-            {item.label}
-            {count > 0 && <span className={styles.count}>{count}</span>}
-            <PendingBar />
-          </Link>
+          <Fragment key={item.href}>
+            <Link href={item.href} className={styles.navItem} aria-current={active ? "page" : undefined}>
+              <Icon name={item.icon as IconName} />
+              {item.label}
+              {count > 0 && <span className={styles.count}>{count}</span>}
+              <PendingBar />
+            </Link>
+            {item.children && (
+              <ul className={styles.subNav}>
+                {item.children.map((c) => {
+                  const n = c.badge ? counts[c.badge] : 0;
+                  return (
+                    <li key={c.href}>
+                      <Link href={c.href} aria-current={pathname === c.href || pathname.startsWith(`${c.href}/`) ? "page" : undefined}>
+                        <span>{c.label}</span>
+                        {n > 0 && <b className={styles.subCount}>{n}</b>}
+                        <PendingBar />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Fragment>
         );
       })}
     </nav>

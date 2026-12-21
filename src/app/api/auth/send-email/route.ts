@@ -6,7 +6,7 @@ import { hasServerEnv, serverEnv } from "@/lib/server-env";
 /**
  * Supabase Auth "Send Email" hook: Supabase calls this instead of using its own mailer,
  * so every auth email (confirm signup, reset password, magic link, email change) goes out
- * through the provider set in /admin/email (or Resend from the env) with CleanLaunch branding.
+ * through the provider set in /admin/email (or Resend from the env) with Launchevo branding.
  * Enable in Supabase: Authentication -> Hooks -> Send Email -> HTTPS -> https://<domain>/api/auth/send-email
  */
 

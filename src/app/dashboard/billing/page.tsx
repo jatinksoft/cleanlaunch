@@ -158,17 +158,18 @@ export default async function BillingPage() {
         ) : (
           <div className={ui.tableWrap}>
             <table className={ui.table}>
-              <thead><tr><th>Date</th><th>Item</th><th className={ui.num}>Amount</th><th>Status</th></tr></thead>
+              <thead><tr><th>Date</th><th>Item</th><th className={ui.num}>Amount</th><th>Status</th><th><span className="sr-only">Receipt</span></th></tr></thead>
               <tbody>
                 {history.map((p) => (
                   <tr key={p.id}>
                     <td>{new Date(p.paid_at ?? p.created_at).toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric" })}</td>
                     <td>
-                      <strong>{p.kind === "premium" ? premium.name : `${pricing.ads[p.kind === "ad_feed" ? "feed" : "sidebar"].name} · ${p.weeks.length} ${p.weeks.length === 1 ? "week" : "weeks"}`}</strong>
+                      <strong>{p.kind === "directory" ? `Done-for-you: ${p.label}` : p.kind === "premium" ? premium.name : `${pricing.ads[p.kind === "ad_feed" ? "feed" : "sidebar"].name} · ${p.weeks.length} ${p.weeks.length === 1 ? "week" : "weeks"}`}</strong>
                       {p.product && <span className={ui.noteInline} style={{ color: "var(--text-muted)" }}>{p.product.name}</span>}
                     </td>
                     <td className={ui.num}>{p.amount_cents === 0 && p.status === "paid" ? "Free" : formatMoney(p.amount_cents, p.currency)}</td>
                     <td><span className={styles.state} data-state={PAY_LABEL[p.status]}>{PAY_LABEL[p.status]}</span></td>
+                    <td>{p.status !== "pending" && p.status !== "failed" && <Link href={`/dashboard/billing/receipt/${p.kind === "directory" ? "d" : "p"}-${p.id}`} className={styles.receipt}>Receipt</Link>}</td>
                   </tr>
                 ))}
               </tbody>

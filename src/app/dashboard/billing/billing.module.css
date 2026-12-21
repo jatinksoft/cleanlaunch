@@ -33,3 +33,4 @@
 .state[data-state="Awaiting payment"], .state[data-state="Refunded"] { background: color-mix(in srgb, #f59e0b 14%, transparent); color: color-mix(in srgb, #f59e0b 75%, var(--text)); }
 
 .empty { padding: var(--space-4); border: 1px dashed var(--border); border-radius: var(--radius); font-size: var(--text-sm); color: var(--text-muted); }
+.receipt { font-size: var(--text-xs); font-weight: 700; color: var(--brand); white-space: nowrap; }

@@ -8,7 +8,8 @@
 
 .sidebar {
   position: sticky; top: 80px; display: grid; align-content: start; gap: var(--space-1);
-  max-height: calc(100dvh - 96px); overflow-y: auto; scrollbar-width: thin;
+  /* Taller than the screen: it scrolls on its own, with no visible bar and never sideways. */
+  max-height: calc(100dvh - 96px); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none;
   padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg);
   background: var(--surface); box-shadow: 0 1px 2px rgb(0 0 0 / 0.03), 0 12px 32px -24px rgb(0 0 0 / 0.25);
 }
@@ -53,12 +54,13 @@
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--brand); flex-shrink: 0; }
 
 
+.sidebar::-webkit-scrollbar { display: none; }
 .nav { display: grid; gap: var(--space-1); }
 .navGroup { display: grid; gap: 2px; }
 .navBlock { display: grid; gap: 2px; }
 .navItem {
   position: relative; display: flex; align-items: center; gap: var(--space-3);
-  padding: 8px var(--space-3); border-radius: 10px;
+  padding: 7px var(--space-3); border-radius: 10px; line-height: 1.3;
   font-size: var(--text-sm); font-weight: 550; color: var(--text-muted);
   transition: background 0.12s, color 0.12s;
 }
@@ -246,3 +248,4 @@ a.notifTitle:hover { color: var(--brand); }
 .notifActions { display: flex; gap: var(--space-4); margin-top: var(--space-1); font-size: var(--text-xs); font-weight: 600; }
 .notifActions a, .notifActions button { padding: 0; border: 0; background: none; color: var(--brand); font: inherit; cursor: pointer; }
 .notifActions a:hover, .notifActions button:hover { text-decoration: underline; }
+.subCount { margin-left: auto; padding: 0 6px; border-radius: var(--radius-full); background: var(--brand); color: #fff; font: 700 10px/16px var(--font-mono); }

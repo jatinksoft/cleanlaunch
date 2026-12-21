@@ -1,5 +1,5 @@
 /**
- * CleanLaunch icon set. One consistent stroke style (24px grid, 1.75 stroke, round caps),
+ * Launchevo icon set. One consistent stroke style (24px grid, 1.75 stroke, round caps),
  * inline SVG, no dependency, tree-shaken per use. Decorative by default (aria-hidden);
  * pass `label` when the icon is the only content of a control.
  */

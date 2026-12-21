@@ -1,3 +1,4 @@
+import { Logo } from "@/components/brand-mark";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -11,10 +12,10 @@ import { Parallax } from "./parallax";
 import styles from "./launch.module.css";
 
 export const metadata: Metadata = {
-  title: { absolute: "CleanLaunch is coming: join the waitlist" },
+  title: { absolute: "Launchevo is coming: join the waitlist" },
   description: "A weekly launchpad for new software. Launch free, reach early adopters and get found on Google and in AI answers. Join the waitlist and get early access.",
   alternates: { canonical: "/launch" },
-  openGraph: { title: "CleanLaunch is coming", description: "Join the waitlist for the weekly launchpad for makers." },
+  openGraph: { title: "Launchevo is coming", description: "Join the waitlist for the weekly launchpad for makers." },
 };
 
 const BRIEF: [IconName, string, string][] = [
@@ -34,7 +35,7 @@ const MAKERS = ["Launch free, with no upvote games", "Your own SEO-ready product
 const EXPLORERS = ["Hand-checked new tools every week", "Honest reviews from other users", "A weekly digest of the best launches", "Early-bird deals from makers"];
 
 const FAQ: [string, string][] = [
-  ["What is CleanLaunch?", "A weekly launch board for new software. Makers launch their products, the community upvotes and reviews them, and the best of each week rise to the top."],
+  ["What is Launchevo?", "A weekly launch board for new software. Makers launch their products, the community upvotes and reviews them, and the best of each week rise to the top."],
   ["Is it free?", "Yes. Launching and browsing are free. Optional paid boosts exist for makers who want extra reach, but you never need them to launch."],
   ["How does the invite line work?", "After you confirm your email you get a personal link. Every friend who joins with it and confirms moves you higher in line. Higher seats hear about launch first."],
   ["What will you email me?", "A confirmation, your seat number, and a message on launch day. No spam, and you can unsubscribe from any email in one click."],
@@ -56,7 +57,7 @@ export default async function LaunchLandingPage() {
         <span className={styles.shooting} aria-hidden="true"><i /><i /><i /></span>
         <span className={styles.stars} aria-hidden="true">{STARS.map(([x, y, d], i) => <i key={i} style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${d}s` }} />)}</span>
         <div className={styles.top}>
-          <span className={styles.logo}><span className={styles.mark} aria-hidden="true" />CleanLaunch</span>
+          <span className={styles.logo}><Logo /></span>
           <ThemeToggle className={styles.toggle} />
         </div>
 
@@ -69,7 +70,7 @@ export default async function LaunchLandingPage() {
               <span className="sr-only">lift off.</span>
             </h1>
             <p className={styles.lede}>
-              CleanLaunch is a weekly launch board for makers. Launch for free, reach real early adopters, and get found on
+              Launchevo is a weekly launch board for makers. Launch for free, reach real early adopters, and get found on
               Google and in AI answers. Join the waitlist to get early access.
             </p>
             <Suspense fallback={null}><JoinNotice /></Suspense>
@@ -104,7 +105,7 @@ export default async function LaunchLandingPage() {
 
       <section className={styles.section} aria-labelledby="brief">
         <p className={styles.eyebrow}>Mission brief</p>
-        <h2 id="brief">What is CleanLaunch?</h2>
+        <h2 id="brief">What is Launchevo?</h2>
         <div className={styles.cards}>
           {BRIEF.map(([icon, title, text]) => (
             <article key={title} className={styles.card}>
@@ -202,18 +203,21 @@ export default async function LaunchLandingPage() {
       <footer className={styles.foot}>
         <div className={styles.footTop}>
           <div className={styles.footBrand}>
-            <span className={styles.logo}><span className={styles.mark} aria-hidden="true" />CleanLaunch</span>
+            <span className={styles.logo}><Logo /></span>
             <p>The weekly launchpad for makers. Launching soon.</p>
           </div>
           <nav aria-label="Footer">
             <a href="#lp-email">Join the waitlist</a>
+            <Link href="/about">About</Link>
+            <Link href="/faq">FAQ</Link>
+            <Link href="/contact">Contact</Link>
             <Link href="/privacy">Privacy</Link>
             <Link href="/terms">Terms</Link>
             <a href="#lp-title">Back to top ↑</a>
           </nav>
         </div>
-        <p className={styles.wordmark} aria-hidden="true">CleanLaunch</p>
-        <p className={styles.copyright}>© CleanLaunch. Built for makers who ship.</p>
+        <p className={styles.wordmark} aria-hidden="true">Launchevo</p>
+        <p className={styles.copyright}>© Launchevo. Built for makers who ship.</p>
       </footer>
     </div>
   );
@@ -348,7 +352,7 @@ function LaunchPad() {
             <path d="M150 214h40M150 244h40M150 258h40" stroke="#6f6a8a" strokeWidth="0.5" opacity="0.6" />
             {Array.from({ length: 9 }, (_, i) => <circle key={i} cx={152.5 + i * 4.4} cy={213} r="0.45" fill="#6f6a8a" />)}
             {Array.from({ length: 9 }, (_, i) => <circle key={`b${i}`} cx={152.5 + i * 4.4} cy={243} r="0.45" fill="#6f6a8a" />)}
-            <text x="170" y="230" textAnchor="middle" className={styles.label} transform="rotate(-90 170 230)">CLEANLAUNCH</text>
+            <text x="170" y="230" textAnchor="middle" className={styles.label} transform="rotate(-90 170 230)">LAUNCHEVO</text>
             <rect x="161" y="189" width="4" height="81" fill="url(#lp-shine)" opacity="0.5" />
             <path d="M150 236l-3 2v32l3 0zM190 236l3 2v32l-3 0z" fill="url(#lp-dark)" />
             <path d="M147 252h3M190 252h3" stroke="#55536a" strokeWidth="0.6" />

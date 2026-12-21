@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: PageProps<"/launches/[categor
   if (!active) return { title: "Not found", robots: { index: false } };
   return {
     title: `Best new ${active.name} tools`,
-    description: `New ${active.name} products launched on CleanLaunch, ranked by the community.`,
+    description: `New ${active.name} products launched on Launchevo, ranked by the community.`,
     alternates: { canonical: `/launches/${active.slug}` },
   };
 }

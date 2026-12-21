@@ -81,7 +81,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
               </span>
             </label>
             <div className={styles.row}>
-              <p className="muted" style={{ fontSize: "var(--text-xs)" }}>Account, review and payment emails are always sent: they&apos;re needed to use CleanLaunch.</p>
+              <p className="muted" style={{ fontSize: "var(--text-xs)" }}>Account, review and payment emails are always sent: they&apos;re needed to use Launchevo.</p>
               <button className="btn btn-ghost btn-sm">Save email settings</button>
             </div>
           </form>

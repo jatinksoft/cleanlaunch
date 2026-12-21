@@ -1,7 +1,8 @@
 import { getUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { ITEM_LABEL, KIND_LABEL, ORDER_LABEL, TASK_LABEL, planParts, type ItemStatus, type OrderStatus, type TaskKind, type TaskStatus } from "@/lib/directory-service";
+import { ORDER_LABEL, planParts, type ItemStatus, type OrderStatus, type TaskKind, type TaskStatus } from "@/lib/directory-service";
 import { formatMoney } from "@/lib/format";
+import Link from "next/link";
 import { Icon } from "@/components/icon";
 import styles from "./autosubmit.module.css";
 
@@ -14,13 +15,16 @@ type OrderRow = {
   directory_order_tasks?: { id: string; kind: TaskKind; label: string; status: TaskStatus; result_url: string | null; link_type: string | null }[];
 };
 
-/** The signed-in maker's paid orders with per-directory progress. RLS limits rows to their own. */
-export async function MyOrders() {
+/** The signed-in maker's paid orders with per-directory progress. RLS limits rows to their own. `productId`: only that product's orders (0031). */
+export async function MyOrders({ productId }: { productId?: string } = {}) {
   const user = await getUser();
   if (!user) return null;
   const supabase = await createClient();
   const base = "*, directory_order_items(status, listing_url, directories(name, slug))";
-  const run = (cols: string) => supabase.from("directory_orders").select(cols).not("status", "in", "(pending,failed)").order("created_at", { ascending: false }).limit(20);
+  const run = (cols: string) => {
+    const q = supabase.from("directory_orders").select(cols).not("status", "in", "(pending,failed)").order("created_at", { ascending: false }).limit(20);
+    return productId ? q.eq("product_id", productId) : q;
+  };
   let { data, error } = await run(`${base}, directory_order_tasks(id, kind, label, status, result_url, link_type)`);
   if (error) ({ data, error } = await run(base)); // before migration 0027
   if (error || !data?.length) return null;
@@ -44,7 +48,10 @@ export async function MyOrders() {
                 <strong className="ugc">{o.product_name}</strong>
                 <small>{o.plan_name} ({planParts({ directory_count: o.directory_count, social_count: o.social_count ?? 0, backlink_count: o.backlink_count ?? 0 }).join(", ")}) · {formatMoney(o.amount_cents, o.currency)}{due && o.status !== "done" && o.status !== "refunded" ? ` · due ${due.toLocaleDateString("en", { month: "short", day: "numeric" })}` : ""}</small>
               </div>
-              <span className={styles.badge} data-status={o.status}>{ORDER_LABEL[o.status]}</span>
+              <span className={styles.orderActions}>
+                <Link href={`/dashboard/billing/receipt/d-${o.id}`} className={styles.receipt}><Icon name="checklist" size={13} />Receipt</Link>
+                <span className={styles.badge} data-status={o.status}>{ORDER_LABEL[o.status]}</span>
+              </span>
             </header>
             <div className={styles.meter} aria-label={`${sent + tasksDone} of ${total} done, ${live} directories live`}>
               <i style={{ width: `${(100 * (sent + tasksDone)) / Math.max(1, total)}%` }} />
@@ -55,31 +62,7 @@ export async function MyOrders() {
               {tasks.length > 0 && <>{o.directory_count > 0 && " · "}<b>{tasksDone}</b>/{tasks.length} profiles &amp; backlinks done</>}
             </p>
             {o.admin_note && <p className={`${styles.note} ugc`}>{o.admin_note}</p>}
-            {tasks.length > 0 && (
-              <ul className={styles.items}>
-                {tasks.map((t) => (
-                  <li key={t.id} data-status={t.status === "done" ? "live" : t.status === "in_progress" ? "submitted" : t.status}>
-                    <span><small className={styles.kindTag}>{KIND_LABEL[t.kind]}</small> <span className="ugc">{t.label}</span></span>
-                    {t.result_url && t.status === "done"
-                      ? <a href={t.result_url} target="_blank" rel="noopener nofollow ugc">{t.link_type === "dofollow" ? "Live · dofollow" : "Live"} <Icon name="external" size={11} /></a>
-                      : <em>{TASK_LABEL[t.status]}</em>}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {items.length > 0 && (
-              <details>
-                <summary>See all {items.length} directories</summary>
-                <ul className={styles.items}>
-                  {items.map((i, n) => (
-                    <li key={i.directories?.slug ?? n} data-status={i.status}>
-                      <span>{i.directories?.name ?? "Removed directory"}</span>
-                      {i.listing_url ? <a href={i.listing_url} target="_blank" rel="noopener nofollow ugc">{ITEM_LABEL[i.status]} <Icon name="external" size={11} /></a> : <em>{ITEM_LABEL[i.status]}</em>}
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
+            <Link href={`/dashboard/orders/${o.id}`} className={styles.orderOpen}>View every directory and link <Icon name="arrowRight" size={14} /></Link>
           </article>
         );
       })}

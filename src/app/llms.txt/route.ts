@@ -25,9 +25,9 @@ async function buildLlmsTxt() {
     .limit(100);
 
   const line = (s: string) => s.replace(/[\r\n]+/g, " ").trim();
-  const body = `# CleanLaunch
+  const body = `# Launchevo
 
-> CleanLaunch is a weekly launch board for new software. Makers launch for free and collect upvotes, reviews and feedback from early adopters; every product gets a permanent, SEO-ready page. Premium listings (one-time fee) get a verified badge and priority placement; weekly ad slots are clearly labelled as sponsored.
+> Launchevo is a weekly launch board for new software. Makers launch for free and collect upvotes, reviews and feedback from early adopters; every product gets a permanent, SEO-ready page. Premium listings (one-time fee) get a verified badge and priority placement; weekly ad slots are clearly labelled as sponsored.
 
 ## Key pages
 - [Today's launches](${site}/launches): products ranked by community upvotes

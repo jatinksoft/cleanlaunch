@@ -192,8 +192,11 @@ export async function getAuditLog(limit = 100) {
 /** Sidebar badge counts. */
 export const getAdminCounts = cache(async () => {
   const supabase = await createClient();
-  const products = await supabase.from("products").select("id", { count: "exact", head: true }).eq("status", "pending");
-  return { pendingProducts: products.count ?? 0 };
+  const [products, orders] = await Promise.all([
+    supabase.from("products").select("id", { count: "exact", head: true }).eq("status", "pending"),
+    supabase.from("directory_orders").select("id", { count: "exact", head: true }).in("status", ["paid", "in_progress"]),
+  ]);
+  return { pendingProducts: products.count ?? 0, openOrders: orders.error ? 0 : orders.count ?? 0 };
 });
 
 export type ListingDetails = {
@@ -305,18 +308,32 @@ export type AdminOrderTask = { id: string; kind: TaskKind; label: string; status
 export type AdminDirectoryOrder = {
   id: string; user_id: string; plan_name: string; directory_count: number; social_count: number; backlink_count: number; delivery_days: number;
   amount_cents: number; currency: string; status: OrderStatus; product_name: string; product_url: string; tagline: string; description: string;
-  contact_email: string; notes: string | null; admin_note: string | null; paid_at: string | null; created_at: string;
+  contact_email: string; notes: string | null; admin_note: string | null; skipped_directories?: string[]; paid_at: string | null; created_at: string;
   directory_order_items: { directory_id: string; status: ItemStatus; listing_url: string | null; directories: { name: string; url: string } | null }[];
   directory_order_tasks: AdminOrderTask[];
 };
 
 const ORDER_BASE = "*, directory_order_items(directory_id, status, listing_url, directories(name, url))";
 
-/**
- * Packages, paid orders and social/backlink sources for /admin/directories/orders (RLS: admins read all).
- * `missing` = migration 0026 not run; `v1` = 0026 without 0027 (no social/backlink parts yet).
- */
-export async function getAdminDirectoryService() {
+// Done-for-you admin reads (RLS: admins read all). `missing` = migration 0026 not run; `v1` = 0026 without 0027.
+/** Packages and the social/backlink targets they draw from (/admin/directories/packages). */
+export async function getAdminDirectoryPackages() {
+  const supabase = await createClient();
+  const [plans, targets] = await Promise.all([
+    supabase.from("directory_plans").select("*").order("sort_order").order("price_cents"),
+    supabase.from("growth_targets").select("id, kind, name, url, note, is_active, sort_order").order("kind").order("sort_order").order("name"),
+  ]);
+  if (plans.error) console.error("[admin.directory-plans]", plans.error.code, plans.error.message);
+  return {
+    missing: plans.error?.code === "42P01" || plans.error?.code === "PGRST205",
+    v1: Boolean(targets.error), // before migration 0027
+    plans: ((plans.data ?? []) as AdminDirectoryPlan[]).map((p) => ({ ...p, social_count: p.social_count ?? 0, backlink_count: p.backlink_count ?? 0 })),
+    targets: (targets.data ?? []) as GrowthTarget[],
+  };
+}
+
+/** Paid orders with their directories and tasks, plus the id/name list for "add a directory" (/admin/directories/orders). */
+export async function getAdminDirectoryOrders() {
   const supabase = await createClient();
   const orders = (withTasks: boolean) =>
     supabase.from("directory_orders")
@@ -324,20 +341,36 @@ export async function getAdminDirectoryService() {
       .not("status", "in", "(pending,failed)")
       .order("paid_at", { ascending: false, nullsFirst: false })
       .limit(100);
-  const [plans, targets, first] = await Promise.all([
-    supabase.from("directory_plans").select("*").order("sort_order").order("price_cents"),
-    supabase.from("growth_targets").select("id, kind, name, url, note, is_active, sort_order").order("kind").order("sort_order").order("name"),
+  const [first, dirs] = await Promise.all([
     orders(true),
+    supabase.from("directories").select("id, name").order("name").limit(1000),
   ]);
-  const v1 = Boolean(targets.error);
-  const list = first.error && v1 ? await orders(false) : first;
-  if (plans.error) console.error("[admin.directory-plans]", plans.error.code, plans.error.message);
+  const list = first.error ? await orders(false) : first; // no tasks table before migration 0027
   if (list.error) console.error("[admin.directory-orders]", list.error.code, list.error.message);
   return {
-    missing: plans.error?.code === "42P01" || plans.error?.code === "PGRST205",
-    v1,
-    plans: ((plans.data ?? []) as AdminDirectoryPlan[]).map((p) => ({ ...p, social_count: p.social_count ?? 0, backlink_count: p.backlink_count ?? 0 })),
-    targets: (targets.data ?? []) as GrowthTarget[],
+    missing: list.error?.code === "42P01" || list.error?.code === "PGRST205",
+    v1: Boolean(first.error), // no social/backlink tasks before migration 0027
+    directories: (dirs.data ?? []) as { id: string; name: string }[],
     orders: ((list.data ?? []) as unknown as AdminDirectoryOrder[]).map((o) => ({ ...o, social_count: o.social_count ?? 0, backlink_count: o.backlink_count ?? 0, directory_order_tasks: o.directory_order_tasks ?? [] })),
+  };
+}
+
+/** One order with its directories and tasks, plus the id/name list for "add a directory" (/admin/directories/orders/[id]). */
+export async function getAdminDirectoryOrder(id: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const supabase = await createClient();
+  const one = (withTasks: boolean) =>
+    supabase.from("directory_orders")
+      .select(withTasks ? `${ORDER_BASE}, directory_order_tasks(id, kind, label, status, result_url, link_type)` : ORDER_BASE)
+      .eq("id", id)
+      .maybeSingle();
+  const [first, dirs] = await Promise.all([one(true), supabase.from("directories").select("id, name").order("name").limit(1000)]);
+  const res = first.error ? await one(false) : first; // no tasks table before migration 0027
+  if (res.error || !res.data) return null;
+  const o = res.data as unknown as AdminDirectoryOrder;
+  return {
+    v1: Boolean(first.error),
+    directories: (dirs.data ?? []) as { id: string; name: string }[],
+    order: { ...o, social_count: o.social_count ?? 0, backlink_count: o.backlink_count ?? 0, directory_order_tasks: o.directory_order_tasks ?? [] },
   };
 }
