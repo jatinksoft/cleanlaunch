@@ -44,7 +44,7 @@ export default async function BillingPage() {
       <section className={ui.kpis} aria-label="Summary">
         <div className={ui.kpi}><span>Premium products</span><strong>{premiumCount}</strong><small>of {products.length} submitted</small></div>
         <div className={ui.kpi}><span>Upcoming ad weeks</span><strong>{upcomingAds.length}</strong><small>{upcomingAds.some((a) => a.iso_week === thisWeek) ? "one is live this week" : "booked ahead"}</small></div>
-        <div className={ui.kpi}><span>Total spent</span><strong>{formatMoney(spent, CURRENCY)}</strong><small>{payments.filter((p) => p.status === "paid").length} payments</small></div>
+        <div className={ui.kpi}><span>Total spent</span><strong>{formatMoney(spent, CURRENCY)}</strong><small>{((n) => `${n} ${n === 1 ? "payment" : "payments"}`)(payments.filter((p) => p.status === "paid" && p.amount_cents > 0).length)}</small></div>
         <div className={ui.kpi}><span>In review</span><strong>{inReview}/{LIMITS.inReview}</strong><small>products waiting</small></div>
       </section>
 
@@ -168,7 +168,7 @@ export default async function BillingPage() {
                       {p.product && <span className={ui.noteInline} style={{ color: "var(--text-muted)" }}>{p.product.name}</span>}
                     </td>
                     <td className={ui.num}>{p.amount_cents === 0 && p.status === "paid" ? "Free" : formatMoney(p.amount_cents, p.currency)}</td>
-                    <td><span className={styles.state} data-state={PAY_LABEL[p.status]}>{PAY_LABEL[p.status]}</span></td>
+                    <td>{((label) => <span className={styles.state} data-state={label}>{label}</span>)(p.amount_cents === 0 && p.status === "paid" ? "Granted" : PAY_LABEL[p.status])}</td>
                     <td>{p.status !== "pending" && p.status !== "failed" && <Link href={`/dashboard/billing/receipt/${p.kind === "directory" ? "d" : "p"}-${p.id}`} className={styles.receipt}>Receipt</Link>}</td>
                   </tr>
                 ))}

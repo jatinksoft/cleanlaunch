@@ -13,6 +13,7 @@ import { slugify } from "@/lib/format";
 import { alertAdmin, notifyUser } from "@/lib/notify";
 import { commentSchema, readProductForm, validateLogo } from "@/lib/validation/product";
 import { env } from "@/lib/env";
+import { findDuplicateProduct, siteKey } from "@/lib/duplicate-product";
 
 /**
  * Screenshot URLs uploaded by the browser during submit. Only accept files in this user's own
@@ -79,6 +80,12 @@ export async function submitProduct(_prev: ActionState, formData: FormData): Pro
   const fail = (s: ActionState): ActionState => ({ ...s, values: raw });
   if (!parsed.success) return fail({ fieldErrors: z.flattenError(parsed.error).fieldErrors });
 
+  // One listing per website (bug #8).
+  const dup = await findDuplicateProduct(parsed.data.website_url);
+  if (dup) {
+    return fail({ fieldErrors: { website_url: [dup.status === "approved" ? `This website is already listed as ${dup.name} (/p/${dup.slug}).` : "This website is already listed on Launchevo."] } });
+  }
+
   const logo = formData.get("logo");
   const logoFile = logo instanceof File && logo.size > 0 ? logo : null;
   if (logoFile) {
@@ -120,6 +127,8 @@ export async function submitProduct(_prev: ActionState, formData: FormData): Pro
       .select("id")
       .single();
     if (!error) {
+      // The account draft (migration 0035) is done with; a missing table is fine.
+      await supabase.from("product_drafts").delete().eq("user_id", user.id);
       const name = parsed.data.name;
       const shots = ownScreenshots(formData, user.id);
       if (shots.length && created) {
@@ -170,6 +179,16 @@ export async function updateProduct(productId: string, _prev: ActionState, formD
   // Review loop: a maker editing after "changes requested" sends it straight back into the queue.
   // Admin fixes to a live listing never change its status.
   const resubmit = isOwner && (current.status === "changes_requested" || current.status === "draft");
+  // A live listing that points to a different site (new domain) goes back to review (bugs #6 / S2): an approved
+  // maker must not swap in a spam or phishing site unseen. Same-site path changes and name edits stay live;
+  // a name change still alerts the admin. Re-approval restores the listing as it was (see reviewProduct).
+  const sameUrl = (x: string, y: string) => x.trim().replace(/\/+$/, "").toLowerCase() === y.trim().replace(/\/+$/, "").toLowerCase();
+  const relist = isOwner && current.status === "approved" && siteKey(current.website_url) !== siteKey(parsed.data.website_url);
+  const flagged = isOwner && current.status === "approved" && (!sameUrl(current.website_url, parsed.data.website_url) || current.name.trim() !== parsed.data.name.trim());
+  if (!sameUrl(current.website_url, parsed.data.website_url)) {
+    const dup = await findDuplicateProduct(parsed.data.website_url, current.id);
+    if (dup) return fail({ fieldErrors: { website_url: [`This website is already used by ${dup.name}.`] } });
+  }
 
   const logo = formData.get("logo");
   const logoFile = logo instanceof File && logo.size > 0 ? logo : null;
@@ -192,7 +211,7 @@ export async function updateProduct(productId: string, _prev: ActionState, formD
       ...parsed.data,
       description: parsed.data.description || null,
       ...(logo_url ? { logo_url } : {}),
-      ...(resubmit ? { status: "pending" } : {}),
+      ...(resubmit || relist ? { status: "pending" } : {}),
     })
     .eq("id", productId);
   if (error) {
@@ -213,8 +232,8 @@ export async function updateProduct(productId: string, _prev: ActionState, formD
       { template: "team-edited", vars: { PRODUCT: parsed.data.name, PRODUCT_URL: `/p/${current.slug}` } },
     );
   }
-  // A live listing changed its name or outbound link without review: flag it for a human look.
-  if (isOwner && current.status === "approved" && (current.website_url !== parsed.data.website_url || current.name !== parsed.data.name)) {
+  // A live listing changed its name or outbound link: tell the admin what changed (a new domain is also back in the queue).
+  if (flagged) {
     alertAdmin("admin-listing-edited", {
       PRODUCT: parsed.data.name,
       CHANGES: [
@@ -230,7 +249,7 @@ export async function updateProduct(productId: string, _prev: ActionState, formD
   revalidateProduct(current.slug);
   revalidatePath("/dashboard", "layout");
   revalidatePath("/admin", "layout");
-  redirect(resubmit ? "/dashboard?resubmitted=1" : `/p/${current.slug}?saved=1`);
+  redirect(resubmit || relist ? "/dashboard?resubmitted=1" : `/p/${current.slug}?saved=1`);
 }
 
 // ---------------------------------------------------------------- upvote
@@ -245,6 +264,11 @@ export async function toggleUpvote(productId: string, on: boolean): Promise<{ ok
   if (!user) return { ok: false, error: "auth" };
 
   const supabase = await createClient();
+  if (on) {
+    // Makers can't vote for their own product (also enforced by RLS since migration 0034).
+    const { data: own } = await supabase.from("products").select("id").eq("id", productId).eq("maker_id", user.id).maybeSingle();
+    if (own) return { ok: false, error: "You can't upvote your own product." };
+  }
   const { error } = on
     ? await supabase.from("upvotes").insert({ user_id: user.id, product_id: productId })
     : await supabase.from("upvotes").delete().eq("user_id", user.id).eq("product_id", productId);

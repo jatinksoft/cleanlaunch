@@ -130,7 +130,7 @@ function Card({ i }: { i: Investor }) {
           {role.length > 0 && <small>{role.join(", ")}</small>}
         </div>
         <div className={styles.links}>
-          <a href={`https://www.linkedin.com/in/${i.linkedin}`} target="_blank" rel="noopener nofollow" aria-label={`${person} on LinkedIn`} title="LinkedIn"><Icon name="linkedin" size={15} /></a>
+          {i.linkedin && <a href={`https://www.linkedin.com/in/${i.linkedin}`} target="_blank" rel="noopener nofollow" aria-label={`${person} on LinkedIn`} title="LinkedIn"><Icon name="linkedin" size={15} /></a>}
           <a href={`https://${i.website}/`} target="_blank" rel="noopener nofollow" aria-label={`${i.name} website`} title={i.website}><Icon name="external" size={15} /></a>
         </div>
       </div>

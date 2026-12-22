@@ -97,12 +97,29 @@ async function checkSite(input: string): Promise<SiteReport> {
   items.push(item(SEARCH, "canonical", "Canonical link", canonical ? "pass" : "warn", canonical ? canonical.toString() : "No canonical link found.", "Add <link rel=\"canonical\"> so duplicate URLs count as one page."));
 
   const images = page.tags("img");
+  // alt="" marks decoration; it does not describe anything, so it is counted apart (bug #23).
   const noAlt = images.filter((i) => i.alt === undefined).length;
-  items.push(item(SEARCH, "alt", "Image descriptions", noAlt ? "warn" : "pass", images.length ? `${images.length - noAlt} of ${images.length} images have an alt attribute.` : "No images in the page's HTML.", "Describe each image in its alt text. Use alt=\"\" for decoration."));
+  const emptyAlt = images.filter((i) => i.alt !== undefined && !String(i.alt).trim()).length;
+  const described = images.length - noAlt - emptyAlt;
+  const altStatus: CheckStatus = noAlt || (images.length > 0 && described === 0) ? "warn" : "pass";
+  items.push(item(SEARCH, "alt", "Image descriptions", altStatus, images.length ? `${described} of ${images.length} images are described${emptyAlt ? `, ${emptyAlt} marked decorative (alt="")` : ""}${noAlt ? `, ${noAlt} have no alt` : ""}.` : "No images in the page's HTML.", "Describe each meaningful image in its alt text. Use alt=\"\" only for decoration."));
 
   items.push(item(SEARCH, "robots", "robots.txt", robots !== null ? "pass" : "warn", robots !== null ? "Found." : "Not found.", "Add a robots.txt file that links to your sitemap."));
   const hasSitemap = /^\s*sitemap\s*:/im.test(robots ?? "") || /<(urlset|sitemapindex)\b/i.test(sitemap ?? "");
-  items.push(item(SEARCH, "sitemap", "Sitemap", hasSitemap ? "pass" : "warn", hasSitemap ? "Found." : "No sitemap in robots.txt or at /sitemap.xml.", "Publish a sitemap.xml so new pages are found sooner."));
+  // Found is not enough: the addresses inside must be clean and must load (bug #22).
+  const locs = [...(sitemap ?? "").matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map((m) => m[1]);
+  const doubleSlash = locs.filter((l) => l.replace(/^https?:\/\//i, "").includes("//")).length;
+  const sample = locs.slice(0, 3);
+  const sampleBad = (await Promise.all(sample.map(async (l) => {
+    try {
+      const r = await safeFetch(l, { allowHttp: true, maxBytes: 1, timeoutMs: 5000, maxRedirects: 0 });
+      return r.status !== 200;
+    } catch {
+      return true;
+    }
+  }))).filter(Boolean).length;
+  const sitemapProblem = doubleSlash ? `${doubleSlash} of ${locs.length} addresses contain "//".` : sampleBad ? `${sampleBad} of the first ${sample.length} addresses don't load directly (error or redirect).` : "";
+  items.push(item(SEARCH, "sitemap", "Sitemap", !hasSitemap || sitemapProblem ? "warn" : "pass", !hasSitemap ? "No sitemap in robots.txt or at /sitemap.xml." : sitemapProblem || (locs.length ? `Found, ${locs.length} addresses; the first ones load.` : "Found."), sitemapProblem ? "List each page once with its exact final address: no double slashes, no redirects." : "Publish a sitemap.xml so new pages are found sooner."));
 
   const ogTitle = meta.get("og:title");
   const ogText = meta.get("og:description");

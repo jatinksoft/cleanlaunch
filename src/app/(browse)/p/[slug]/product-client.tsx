@@ -42,3 +42,21 @@ export function ViewBeacon({ productId, makerId }: { productId: string; makerId:
   }, [productId, skip]);
   return null;
 }
+
+/**
+ * Premium "Visit": a direct, crawlable link to the maker's site (the paid dofollow link). The click is counted
+ * with a beacon to /go/<slug>, which works in every browser (Firefox turns <a ping> off) and needs no redirect.
+ */
+export function VisitLink({ href, countUrl, rel, className, children }: { href: string; countUrl?: string; rel: string; className?: string; children: React.ReactNode }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel={rel}
+      className={className}
+      onClick={countUrl ? () => { try { navigator.sendBeacon(countUrl); } catch { /* counting must never block the visit */ } } : undefined}
+    >
+      {children}
+    </a>
+  );
+}

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { ListSkeleton } from "@/components/skeleton";
 import { notFound } from "next/navigation";
 import { getCategories } from "@/lib/products";
+import { getCategoriesWithCounts } from "@/lib/home";
 import { LaunchesView } from "../launches-view";
 
 /** One page per category, prebuilt (categories are a short admin-managed list). */
@@ -13,12 +14,19 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps<"/launches/[category]">): Promise<Metadata> {
   const { category } = await params;
-  const active = (await getCategories()).find((c) => c.slug === category);
+  // Counts decide noindex for empty categories; if they fail to load, fall back to the plain list (never
+  // turn a real category into "Not found" because of a passing database error).
+  const withCounts = await getCategoriesWithCounts().catch(() => null);
+  const active = withCounts
+    ? withCounts.find((c) => c.slug === category)
+    : (await getCategories()).map((c) => ({ ...c, count: -1 })).find((c) => c.slug === category);
   if (!active) return { title: "Not found", robots: { index: false } };
   return {
     title: `Best new ${active.name} tools`,
     description: `New ${active.name} products launched on Launchevo, ranked by the community.`,
     alternates: { canonical: `/launches/${active.slug}` },
+    // No live products yet: a thin page, kept out of search until it has some (it is also left out of the sitemap).
+    ...(active.count === 0 ? { robots: { index: false, follow: true } } : {}),
   };
 }
 

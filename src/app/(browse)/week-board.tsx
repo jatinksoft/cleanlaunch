@@ -47,7 +47,7 @@ export async function WeekBoard({ week: requested }: { week?: string }) {
     getPricing(),
   ]);
   const feedPlan = pricing.ads.feed;
-  const openSpots = isCurrent && board.length > 0 ? Array.from({ length: Math.max(0, 5 - board.length) }, (_, i) => board.length + i + 1) : [];
+  const openSpots = isCurrent ? Array.from({ length: Math.max(0, 5 - board.length) }, (_, i) => board.length + i + 1) : [];
   const adAfter = Math.min(3, board.length);
   const ends = weekEndsAt(week);
   // First paint of the countdown; it is cached with the board (≤1 min old) and goes live on hydration.
@@ -61,7 +61,7 @@ export async function WeekBoard({ week: requested }: { week?: string }) {
       <span className="ugc"><strong>{feedAd.name}</strong><small>{feedAd.tagline}</small></span>
       <span className={styles.promoTag}>Promoted <Icon name="external" size={11} /></span>
     </a>
-  ) : feedPlan.active ? (
+  ) : feedPlan.active && week >= now ? ( // never sell a slot on a week that has ended
     <Link href="/pricing#ads" className={styles.promo}>
       <span className={styles.promoIcon}><Icon name="megaphone" size={18} /></span>
       <span><strong>This slot is open</strong><small>Feature your product here for {formatMoney(feedPlan.price, CURRENCY)}/week</small></span>
@@ -91,11 +91,11 @@ export async function WeekBoard({ week: requested }: { week?: string }) {
           <h1>{isCurrent ? "The board is live" : `The ${weekLabel(week)} board`}</h1>
           <p className={styles.lede}>
             {weekDates(week)}
-            {isCurrent && <> · closes in <strong className={styles.clock}><Countdown to={ends} initial={closesIn} compact /></strong></>}
+            {isCurrent && <> · closes in <strong className={styles.clock}><Countdown to={ends} initial={closesIn} compact /></strong> <small title="The board closes Monday 00:00 UTC">(Mon 00:00 UTC · 5:30 AM IST)</small></>}
           </p>
           <dl className={styles.heroStats}>
             <div><dt>Launches</dt><dd>{board.length}</dd></div>
-            <div><dt>Upvotes</dt><dd>{pulse.votes.toLocaleString("en")}</dd></div>
+            <div><dt>{isCurrent ? "Upvotes this week" : "Upvotes that week"}</dt><dd>{pulse.votes.toLocaleString("en")}</dd></div>
             <div><dt>{isCurrent ? "Spots open" : "Top score"}</dt><dd>{isCurrent ? openSpots.length : (board[0]?.upvote_count ?? 0)}</dd></div>
           </dl>
           <div className={styles.heroCta}>

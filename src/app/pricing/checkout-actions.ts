@@ -62,7 +62,8 @@ export async function startCheckout(input: unknown): Promise<CheckoutSession> {
     if (!plan.active) return { ok: false, error: `${plan.name} bookings are paused right now.` };
     weeks = [...new Set(req.weeks)].sort();
     if (weeks.length > plan.maxWeeks) return { ok: false, error: `You can book up to ${plan.maxWeeks} weeks at a time.` };
-    if (weeks[0] < currentWeek()) return { ok: false, error: "You can't book a week that has already passed." };
+    // The current week has already started: selling all 7 days of it would overcharge (bug #46).
+    if (weeks[0] <= currentWeek()) return { ok: false, error: "Ads start on a Monday. Pick next week or later." };
     amount = adTotal(plan, weeks.length);
     description = `${plan.name} · ${weeks.length} week${weeks.length > 1 ? "s" : ""}`;
   }

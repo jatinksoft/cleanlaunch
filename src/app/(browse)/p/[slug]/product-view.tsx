@@ -20,8 +20,18 @@ import { CommentForm } from "@/app/p/[slug]/comment-form";
 import { TimeAgo } from "@/components/time-ago";
 import { GuestOnly, MemberOnly, OwnerOnly } from "@/components/viewer";
 import type { ProductPageData } from "@/lib/product-page";
-import { ReviewGate, ViewBeacon } from "./product-client";
+import { ReviewGate, ViewBeacon, VisitLink } from "./product-client";
 import styles from "@/app/p/[slug]/product.module.css";
+
+function withRef(url: string) {
+  try {
+    const u = new URL(url);
+    if (!u.searchParams.has("ref")) u.searchParams.set("ref", "launchevo");
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
 
 /**
  * The product page body. Pure function of cached, public data, so live pages prerender and ship
@@ -35,8 +45,13 @@ export function ProductView({ data, adminSlot }: { data: ProductPageData; adminS
   const siteUrl = env.NEXT_PUBLIC_SITE_URL;
   // Free listings link out with nofollow; Premium earns a followed link.
   const websiteRel = product.is_premium ? "noopener noreferrer" : "noopener noreferrer nofollow ugc";
-  // Live products go through /go/<slug> so outbound clicks are counted.
-  const websiteHref = product.status === "approved" ? `/go/${product.slug}` : product.website_url;
+  // Live free products go through /go/<slug> so outbound clicks are counted (robots.txt blocks /go/).
+  // Premium links straight to the site so search engines can follow the paid dofollow link; the
+  // click is still counted by a beacon to /go/<slug> (see VisitLink).
+  const live = product.status === "approved";
+  const direct = live && product.is_premium;
+  const websiteHref = direct ? withRef(product.website_url) : live ? `/go/${product.slug}` : product.website_url;
+  const websitePing = direct ? `/go/${product.slug}` : undefined;
 
   const badgeSnippet = `<a href="${siteUrl}/p/${product.slug}" target="_blank"><img src="${siteUrl}/badge/${product.slug}" alt="${product.name} on Launchevo" width="220" height="54" /></a>`;
   const jsonLd =
@@ -92,7 +107,7 @@ export function ProductView({ data, adminSlot }: { data: ProductPageData; adminS
 
       <div className={styles.toolbar}>
         <AskAi prompt={`What is ${product.name} (${siteUrl}/p/${product.slug})? Who is it for, what are its pros and cons, and what are good alternatives?`} />
-        <a href={websiteHref} target="_blank" rel={websiteRel} className="btn btn-primary btn-sm">Visit <Icon name="external" size={14} /></a>
+        <VisitLink href={websiteHref} countUrl={websitePing} rel={websiteRel} className="btn btn-primary btn-sm">Visit <Icon name="external" size={14} /></VisitLink>
       </div>
 
       {adminSlot}

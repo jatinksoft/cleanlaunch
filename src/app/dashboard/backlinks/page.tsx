@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ConfirmSubmit } from "@/components/confirm-submit";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { getDirectories } from "@/lib/directories-data";
@@ -157,7 +158,7 @@ export default async function BacklinksPage({ searchParams }: PageProps<"/dashbo
                 {c.link_type && <span className={styles.type} data-type={c.link_type}>{LINK_LABEL[c.link_type]}</span>}
                 <span className={styles.actions}>
                   <a href={c.listing_url} target="_blank" rel="noopener nofollow ugc" className={styles.open}>View listing <Icon name="external" size={12} /></a>
-                  <form action={removeCustomBacklink.bind(null, c.id)}><button type="submit" className={styles.remove} aria-label={`Remove ${c.site_name}`}><Icon name="x" size={14} /></button></form>
+                  <form action={removeCustomBacklink.bind(null, c.id)}><ConfirmSubmit className={styles.remove} label={`Remove ${c.site_name}`} message={`Remove ${c.site_name} from your backlinks?`}><Icon name="x" size={14} /></ConfirmSubmit></form>
                 </span>
               </li>
             ))}

@@ -3,7 +3,7 @@ import { WeekBoard } from "../week-board";
 
 export const metadata: Metadata = {
   title: "This week's launches",
-  description: "This week's live launch board: new products ranked by upvotes, refreshed as the votes come in.",
+  description: "This week's live launch board: Premium launches first, then new products ranked by upvotes, refreshed as the votes come in.",
   alternates: { canonical: "/week" },
 };
 

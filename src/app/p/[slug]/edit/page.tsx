@@ -31,6 +31,9 @@ export default async function EditProductPage({ params, searchParams }: PageProp
         {product.status === "rejected" && (
           <p className="muted">This product was not approved. Update it and save to send it back for review.</p>
         )}
+        {product.status === "approved" && product.maker_id === user.id && (
+          <p className="muted">Moving your listing to a different website (domain) sends it back for a quick review before it shows again. Other edits go live right away.</p>
+        )}
       </header>
       <SubmitForm
         categories={categories}

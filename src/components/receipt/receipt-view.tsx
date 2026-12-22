@@ -46,7 +46,7 @@ export async function ReceiptView({ raw, viewer, scope, back }: {
     if (o && o.status !== "pending" && o.status !== "failed") {
       r = {
         userId: o.user_id, email: o.contact_email,
-        number: `CL-D-${id.slice(0, 8).toUpperCase()}`,
+        number: `LV-D-${id.slice(0, 8).toUpperCase()}`,
         item: `Done-for-you submissions: ${o.plan_name}`,
         detail: `${planParts({ directory_count: o.directory_count, social_count: o.social_count ?? 0, backlink_count: o.backlink_count ?? 0 }).join(", ")} · delivered within ${o.delivery_days} days`,
         product: o.product_name, amount: o.amount_cents, currency: o.currency,
@@ -62,7 +62,7 @@ export async function ReceiptView({ raw, viewer, scope, back }: {
       const weeks = (p.weeks ?? []) as string[];
       r = {
         userId: p.user_id,
-        number: `CL-P-${id.slice(0, 8).toUpperCase()}`,
+        number: `LV-P-${id.slice(0, 8).toUpperCase()}`,
         item: p.kind === "premium" ? pricing.premium.name : pricing.ads[p.kind === "ad_feed" ? "feed" : "sidebar"].name,
         detail: weeks.length ? weeks.map((w) => weekLabel(w)).join(", ") : "",
         product: (p.product as { name: string } | null)?.name ?? "",

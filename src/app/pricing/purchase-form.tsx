@@ -127,6 +127,13 @@ export function PurchaseForm(props: Props) {
         </>
       )}
 
+      {props.mode === "ad" && picked.length > 0 && (
+        // The sum, shown before paying (bug #46): weeks × price, then the bundle discount if it applies.
+        <p className="muted" style={{ fontSize: "var(--text-sm)", margin: 0 }}>
+          {picked.length} × {formatMoney(plan.price, CURRENCY)} = {formatMoney(plan.price * picked.length, CURRENCY)}
+          {total < plan.price * picked.length && <> · {plan.bundle.percentOff}% off: −{formatMoney(plan.price * picked.length - total, CURRENCY)} · <strong>{formatMoney(total, CURRENCY)}</strong></>}
+        </p>
+      )}
       <button type="button" className="btn btn-primary btn-block" onClick={pay} disabled={disabled}>
         {busy ? "Opening secure checkout…" : product?.is_premium && props.mode === "premium" ? "Already Premium" : <>Pay {formatMoney(total, CURRENCY)}<Icon name="arrowRight" size={16} /></>}
       </button>

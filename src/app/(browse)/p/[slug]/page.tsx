@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: PageProps<"/p/[slug]">): Prom
   const { slug } = await params;
   const live = await getLiveProductPage(slug);
   // Unpublished pages are private (maker/admin only): never indexed, no details in metadata.
-  if (!live) return { title: "Product", robots: { index: false } };
+  if (!live) return { title: "Listing not available", robots: { index: false } };
   const { product } = live;
   const description = [product.tagline, product.problem].filter(Boolean).join(" ").slice(0, 160);
   return {

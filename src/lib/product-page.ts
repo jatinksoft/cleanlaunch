@@ -55,7 +55,11 @@ export async function getLiveProductPage(slug: string): Promise<ProductPageData 
   "use cache";
   cacheTag(productTag(slug), TAGS.board);
   cacheLife("board");
-  return load(publicDb, slug, true);
+  const data = await load(publicDb, slug, true);
+  // S5: the live page ships to everyone, so it carries only what it shows. The reviewer's note to the
+  // maker is for the maker (rendered on non-live pages only). IDs stay: they are random UUIDs that the
+  // client uses to show owner tools, and RLS guards every action behind them.
+  return data ? { ...data, product: { ...data.product, review_note: null } } : null;
 }
 
 /** Not live yet (pending, changes requested, awaiting a plan…): read through RLS, so only the maker and admins see it. */

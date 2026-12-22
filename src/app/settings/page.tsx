@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Icon } from "@/components/icon";
 import { SettingsForm } from "./settings-form";
+import { DeleteAccount } from "./delete-account";
 import { updateEmailPrefs } from "./actions";
 import shell from "@/components/console.module.css";
 import styles from "./settings.module.css";
@@ -99,6 +100,21 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
             <p className="muted" style={{ fontSize: "var(--text-sm)" }}>We&apos;ll email you a secure link to set a new password.</p>
             <Link href="/forgot-password" className="btn btn-ghost btn-sm"><Icon name="key" size={14} />Change password</Link>
           </div>
+          <div className={styles.row}>
+            <p className="muted" style={{ fontSize: "var(--text-sm)" }}>Download everything we store about you, as a JSON file.</p>
+            <a href="/settings/account-data" className="btn btn-ghost btn-sm" download><Icon name="box" size={14} />Download my data</a>
+          </div>
+        </section>
+
+        <section id="delete" className={`panel ${styles.card}`} style={{ scrollMarginTop: 96 }}>
+          <header className={styles.cardHead}>
+            <span className="icon-tile" data-tone="danger"><Icon name="trash" size={18} /></span>
+            <div>
+              <h2>Delete account</h2>
+              <p className="muted">Permanently remove your account and data.</p>
+            </div>
+          </header>
+          <DeleteAccount email={user.email ?? ""} />
         </section>
       </div>
     </>

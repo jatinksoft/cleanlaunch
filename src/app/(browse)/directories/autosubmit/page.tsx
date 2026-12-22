@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 };
 
 const STEPS: [string, string][] = [
-  ["Pick a package", "How many directories, and how fast."],
+  ["Pick your package", "How many directories, and how fast."],
   ["Send your brief", "Name, link, tagline and description, once."],
   ["We do it by hand", "Directories, social profiles and backlinks. Real people, no bots or spam."],
   ["Watch them land", "Live listings appear here and on your directory board."],
@@ -41,7 +41,7 @@ export default function AutosubmitPage() {
       </header>
 
       <section className={styles.section} aria-labelledby="order-title" id="order">
-        <h2 id="order-title">Choose a package</h2>
+        <h2 id="order-title">Packages</h2>
         <Suspense fallback={<div className={styles.loading} aria-hidden="true" />}>
           <Plans />
         </Suspense>

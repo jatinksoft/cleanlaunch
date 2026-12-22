@@ -7,6 +7,7 @@ import { PLATFORMS, PRICING_MODELS } from "@/lib/validation/product";
 import { Icon, type IconName } from "@/components/icon";
 import { ScreenshotPicker } from "@/components/screenshot-picker";
 import { autofillFromWebsite } from "./autofill-actions";
+import { clearDraft, loadDraft, saveDraft } from "./draft-actions";
 import styles from "./submit.module.css";
 
 const MAX_LOGO = 1024 * 1024;
@@ -99,8 +100,18 @@ export function SubmitForm({ categories, onSubmit = submitProduct, initial, scre
   const [filling, setFilling] = useState(false);
   const [fillMsg, setFillMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const logoInput = useRef<HTMLInputElement>(null);
+  // What the last "Fetch details" put in, so fetching a different site replaces it (bug #20)
+  // while anything the maker typed themselves is kept.
+  const autoFilled = useRef<{ url: string; values: Partial<Record<keyof Data, string>>; logo: boolean }>({ url: "", values: {}, logo: false });
   const fieldsets = useRef<(HTMLFieldSetElement | null)[]>([]);
-  const savedDraft = useSyncExternalStore(subscribe, readDraft, () => null);
+  const localDraft = useSyncExternalStore(subscribe, readDraft, () => null);
+  // The account copy (bug #17), for a draft started on another device. Newest of the two wins.
+  const [accountDraft, setAccountDraft] = useState<string | null>(null);
+  useEffect(() => {
+    if (isNew) loadDraft().then(setAccountDraft).catch(() => {});
+  }, [isNew]);
+  const draftAt = (d: string | null) => { try { return d ? Number(JSON.parse(d).at) || 0 : -1; } catch { return -1; } };
+  const savedDraft = draftAt(accountDraft) > draftAt(localDraft) ? accountDraft : localDraft;
 
   const [state, action, pending] = useActionState(async (prev: ActionState, formData: FormData) => {
     const result = await onSubmit(prev, formData);
@@ -117,7 +128,9 @@ export function SubmitForm({ categories, onSubmit = submitProduct, initial, scre
   useEffect(() => {
     if (!isNew) return;
     const t = setTimeout(() => localStorage.setItem(DRAFT_KEY, JSON.stringify({ at: Date.now(), data })), 600);
-    return () => clearTimeout(t);
+    // The account copy is saved less often, and only once there is something worth keeping.
+    const t2 = data.name || data.website_url ? setTimeout(() => { saveDraft(JSON.stringify(data)).catch(() => {}); }, 3000) : undefined;
+    return () => { clearTimeout(t); clearTimeout(t2); };
   }, [data, isNew]);
 
   useEffect(() => () => { if (preview?.startsWith("blob:")) URL.revokeObjectURL(preview); }, [preview]);
@@ -148,6 +161,7 @@ export function SubmitForm({ categories, onSubmit = submitProduct, initial, scre
   function onLogo(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     setLogoError(null);
+    autoFilled.current.logo = false; // the maker chose (or cleared) the logo: a later fetch must not replace it
     if (!file) return setPreview(initial?.logo_url ?? null);
     if (file.size > MAX_LOGO) {
       setLogoError("Logo must be 1 MB or smaller");
@@ -157,7 +171,7 @@ export function SubmitForm({ categories, onSubmit = submitProduct, initial, scre
     setPreview(URL.createObjectURL(file));
   }
 
-  /** Read the website and fill only the fields that are still empty (never overwrite the maker's text). */
+  /** Read the website and fill fields that are empty or still hold the previous fetch (never the maker's own text). */
   async function autofill() {
     setFillMsg(null);
     setFilling(true);
@@ -168,9 +182,16 @@ export function SubmitForm({ categories, onSubmit = submitProduct, initial, scre
     const { info } = r;
     const next = { ...data };
     const filled: string[] = [];
+    const prev = autoFilled.current;
+    const newSite = prev.url !== "" && prev.url !== data.website_url;
+    const values: Partial<Record<keyof Data, string>> = {};
     const put = (k: keyof Data, v: string | undefined, label: string) => {
-      if (v && !String(next[k]).trim()) {
+      const cur = String(next[k] ?? "").trim();
+      const fromLastFetch = newSite && prev.values[k] !== undefined && cur === prev.values[k];
+      if (fromLastFetch && !v) (next as Record<string, unknown>)[k] = ""; // old site's text, new site has none
+      if (v && (!cur || fromLastFetch)) {
         (next as Record<string, unknown>)[k] = v;
+        values[k] = v;
         filled.push(label);
       }
     };
@@ -183,7 +204,8 @@ export function SubmitForm({ categories, onSubmit = submitProduct, initial, scre
     setData(next);
 
     // Logo: the server returns it as a data: URL; put it in the file input like a normal pick.
-    if (r.logoDataUrl && !preview && logoInput.current) {
+    const logoFromLastFetch = newSite && prev.logo;
+    if (r.logoDataUrl && (!preview || logoFromLastFetch) && logoInput.current) {
       const [head, b64] = r.logoDataUrl.split(",");
       const type = head.slice(5, head.indexOf(";"));
       const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
@@ -194,6 +216,8 @@ export function SubmitForm({ categories, onSubmit = submitProduct, initial, scre
       setPreview(URL.createObjectURL(file));
       filled.push("logo");
     }
+    autoFilled.current = { url: data.website_url, values, logo: filled.includes("logo") || (prev.logo && !newSite) };
+    if (r.duplicate) return setFillMsg({ tone: "error", text: `${r.duplicate} Each website can be listed once.` });
     setFillMsg(
       filled.length
         ? { tone: "ok", text: `Filled ${filled.join(", ")} from your website. Review and edit anything you like.` }
@@ -223,7 +247,7 @@ export function SubmitForm({ categories, onSubmit = submitProduct, initial, scre
           return;
         }
         setUploadWait(false);
-        if (isNew) localStorage.removeItem(DRAFT_KEY);
+        if (isNew) localStorage.removeItem(DRAFT_KEY); // the account copy is cleared when the submission is saved
       }}
       noValidate={false}
     >
@@ -232,7 +256,7 @@ export function SubmitForm({ categories, onSubmit = submitProduct, initial, scre
           <Icon name="clock" size={16} />
           <span>You have an unfinished submission.</span>
           <button type="button" className="btn btn-primary btn-sm" onClick={restoreDraft}>Restore draft</button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => { localStorage.removeItem(DRAFT_KEY); setDraftDismissed(true); }}>Discard</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => { localStorage.removeItem(DRAFT_KEY); clearDraft().catch(() => {}); setDraftDismissed(true); }}>Discard</button>
         </div>
       )}
 
@@ -461,7 +485,7 @@ export function SubmitForm({ categories, onSubmit = submitProduct, initial, scre
               <div className={styles.previewRow}>
                 {preview ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={preview} alt="" className={styles.previewLogo} />
+                  <img src={preview} alt="Logo preview" className={styles.previewLogo} />
                 ) : (
                   <span className={styles.previewLogo}>{(data.name || "?").slice(0, 1).toUpperCase()}</span>
                 )}
@@ -507,7 +531,7 @@ export function SubmitForm({ categories, onSubmit = submitProduct, initial, scre
             {step > 0 ? (
               <button type="button" className="btn btn-ghost" onClick={() => go(step - 1)}><Icon name="arrowLeft" size={16} />Back</button>
             ) : (
-              <span className="muted">{isNew ? "Draft saves automatically" : "Edits to approved products go live right away."}</span>
+              <span className="muted">{isNew ? "Draft saves automatically" : "Most edits go live right away. A new website domain goes back to review."}</span>
             )}
             {step < STEPS.length - 1 ? (
               <button type="button" className="btn btn-primary" onClick={() => go(step + 1)}>Continue<Icon name="arrowRight" size={16} /></button>

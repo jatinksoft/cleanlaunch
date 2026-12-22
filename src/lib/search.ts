@@ -74,7 +74,10 @@ async function ranked<T>(term: string, select: string, limit: number): Promise<{
     if (res.error) return { data: [], error: res.error };
     if (res.data?.length) return { data: res.data as unknown as T[], error: null };
   }
-  return { data: [], error: null };
+  // Nothing found: try typos ("emial") and maker names ("shivaji"). Before migration 0033 this finds nothing.
+  const fuzzy = await publicDb.rpc("search_fuzzy", { q: term, lim: limit }).select(select);
+  if (fuzzy.error && fuzzy.error.code !== "PGRST202") console.error("[search.fuzzy]", fuzzy.error.code, fuzzy.error.message);
+  return { data: (fuzzy.data ?? []) as unknown as T[], error: null };
 }
 
 async function legacy<T>(term: string, select: string, limit: number) {

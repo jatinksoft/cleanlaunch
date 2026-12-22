@@ -27,6 +27,7 @@ export function UpvoteButton({ productId, count, upvoted: upvotedProp, isAuthed:
   const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
+  const [note, setNote] = useState<string | null>(null);
   // After a vote succeeds, the count prop is still the cached number until the board refreshes.
   // Keep our own result, tied to the count it was based on, so the button never jumps back:
   // as soon as the server sends a different count, that one wins.
@@ -54,6 +55,10 @@ export function UpvoteButton({ productId, count, upvoted: upvotedProp, isAuthed:
         viewerStore.setUpvoted(productId, next);
       }
       else if (res.error === "auth") router.push(`/login?next=${encodeURIComponent(pathname)}`);
+      else if (res.error) {
+        setNote(res.error);
+        window.setTimeout(() => setNote(null), 3500);
+      }
     });
   }
 
@@ -66,11 +71,14 @@ export function UpvoteButton({ productId, count, upvoted: upvotedProp, isAuthed:
       aria-pressed={optimistic.upvoted}
       aria-label={optimistic.upvoted ? `Remove upvote (${optimistic.count})` : `Upvote (${optimistic.count})`}
       disabled={pending || !known}
+      data-note={note ?? undefined}
+      title={note ?? undefined}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M12 4 4 14h5v6h6v-6h5z" />
       </svg>
       <span>{optimistic.count}</span>
+      {note && <span role="status" className={styles.note}>{note}</span>}
     </button>
   );
 }

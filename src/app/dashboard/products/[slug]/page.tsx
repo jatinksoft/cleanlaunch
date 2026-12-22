@@ -36,7 +36,9 @@ async function loadProduct(slug: string, userId: string) {
 
 export async function generateMetadata({ params }: PageProps<"/dashboard/products/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  return { title: slug };
+  // The name, not the slug ("visicardly-com"); RLS lets only the maker or an admin read a private listing.
+  const { data } = await (await createClient()).from("products").select("name").eq("slug", slug).maybeSingle();
+  return { title: data?.name ? `${data.name} · Workspace` : "Product workspace" };
 }
 
 type StepState = "done" | "now" | "stop" | "todo";
@@ -52,7 +54,8 @@ function journey(p: Product): { label: string; note: string; state: StepState }[
     { label: "Submitted", note: p.submitted_at ? timeAgo(p.submitted_at) : "Not yet" },
     { label: "In review", note: s === "pending" ? "Within 24 hours" : p.reviewed_at ? `Reviewed ${timeAgo(p.reviewed_at)}` : "" },
     { label: s === "rejected" ? "Rejected" : s === "changes_requested" ? "Needs a fix" : "Approved", note: s === "awaiting_plan" ? "Choose a plan" : "" },
-    { label: scheduled ? "Scheduled" : "Live", note: p.launch_date ?? "" },
+    // Same style as the other steps: "2 weeks ago", or the day it goes live.
+    { label: scheduled ? "Scheduled" : "Live", note: !p.launch_date ? "" : scheduled ? `On ${new Date(`${p.launch_date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}` : timeAgo(p.launch_date) },
   ];
   return steps.map((step, i) => ({
     ...step,
@@ -77,7 +80,7 @@ export default async function ProductWorkspace({ params }: PageProps<"/dashboard
     { href: `/p/${p.slug}/edit`, icon: "edit", title: p.status === "changes_requested" ? "Fix & resubmit" : "Edit listing", text: "Copy, links, screenshots" },
     ...(live ? [{ href: `/dashboard/analytics?product=${p.id}`, icon: "chart" as IconName, title: "Full analytics", text: "Impressions, views, clicks", tone: "#0ea5e9" }] : []),
     { href: `/pricing?product=${p.id}#premium`, icon: "sparkles", title: p.status === "awaiting_plan" ? "Choose a plan" : "Promote", text: "Premium spot or sidebar ads", tone: "#d97706" },
-    { href: "/directories", icon: "satellite", title: "Directory board", text: "Submit to 100+ sites yourself", tone: "#16a34a" },
+    { href: "/directories", icon: "satellite", title: "Directory board", text: "Submit to every directory on the board yourself", tone: "#16a34a" },
     { href: `/directories/autosubmit?product=${p.id}#order`, icon: "rocket", title: "We submit for you", text: "Done-for-you listings", tone: "#7c3aed" },
     { href: `/dashboard/backlinks?product=${p.slug}`, icon: "link", title: "Backlinks", text: "Every listing pointing back", tone: "#0d9488" },
     { href: "/investors", icon: "wallet", title: "Find investors", text: "252 first-check funds", tone: "#db2777" },

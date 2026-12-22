@@ -115,9 +115,11 @@ export async function checkListing(rawSlug: string, rawListing: string, rawSite:
   const siteHost = baseHost(site);
   if (!siteHost) return { error: "Add your website in the launch kit first" };
 
+  // The saved status loads while the page downloads; 6 s and 1 MB are plenty for a listing page (bug #39: checks took ~16 s).
+  const existingP = checklistStatus(supabase, user.id, dir.id);
   let body: string;
   try {
-    const res = await safeFetch(listing, { accept: "text/html", maxBytes: 2 * 1024 * 1024, timeoutMs: 8000, maxRedirects: 3 });
+    const res = await safeFetch(listing, { accept: "text/html", maxBytes: 1024 * 1024, timeoutMs: 6000, maxRedirects: 3 });
     if (!onDirectory(res.url.toString())) return { error: "The listing redirected off the directory's site." };
     if (res.status >= 400) return { found: false, message: `The page answered ${res.status}. Check the link.` };
     body = res.body.toString("utf8");
@@ -125,7 +127,7 @@ export async function checkListing(rawSlug: string, rawListing: string, rawSite:
     return { found: false, message: "We could not open that page. Check the link and try again." };
   }
 
-  const existing = await checklistStatus(supabase, user.id, dir.id);
+  const existing = await existingP;
   const found = new RegExp(`https?:\\/\\/(?:www\\.)?${escapeRe(siteHost)}(?=[\\/"'?#:\\s<]|$)`, "i").test(body);
   const { error } = await upsertSubmissions(supabase, [
     { user_id: user.id, directory_id: dir.id, status: found ? "live" : (existing ?? "submitted"), listing_url: listing, checked_at: new Date().toISOString() },

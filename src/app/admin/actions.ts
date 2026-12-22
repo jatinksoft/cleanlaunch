@@ -61,7 +61,7 @@ export async function reviewProduct(_prev: ReviewState, formData: FormData): Pro
 
   const supabase = await createClient();
   const [{ data: product }, { data: settings }] = await Promise.all([
-    supabase.from("products").select("id, slug, name, maker_id, status, submitted_at, is_premium").eq("id", input.id).maybeSingle(),
+    supabase.from("products").select("id, slug, name, maker_id, status, submitted_at, is_premium, launch_date").eq("id", input.id).maybeSingle(),
     // Authoritative (uncached) read: the listing policy decides whether approval publishes.
     input.decision === "approve" ? supabase.from("site_settings").select("require_plan").maybeSingle() : Promise.resolve({ data: null }),
   ]);
@@ -75,7 +75,15 @@ export async function reviewProduct(_prev: ReviewState, formData: FormData): Pro
   const productUrl = `/p/${product.slug}`;
   const editUrl = `/p/${product.slug}/edit`;
 
-  if (input.decision === "approve" && settings?.require_plan && !product.is_premium) {
+  // A live listing sent back for review after its website changed already launched: approving it again
+  // restores it as it was (same launch date, no plan step), so it can't be used to relaunch.
+  // launch_date is only ever set by an approval, so a pending product that has one was live (or scheduled) before.
+  const relisted = product.status === "pending" && !!product.launch_date;
+  if (input.decision === "approve" && relisted) {
+    update = { status: "approved", review_note: input.note || null, ...reviewed };
+    notification = { kind: "product_approved", title: `${product.name} is live again`, body: "We checked the new website. Your listing is back.", link: productUrl };
+    mail = { template: "team-edited", vars: { PRODUCT: product.name, PRODUCT_URL: productUrl }, key };
+  } else if (input.decision === "approve" && settings?.require_plan && !product.is_premium) {
     // Plan required: approved by a human, but hidden until the maker buys Premium (payment publishes it).
     const launch = input.launch_date && input.launch_date >= todayUTC() ? input.launch_date : todayUTC();
     const pricingUrl = `/pricing?product=${product.id}#premium`;
@@ -581,6 +589,11 @@ export async function saveDirectoryPlan(_prev: DirectoryPlanState, formData: For
   const { id, price, ...rest } = parsed.data;
   const row = { ...rest, price_cents: Math.round(price * 100) };
   const supabase = await createClient(); // RLS: admins only
+  // A package can't promise more directories than the board has (bug #41: "25" with 20 listed).
+  if (rest.is_active !== false && typeof rest.directory_count === "number" && rest.directory_count > 0) {
+    const { count: active } = await supabase.from("directories").select("id", { count: "exact", head: true }).eq("is_active", true);
+    if (active !== null && rest.directory_count > active) return { error: `Only ${active} directories are live. Lower the count to ${active} or add more directories first.` };
+  }
   const { error } = id
     ? await supabase.from("directory_plans").update(row).eq("id", id)
     : await supabase.from("directory_plans").insert(row);

@@ -5,7 +5,7 @@ export function MakerAvatar({ name, src, size = 40 }: { name: string | null | un
   const style = { width: size, height: size, borderRadius: "50%", flexShrink: 0 } as const;
   if (src) {
     // eslint-disable-next-line @next/next/no-img-element -- avatars come from any OAuth host
-    return <img src={src} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" style={{ ...style, objectFit: "cover" }} />;
+    return <img src={src} alt={name ? `${name}` : "Maker"} width={size} height={size} loading="lazy" referrerPolicy="no-referrer" style={{ ...style, objectFit: "cover" }} />;
   }
   return (
     <span aria-hidden="true" style={{ ...style, display: "grid", placeItems: "center", fontSize: size * 0.36, fontWeight: 800, background: "var(--brand)", color: "var(--brand-contrast, #fff)" }}>

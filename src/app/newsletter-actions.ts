@@ -8,6 +8,9 @@ import { signLink, unsubscribeUrl } from "@/lib/email";
 import { sendMail } from "@/lib/mailer";
 import { env } from "@/lib/env";
 import { hasServerEnv } from "@/lib/server-env";
+import { headers } from "next/headers";
+import { allowRequest, clientIp } from "@/lib/rate-limit";
+import { isDisposableEmail } from "@/lib/disposable-email";
 
 export type NewsletterState = { ok?: boolean; error?: string };
 
@@ -15,6 +18,10 @@ export async function subscribe(_prev: NewsletterState, formData: FormData): Pro
   if (formData.get("company")) return { ok: true }; // honeypot: bots fill hidden fields
   const email = z.email().max(254).safeParse(String(formData.get("email") ?? "").trim());
   if (!email.success) return { error: "Enter a valid email address." };
+  if (isDisposableEmail(email.data)) return { error: "Please use your real email address, not a temporary inbox." };
+  // Each signup sends an email: cap per IP so the form can't be used to spam inboxes.
+  const ip = clientIp(await headers());
+  if (!allowRequest(`newsletter:${ip}`, 5, 10 * 60_000)) return { error: "Too many tries. Please wait a few minutes." };
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("subscribe_newsletter", { p_email: email.data });

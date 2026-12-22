@@ -48,7 +48,7 @@ const PLAN_FAQ = ["Do I need a plan to launch?", "Submitting and review are free
 
 const FAQ_REST = [
   ["Is Premium a subscription?", "No. You pay once per product. The badge, priority placement and dofollow link never expire."],
-  ["How do weeks work for ads?", "Weeks run Monday to Sunday (UTC). Each placement has exactly one advertiser per week, so nobody competes with you in that slot."],
+  ["How do weeks work for ads?", "Weeks run Monday to Sunday, starting 00:00 UTC (5:30 AM IST). You can book from next week on. Each placement has exactly one advertiser per week, so nobody competes with you in that slot."],
   ["When does my upgrade go live?", "Instantly after payment. You'll get an email receipt and a notification."],
   ["Can I get a refund?", "If your ad week hasn't started yet, email us and we'll refund or move it. Premium is refundable within 7 days if your listing isn't approved."],
 ] as const;
@@ -125,7 +125,7 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
       </dl>
 
       <section aria-labelledby="tiers">
-        <p className={styles.step} data-tone="warm">Step 1 · Launch</p>
+        <p className={styles.step} data-tone="warm">First · Launch</p>
         <h2 id="tiers" className={styles.h2}>Pick your launch tier</h2>
         <p className="muted">Start free. Upgrade once per product whenever you want.</p>
 
@@ -216,7 +216,7 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
       </section>
 
       <section aria-labelledby="ads" id="ads">
-        <p className={styles.step} data-tone="cool">Step 2 · Scale reach</p>
+        <p className={styles.step} data-tone="cool">Then · Scale reach</p>
         <h2 id="ads" className={styles.h2}>Weekly ad placements</h2>
         <p className="muted">One exclusive advertiser per placement per week.{sharedBundle && ` ${sharedBundle.percentOff}% off when you book ${sharedBundle.minWeeks}+ weeks.`}</p>
 
@@ -251,7 +251,7 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
         <div className={styles.booking} id="book">
           <div>
             <h3>Book your ad weeks</h3>
-            <p className="muted">Pick a placement and the weeks you want. Booked weeks are greyed out. Your ad goes live automatically on Monday 00:00 UTC.</p>
+            <p className="muted">Pick a placement and the weeks you want. Booked weeks are greyed out. Your ad goes live automatically on Monday 00:00 UTC (5:30 AM IST) and runs until Sunday night.</p>
           </div>
           <Suspense fallback={<PurchaseSkeleton tall />}>
             <AdPurchase pricing={pricing} weeks={weekOptions} searchParams={searchParams} />

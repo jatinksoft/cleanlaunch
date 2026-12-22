@@ -5,11 +5,12 @@ import { after } from "next/server";
 import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hasServerEnv } from "@/lib/server-env";
-import { allowRequest } from "@/lib/rate-limit";
+import { allowRequest, clientIp } from "@/lib/rate-limit";
 import { sendMail } from "@/lib/mailer";
 import { REF_RE, confirmUrl, getWaitlistStatus, inviteUrl, launchLabel, newRefCode, statusPath } from "@/lib/waitlist";
 import { getSiteSettings } from "@/lib/site-settings";
 import { unsubscribeUrl } from "@/lib/email";
+import { isDisposableEmail } from "@/lib/disposable-email";
 
 export type JoinState = { ok?: boolean; error?: string; invite?: string };
 
@@ -21,11 +22,12 @@ export async function joinWaitlist(_prev: JoinState, formData: FormData): Promis
   if (formData.get("company")) return { ok: true }; // honeypot
   const email = z.email().max(254).safeParse(String(formData.get("email") ?? "").trim().toLowerCase());
   if (!email.success) return { error: "Enter a valid email address." };
+  if (isDisposableEmail(email.data)) return { error: "Please use your real email address, not a temporary inbox." };
   const refRaw = String(formData.get("ref") ?? "");
   const ref = REF_RE.test(refRaw) ? refRaw : null;
 
   const h = await headers();
-  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "unknown";
+  const ip = clientIp(h);
   if (!allowRequest(`waitlist:${ip}`, 5, 10 * 60_000)) return { error: "Too many tries. Please wait a few minutes." };
   if (!hasServerEnv("SUPABASE_SECRET_KEY")) return { error: "The waitlist isn't open yet. Please try again later." };
 

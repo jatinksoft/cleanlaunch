@@ -140,7 +140,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
           <dl className={styles.pulse}>
             <div><dt>Products</dt><dd>{stats.products}</dd></div>
             <div><dt>Members</dt><dd>{stats.members}</dd></div>
-            <div><dt>Upvotes</dt><dd>{stats.upvotes}</dd></div>
+            <div><dt>Upvotes, all time</dt><dd>{stats.upvotes}</dd></div>
           </dl>
         )}
 

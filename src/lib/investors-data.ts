@@ -265,7 +265,7 @@ const DATA: Record<Region, Row[]> = {
     ["All In Capital", "Seed VC", "India (Bengaluru)", "Pre-seed / Seed", "~$100K–$500K (est.)", "Generalist (Indian startups)", "S", "Kushal Bhagia, Founder", "kushalbhagia", "allincapital.vc"],
     ["Titan Capital", "Seed VC", "India (Delhi NCR)", "Pre-seed / Seed", "~$100K–$500K (est.)", "Generalist (Indian startups)", "S", "Ben Topor, Managing Partner & Founder", "ben-topor-97707a64", "titancapital.vc"],
     ["3one4 Capital", "Seed VC", "India (Bangalore)", "Seed / Early", "~$1M–$3M (est.)", "Consumer, SaaS, fintech, media, deeptech", "F", "Siddarth Pai, Founding Partner", "siddarthpai", "3one4capital.com"],
-    ["Ambition Capital", "Seed VC", "Bengaluru, India", "Seed / Series A", "~$500K–$2M (est.)", "AI, fintech, deep tech, consumer technology", "F", "Alex Bateman, Founder & Managing Partner", "alexbateman", "ambition.capital"],
+    ["Ambition Capital", "Seed VC", "Bengaluru, India", "Seed / Series A", "~$500K–$2M (est.)", "AI, fintech, deep tech, consumer technology", "F", "Shailesh Lakhani & Harshjit Sethi, Co-founders (ex-Peak XV)", "", "ambition.capital"],
     ["Better Capital", "Seed VC", "Santa Clara", "Seed – Series A", "$5K–$100K", AERO, "F", "Vaibhav Domkundwar, CEO & Founder", "better", "bettercapital.vc"],
     ["Boundless Ventures", "Pre-seed VC", "Mumbai, India", "Pre-seed / Seed", "~$100K–$500K (est.)", "AI-native only: consumer AI, AI infrastructure, agents…", "F", "Natasha Malpani, Founder & GP", "natasha-malpani-oswal", "boundlessvc.com"],
     ["India Quotient", "Pre-seed VC", "India (Mumbai / Bangalore)", "Pre-seed / Seed", "~$500K–$2M (est.)", "Consumer, fintech, Bharat/middle-class internet", "F", "Anand Lunia, Founding Partner", "anand-lunia-9816a53", "indiaquotient.in"],

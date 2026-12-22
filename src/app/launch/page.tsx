@@ -163,7 +163,7 @@ export default async function LaunchLandingPage() {
         {/* Example boarding pass: the seat number counts down as friends join. Decorative. */}
         <div className={styles.pass} aria-hidden="true">
           <div className={styles.passMain}>
-            <div className={styles.passHead}><span>Boarding pass</span><span>CL-1</span></div>
+            <div className={styles.passHead}><span>Boarding pass</span><span>LV-1</span></div>
             <small>Your seat</small>
             <strong className={styles.seatNo}>#</strong>
             <div className={styles.passMeta}>

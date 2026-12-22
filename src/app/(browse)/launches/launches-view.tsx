@@ -23,7 +23,7 @@ export async function LaunchesView({ category }: { category?: string }) {
         <div className={styles.intro}>
           <p className={styles.kicker}>{active ? `Category · ${active.name}` : "Launch archive · every mission"}</p>
           <h1>{active ? `${active.name} launches` : "All launches"}</h1>
-          <p className={styles.lede}>Fresh products from makers around the world, ranked by upvotes.</p>
+          <p className={styles.lede}>Fresh products from makers around the world. Premium launches first, then ranked by upvotes.</p>
           {products.length > 0 && <Mix products={products} filtered={Boolean(active)} />}
           <div className={styles.cta}>
             <Link href="/submit" className={styles.primary}>Launch yours</Link>

@@ -35,7 +35,7 @@ const GROUPS: { title: string; items: QA[] }[] = [
   {
     title: "Growth",
     items: [
-      qa("What is the done-for-you directory submission?", <>We submit your product to startup directories for you and track every listing. You choose the package and can remove any directory before paying. <Link href="/directories/autosubmit">See packages</Link>.</>, "We submit your product to startup directories for you and track every listing."),
+      qa("What is the done-for-you directory submission?", <>We submit your product to startup directories for you and track every listing. You see exactly which directories your package covers and can remove any of them before paying. <Link href="/directories/autosubmit">See packages</Link>.</>, "We submit your product to startup directories for you and track every listing."),
       qa("What is the Launchevo badge?", <>An embeddable &ldquo;Featured on Launchevo&rdquo; badge with your live upvote count. Find its code on your product page in the dashboard.</>, "An embeddable Featured on Launchevo badge with your live upvote count."),
       qa("Do you help with fundraising?", <>We keep a free list of <Link href="/investors">investors who back first-time founders</Link>, with check sizes, focus and who to contact.</>, "We keep a free list of investors who back first-time founders."),
     ],

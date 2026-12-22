@@ -27,3 +27,12 @@
 .md { width: 56px; height: 60px; font-size: var(--text-sm); }
 .lg { width: 72px; height: 76px; font-size: var(--text-lg); }
 .lg svg { width: 18px; height: 18px; }
+
+/* Why a vote didn't go through ("You can't upvote your own product."). */
+.btn { position: relative; }
+.note {
+  position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 5;
+  width: max-content; max-width: 220px; padding: 6px 10px; border-radius: 8px;
+  background: var(--text, #111); color: var(--bg, #fff); font-size: 12px; font-weight: 600; line-height: 1.3;
+  pointer-events: none;
+}

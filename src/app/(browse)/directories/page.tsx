@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { BrandIcon } from "@/components/brand-mark";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Icon } from "@/components/icon";
@@ -111,7 +112,7 @@ export default async function DirectoriesPage() {
       <Board directories={all} />
 
       <aside className={styles.home}>
-        <span aria-hidden="true">CL</span>
+        <span aria-hidden="true"><BrandIcon size={40} /></span>
         <div>
           <h2>Start here</h2>
           <p>Put your product on this week&apos;s Launchevo board first.</p>

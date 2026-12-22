@@ -16,7 +16,7 @@ export const generateStaticParams = () => TOOLS.map(({ slug }) => ({ slug }));
 export async function generateMetadata({ params }: PageProps<"/tools/[slug]">): Promise<Metadata> {
   const tool = getTool((await params).slug);
   if (!tool) return { title: "Not found", robots: { index: false } };
-  return { ...tool.seo, alternates: { canonical: `/tools/${tool.slug}` } };
+  return { ...tool.seo, alternates: { canonical: `/tools/${tool.slug}` }, openGraph: { type: "website", title: tool.seo.title, description: tool.seo.description, url: `/tools/${tool.slug}` } };
 }
 
 /** The param is read inside <Suspense>, like the category pages: one prefetched shell serves every tool. */

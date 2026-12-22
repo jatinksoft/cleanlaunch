@@ -68,7 +68,7 @@ export function Board({ directories }: { directories: Directory[] }) {
         <h2 id="board-title"><Icon name="satellite" size={18} />Departures</h2>
         <dl className={styles.tally}>
           <div><dt>Flights</dt><dd>{total}</dd></div>
-          <div><dt>Submitted</dt><dd>{submitted}</dd></div>
+          <div><dt>Submitted</dt><dd>{submitted - live}</dd></div>{/* each directory counted once: waiting here, or landed */}
           <div><dt>Landed</dt><dd>{live}</dd></div>
         </dl>
         <div

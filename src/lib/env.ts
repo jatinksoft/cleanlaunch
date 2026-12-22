@@ -8,7 +8,8 @@ import { z } from "zod";
 const publicSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.url(),
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(20),
-  NEXT_PUBLIC_SITE_URL: z.url().default("http://localhost:3000"),
+  // No trailing slash: every link is built as `${site}/path`, and "https://x.com/" would give "//path".
+  NEXT_PUBLIC_SITE_URL: z.url().default("http://localhost:3000").transform((u) => u.replace(/\/+$/, "")),
 });
 
 export const env = publicSchema.parse({

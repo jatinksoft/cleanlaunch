@@ -22,3 +22,11 @@ export function allowRequest(key: string, limit: number, windowMs: number): bool
   windows.set(key, { count: 1, resetAt: now + windowMs });
   return true;
 }
+
+/**
+ * The caller's IP for rate limits. On Vercel both headers are set by the platform (a client can't spoof
+ * them); x-real-ip first, then the first x-forwarded-for hop.
+ */
+export function clientIp(h: Headers): string {
+  return h.get("x-real-ip")?.trim() || h.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+}

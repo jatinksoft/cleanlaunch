@@ -1,12 +1,13 @@
 import type { MetadataRoute } from "next";
-import { getAllApprovedSlugs, getCategories } from "@/lib/products";
+import { getAllApprovedSlugs } from "@/lib/products";
+import { getCategoriesWithCounts } from "@/lib/home";
 import { TOOLS } from "@/lib/tools/registry";
 import { createClient } from "@/lib/supabase/server";
 
-const base = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+const base = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/+$/, "");
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [products, makers, categories] = await Promise.all([getAllApprovedSlugs().catch(() => []), getMakerUsernames(), getCategories().catch(() => [])]);
+  const [products, makers, categories] = await Promise.all([getAllApprovedSlugs().catch(() => []), getMakerUsernames(), getCategoriesWithCounts().catch(() => [])]);
   return [
     { url: `${base}/`, changeFrequency: "daily", priority: 1 },
     { url: `${base}/week`, changeFrequency: "hourly", priority: 0.9 },
@@ -22,7 +23,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/privacy`, changeFrequency: "yearly", priority: 0.2 },
     { url: `${base}/directories/autosubmit`, changeFrequency: "monthly", priority: 0.5 },
     ...TOOLS.map((t) => ({ url: `${base}/tools/${t.slug}`, changeFrequency: "monthly" as const, priority: 0.6 })),
-    ...categories.map((c) => ({ url: `${base}/launches/${c.slug}`, changeFrequency: "daily" as const, priority: 0.7 })),
+    // Only categories with live products: an empty listing page is thin content.
+    ...categories.filter((c) => c.count > 0).map((c) => ({ url: `${base}/launches/${c.slug}`, changeFrequency: "daily" as const, priority: 0.7 })),
     ...products.map((p) => ({
       url: `${base}/p/${p.slug}`,
       lastModified: p.updated_at,

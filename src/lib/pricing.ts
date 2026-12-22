@@ -89,7 +89,8 @@ export const DEFAULT_PRICING: Pricing = {
 export function adTotal(plan: AdPlan, weeks: number): number {
   const base = plan.price * weeks;
   const { minWeeks, percentOff } = plan.bundle;
-  return percentOff > 0 && weeks >= minWeeks ? Math.round((base * (100 - percentOff)) / 100) : base;
+  // Discounted totals round to whole rupees: "₹3,197", never "₹3,196.80" (bug #46).
+  return percentOff > 0 && weeks >= minWeeks ? Math.round((base * (100 - percentOff)) / 10000) * 100 : base;
 }
 
 /** True when the plan offers a reachable multi-week discount. */

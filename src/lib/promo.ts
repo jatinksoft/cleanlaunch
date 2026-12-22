@@ -89,7 +89,8 @@ export async function getAdWeekOptions() {
   "use cache";
   cacheTag(TAGS.ads);
   cacheLife("board");
-  const weeks = Array.from({ length: 8 }, (_, i) => shiftWeek(currentWeek(), i));
+  // From next week: the current one has already started (ads run Monday to Sunday).
+  const weeks = Array.from({ length: 8 }, (_, i) => shiftWeek(currentWeek(), i + 1));
   const { data } = await publicDb.from("ad_slots").select("iso_week, placement").in("iso_week", weeks);
   const taken = new Set((data ?? []).map((r) => `${r.placement}:${r.iso_week}`));
   return weeks.map((w) => ({

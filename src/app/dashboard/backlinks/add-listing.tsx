@@ -52,11 +52,11 @@ export function AddListing({ directories, products, productId }: {
           <input className="input" name="url" type="url" required pattern="https://.*" maxLength={500} placeholder="https://…" />
         </label>
         {other && (
-          <label className={styles.check}><input type="checkbox" name="dofollow" />It&apos;s a dofollow link</label>
+          <p className={styles.check}>We open the page and check it links to your site. Dofollow or nofollow is read from the link itself.</p>
         )}
         <button type="submit" className="btn btn-primary btn-sm" disabled={pending || !choice}>{pending ? "Saving…" : "Add listing"}</button>
         {state.error && <p className={styles.error} role="alert">{state.error}</p>}
-        {state.ok && <p className={styles.saved} role="status">Added. It counts as live.</p>}
+        {state.ok && <p className={styles.saved} role="status">Added as live.</p>}
       </form>
     </details>
   );
