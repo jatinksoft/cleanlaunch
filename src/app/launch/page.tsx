@@ -9,6 +9,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Countdown } from "./countdown";
 import { JoinNotice, WaitlistForm } from "./waitlist-form";
 import { Parallax } from "./parallax";
+import { EmailJump } from "./email-jump";
 import styles from "./launch.module.css";
 
 export const metadata: Metadata = {
@@ -52,6 +53,7 @@ export default async function LaunchLandingPage() {
     <div className={styles.page} data-prelaunch>
       <section className={styles.hero} aria-labelledby="lp-title" data-hero>
         <Parallax />
+        <EmailJump />
         <DaySky />
         <Earth />
         <span className={styles.shooting} aria-hidden="true"><i /><i /><i /></span>
