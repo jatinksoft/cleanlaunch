@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import { PrelaunchChrome } from "./prelaunch-chrome";
 import styles from "./info-page.module.css";
 
 export type InfoSection = { id: string; title: string; body: ReactNode };
@@ -56,6 +57,8 @@ export function InfoPage({
           </div>
         </div>
       )}
+
+      <Suspense fallback={null}><PrelaunchChrome /></Suspense>
     </div>
   );
 }
