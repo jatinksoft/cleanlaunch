@@ -3,10 +3,24 @@ import { getAllApprovedSlugs } from "@/lib/products";
 import { getCategoriesWithCounts } from "@/lib/home";
 import { TOOLS } from "@/lib/tools/registry";
 import { createClient } from "@/lib/supabase/server";
+import { isPrelaunch } from "@/lib/prelaunch-gate";
 
 const base = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/+$/, "");
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const supabase = await createClient(); // request data first, so the prelaunch check may read the clock
+  // Before launch every other page redirects to /launch: list only pages that really open (no "page with redirect").
+  if (await isPrelaunch()) {
+    void supabase;
+    return [
+      { url: `${base}/launch`, changeFrequency: "daily", priority: 1 },
+      { url: `${base}/about`, changeFrequency: "monthly", priority: 0.5 },
+      { url: `${base}/faq`, changeFrequency: "monthly", priority: 0.5 },
+      { url: `${base}/contact`, changeFrequency: "yearly", priority: 0.3 },
+      { url: `${base}/terms`, changeFrequency: "yearly", priority: 0.2 },
+      { url: `${base}/privacy`, changeFrequency: "yearly", priority: 0.2 },
+    ];
+  }
   const [products, makers, categories] = await Promise.all([getAllApprovedSlugs().catch(() => []), getMakerUsernames(), getCategoriesWithCounts().catch(() => [])]);
   return [
     { url: `${base}/`, changeFrequency: "daily", priority: 1 },
