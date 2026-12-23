@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageOpenGraph } from "@/lib/seo";
 import Link from "next/link";
 import { InfoPage } from "@/components/info-page";
 
@@ -6,6 +7,7 @@ export const metadata: Metadata = {
   title: "Privacy Policy",
   description: "What data Launchevo collects, why, who processes it and how to have it deleted.",
   alternates: { canonical: "/privacy" },
+  openGraph: pageOpenGraph("/privacy"),
 };
 
 // Written from what the code actually stores and which services it uses. Have it reviewed before relying on it.

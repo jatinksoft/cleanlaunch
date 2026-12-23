@@ -31,6 +31,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* Apply the saved theme before first paint (no light/dark flash). */}
         <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}` }} />
         {/* Warm up the connection to image storage before the first logo/screenshot request. */}
+        {/* Agentic Resource Discovery: machine-readable resources for AI agents. */}
+        <link rel="ard" href="/.well-known/ard.json" type="application/json" />
         {process.env.NEXT_PUBLIC_SUPABASE_URL && <link rel="preconnect" href={process.env.NEXT_PUBLIC_SUPABASE_URL} crossOrigin="" />}
       </head>
       <body>

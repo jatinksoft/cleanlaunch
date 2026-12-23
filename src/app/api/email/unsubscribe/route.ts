@@ -2,13 +2,19 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyLink } from "@/lib/email";
 
-const KINDS = ["activity", "newsletter", "waitlist"] as const;
+const KINDS = ["activity", "newsletter", "waitlist", "campaign"] as const;
 type Kind = (typeof KINDS)[number];
 
 /** Apply an unsubscribe. Returns false for a bad / forged link. */
 async function apply(kind: Kind, subject: string, token: string) {
   if (!verifyLink(`unsub-${kind}`, subject, token)) return false;
   const admin = createAdminClient();
+  if (kind === "campaign") {
+    // Campaign mail: one suppression list for every future campaign, whatever list the address came from.
+    const { error } = await admin.from("email_suppressions").upsert({ email: subject.toLowerCase(), reason: "unsubscribe" }, { onConflict: "email", ignoreDuplicates: true });
+    if (error) console.error("[unsubscribe] campaign", error.code, error.message);
+    return !error;
+  }
   const now = new Date().toISOString();
   const { error } =
     kind === "activity"

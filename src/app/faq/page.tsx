@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageOpenGraph } from "@/lib/seo";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { InfoPage } from "@/components/info-page";
@@ -9,6 +10,7 @@ export const metadata: Metadata = {
   title: "FAQ",
   description: "Answers about launching on Launchevo: how the weekly board works, what it costs, premium listings, directory submissions, badges and your account.",
   alternates: { canonical: "/faq" },
+  openGraph: pageOpenGraph("/faq"),
 };
 
 type QA = { q: string; a: ReactNode; text: string };

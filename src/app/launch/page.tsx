@@ -1,6 +1,7 @@
 import { Logo } from "@/components/brand-mark";
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { pageOpenGraph } from "@/lib/seo";
 import Link from "next/link";
 import { getSiteSettings } from "@/lib/site-settings";
 import { DaySky } from "@/components/day-sky";
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
   title: { absolute: "Launchevo is coming: join the waitlist" },
   description: "A weekly launchpad for new software. Launch free, reach early adopters and get found on Google and in AI answers. Join the waitlist and get early access.",
   alternates: { canonical: "/launch" },
-  openGraph: { title: "Launchevo is coming", description: "Join the waitlist for the weekly launchpad for makers." },
+  openGraph: pageOpenGraph("/launch", { title: "Launchevo is coming", description: "Join the waitlist for the weekly launchpad for makers." }),
 };
 
 const BRIEF: [IconName, string, string][] = [

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageOpenGraph } from "@/lib/seo";
 import Link from "next/link";
 import { Icon } from "@/components/icon";
 import { InfoPage } from "@/components/info-page";
@@ -8,6 +9,7 @@ export const metadata: Metadata = {
   title: "Contact",
   description: "Get in touch with the Launchevo team about your launch, a payment, partnerships or your account.",
   alternates: { canonical: "/contact" },
+  openGraph: pageOpenGraph("/contact"),
 };
 
 /** The inbox is configured per deployment (SUPPORT_EMAIL, also the reply-to of our emails). */

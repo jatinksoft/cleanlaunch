@@ -10,6 +10,7 @@ const LABEL: Record<string, string> = {
   activity: "activity emails (comments, awards and launch tips)",
   newsletter: "the weekly Launchevo newsletter",
   waitlist: "Launchevo launch updates (waitlist)",
+  campaign: "Launchevo announcements and campaigns",
 };
 
 export default async function UnsubscribePage({ searchParams }: PageProps<"/unsubscribe">) {

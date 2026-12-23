@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageOpenGraph } from "@/lib/seo";
 import Link from "next/link";
 import { Icon } from "@/components/icon";
 import { InfoPage } from "@/components/info-page";
@@ -8,6 +9,7 @@ export const metadata: Metadata = {
   title: "About",
   description: "Launchevo is the startup launch and growth platform: launch your product, then keep improving, growing and getting discovered long after launch day.",
   alternates: { canonical: "/about" },
+  openGraph: pageOpenGraph("/about"),
 };
 
 const PILLARS = [

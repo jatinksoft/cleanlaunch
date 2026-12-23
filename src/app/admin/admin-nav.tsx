@@ -22,6 +22,7 @@ const ITEMS = [
     ],
   },
   { href: "/admin/email", label: "Email", icon: "mail" },
+  { href: "/admin/campaigns", label: "Campaigns", icon: "megaphone" },
   { href: "/admin/waitlist", label: "Waitlist", icon: "rocket" },
   { href: "/admin/users", label: "Users", icon: "users" },
   { href: "/admin/activity", label: "Activity log", icon: "activity" },

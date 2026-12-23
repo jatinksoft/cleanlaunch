@@ -18,6 +18,23 @@ export type TemplateDef = { name: string; category: EmailCategory; subject: stri
 
 const btn = (label: string, v: string): Block => ({ button: { label, href: `{{{${v}}}}` } }); // → {{{V}}}
 
+
+/** Dark starry banner that opens a campaign email (email-safe: tables, inline styles, solid colour fallback). */
+const hero = (kicker: string, title: string, icon: string) =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px;border-radius:16px;background:#120d2a;background-image:radial-gradient(circle at 14% 28%,#ffffff 0 1px,transparent 2px),radial-gradient(circle at 70% 16%,#ffffff 0 1px,transparent 2px),radial-gradient(circle at 88% 70%,#c4b5fd 0 1px,transparent 2px),radial-gradient(circle at 38% 80%,#ffffff 0 1px,transparent 2px),linear-gradient(150deg,#2a1a6e 0%,#120d2a 55%,#3b1460 100%)"><tr><td style="padding:26px 24px;color:#ffffff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif"><div style="font-size:30px;line-height:1">${icon}</div><div style="margin-top:12px;font:600 11px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:#a78bfa">${kicker}</div><div style="margin-top:6px;font-size:26px;font-weight:800;line-height:1.2;letter-spacing:-.01em">${title}</div></td></tr></table>`;
+
+/** Three small cards in a row: [icon, title, line]. */
+const perks = (items: [string, string, string][]) =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px"><tr>${items
+    .map(([i, t, d]) => `<td width="33%" valign="top" style="padding:4px"><div style="padding:14px 12px;border:1px solid #ece9fe;border-radius:12px;background:#faf9ff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif"><div style="font-size:20px">${i}</div><div style="margin-top:6px;font-size:14px;font-weight:700;color:#1c1917">${t}</div><div style="margin-top:2px;font-size:12px;line-height:1.4;color:#57534e">${d}</div></div></td>`)
+    .join("")}</tr></table>`;
+
+/** Numbered rows with a purple badge: [title, line]. */
+const steps = (items: [string, string][]) =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px">${items
+    .map(([t, d], n) => `<tr><td width="40" valign="top" style="padding:8px 0"><div style="width:28px;height:28px;border-radius:50%;background:#5b3df5;color:#fff;font:800 13px/28px system-ui,sans-serif;text-align:center">${n + 1}</div></td><td valign="top" style="padding:8px 0;border-bottom:1px solid #f0efed;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif"><div style="font-size:15px;font-weight:700;color:#1c1917;line-height:1.4">${t}</div>${d ? `<div style="font-size:13px;color:#57534e;line-height:1.5">${d}</div>` : ""}</td></tr>`)
+    .join("")}</table>`;
+
 export const TEMPLATES = {
   // ------------------------------------------------------------------ account & security
   "auth-signup": {
@@ -279,7 +296,7 @@ export const TEMPLATES = {
     ],
   },
   "receipt-directory": {
-    name: "Payments · Directory submission receipt", category: "transactional",
+    name: "Payments · Directory receipt", category: "transactional",
     subject: "Receipt: {{{PLAN}}} for {{{PRODUCT}}}", heading: "Thanks! We'll take it from here",
     blocks: [
       { p: "We received {{{PRICE}}} for {{{PLAN}}}: we'll handle {{{COUNT}}} for {{{PRODUCT}}} within {{{DAYS}}} days." },
@@ -372,6 +389,53 @@ export const TEMPLATES = {
       { list: ["Launch your product and reach early adopters", "Collect upvotes, reviews and real feedback", "Get found on Google and in AI answers"] },
       btn("Open Launchevo", "OPEN_URL"),
       { small: "Thanks for waiting with us. You were part of the countdown." },
+    ],
+  },
+
+  // ------------------------------------------------------------------ campaigns (/admin/campaigns)
+  // Same layout as every other Launchevo email. Fill the variables per campaign in the campaign form.
+  "campaign-announcement": {
+    name: "Campaign · Announcement", category: "newsletter",
+    subject: "{{{SUBJECT}}}", heading: "",
+    blocks: [
+      { html: hero("Big news", "{{{HEADLINE}}}", "&#128227;") },
+      { p: "{{{MESSAGE}}}" },
+      { html: perks([["&#128640;", "Launch free", "A spot on the weekly board"], ["&#128172;", "Real feedback", "Upvotes and reviews"], ["&#128269;", "Get found", "On Google and in AI answers"]]) },
+      { button: { label: "{{{BUTTON_LABEL}}}", href: "{{{BUTTON_URL}}}" } },
+      { small: "You're getting this because you signed up for Launchevo updates." },
+    ],
+  },
+  "campaign-launch-invite": {
+    name: "Campaign · Launch invite", category: "newsletter",
+    subject: "Your launch slot on Launchevo is open", heading: "",
+    blocks: [
+      { html: hero("T-1 &middot; Ready for launch", "Your launch slot is open", "&#128640;") },
+      { p: "{{{MESSAGE}}}" },
+      { html: steps([["Submit", "Add your product in about two minutes."], ["Collect upvotes", "Your launch runs on the board all week."], ["Get found", "A permanent page that Google and AI tools can read."]]) },
+      btn("Launch my product", "LAUNCH_URL"),
+      { small: "Each board runs Monday to Sunday. The earlier you launch, the longer you collect upvotes." },
+    ],
+  },
+  "campaign-whats-new": {
+    name: "Campaign · What's new", category: "newsletter",
+    subject: "{{{SUBJECT}}}", heading: "",
+    blocks: [
+      { html: hero("What&#39;s new", "Fresh on Launchevo", "&#10024;") },
+      { p: "{{{INTRO}}}" },
+      { html: steps([["{{{UPDATE_1}}}", ""], ["{{{UPDATE_2}}}", ""], ["{{{UPDATE_3}}}", ""]]) },
+      btn("See what's new", "OPEN_URL"),
+      { small: "Have an idea for us? Just reply to this email." },
+    ],
+  },
+  "campaign-offer": {
+    name: "Campaign · Offer", category: "newsletter",
+    subject: "{{{SUBJECT}}}", heading: "",
+    blocks: [
+      { html: hero("Limited offer", "{{{OFFER}}}", "&#127873;") },
+      { p: "{{{MESSAGE}}}" },
+      { html: '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px"><tr><td align="center" style="padding:18px;border:2px dashed #5b3df5;border-radius:14px;background:#f5f3ff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif"><div style="font:600 11px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:#7c6af0">Your code</div><div style="margin-top:6px;font:800 26px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:#1c1917">{{{CODE}}}</div><div style="margin-top:6px;font-size:13px;color:#57534e">Ends {{{ENDS}}}</div></td></tr></table>' },
+      { button: { label: "{{{BUTTON_LABEL}}}", href: "{{{BUTTON_URL}}}" } },
+      { small: "Enter the code at checkout. One use per account." },
     ],
   },
 

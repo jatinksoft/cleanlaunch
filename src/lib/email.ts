@@ -89,6 +89,16 @@ function footerText(o: { category?: EmailCategory; unsubscribeUrl?: string }) {
 }
 
 /** Tiny, client-safe email layout. All text is escaped; links must be https or site-relative. */
+/**
+ * Inbox preview text: the first paragraph, cut to 140 characters. Never cut inside a {{{VARIABLE}}}
+ * (templates hosted in Resend are rejected as "broken variable syntax"); drop the partial one instead.
+ */
+function preheader(text: string) {
+  let s = text.slice(0, 140);
+  if (s.lastIndexOf("{{{") > s.lastIndexOf("}}}")) s = s.slice(0, s.lastIndexOf("{{{"));
+  return s.trimEnd();
+}
+
 export function emailLayout(heading: string, blocks: Block[], o: LayoutOptions = {}) {
   const site = o.site ?? env.NEXT_PUBLIC_SITE_URL;
   const siteLabel = o.siteLabel ?? site.replace(/^https?:\/\//, "");
@@ -106,13 +116,13 @@ export function emailLayout(heading: string, blocks: Block[], o: LayoutOptions =
     .join("");
   const unsub = o.unsubscribeUrl ? ` · <a href="${esc(o.unsubscribeUrl)}" style="color:#78716c">Unsubscribe</a>` : "";
   const prefs = o.category === "activity" ? ` · <a href="${esc(site)}/settings#email" style="color:#78716c">Email settings</a>` : "";
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(heading)}</title></head>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(heading || "Launchevo")}</title></head>
 <body style="margin:0;background:#fafaf9;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1c1917">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(firstP.slice(0, 140))}</div>
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(preheader(firstP))}</div>
 <div style="max-width:560px;margin:0 auto;padding:32px 20px">
 <p style="margin:0 0 24px"><a href="${esc(site)}" style="display:inline-block;text-decoration:none;color:#1c1917;font-weight:900;font-size:19px;letter-spacing:-0.02em;line-height:28px"><img src="${esc(site)}/apple-icon.png" width="28" height="28" alt="" style="display:inline-block;vertical-align:middle;border:0;border-radius:7px;margin-right:8px">Launch<span style="color:#5b3df5">evo</span></a></p>
 <div style="background:#fff;border:1px solid #e7e5e4;border-radius:16px;padding:28px">
-<h1 style="margin:0 0 16px;font-size:22px;line-height:1.3">${esc(heading)}</h1>${body}</div>
+${heading ? `<h1 style="margin:0 0 16px;font-size:22px;line-height:1.3">${esc(heading)}</h1>` : ""}${body}</div>
 <p style="margin:20px 0 0;font-size:12px;line-height:1.6;color:#78716c">${esc(footerText(o))}<br><a href="${esc(site)}" style="color:#78716c">${esc(siteLabel)}</a>${prefs}${unsub}</p>
 </div></body></html>`;
 }
@@ -152,7 +162,7 @@ export function verifyLink(purpose: string, subject: string, token: string) {
 }
 
 /** One-click unsubscribe URL for a user's activity emails or a newsletter address. */
-export function unsubscribeUrl(kind: "activity" | "newsletter" | "waitlist", subject: string) {
+export function unsubscribeUrl(kind: "activity" | "newsletter" | "waitlist" | "campaign", subject: string) {
   const q = new URLSearchParams({ k: kind, s: subject, t: signLink(`unsub-${kind}`, subject) });
   return `${env.NEXT_PUBLIC_SITE_URL}/api/email/unsubscribe?${q}`;
 }

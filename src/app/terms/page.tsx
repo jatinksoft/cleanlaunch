@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageOpenGraph } from "@/lib/seo";
 import Link from "next/link";
 import { InfoPage } from "@/components/info-page";
 
@@ -6,6 +7,7 @@ export const metadata: Metadata = {
   title: "Terms of Service",
   description: "The rules for using Launchevo: accounts, listings, payments, content and liability.",
   alternates: { canonical: "/terms" },
+  openGraph: pageOpenGraph("/terms"),
 };
 
 // Plain-language terms written from how the product works. Have them reviewed by a lawyer before relying on them.
