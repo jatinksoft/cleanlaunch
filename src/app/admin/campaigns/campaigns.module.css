@@ -86,7 +86,7 @@
 .mailBody h3 { font-size: 18px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
 .mailBody p { font-size: 13px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; color: #3d3a4f; }
 .mailBody em { color: #9a97ad; font-style: normal; }
-.mailBtn { justify-self: start; padding: 9px 16px; border-radius: 9px; background: #5b3df5; color: #fff; font-size: 13px; font-weight: 700; }
+.mailBtn { justify-self: stretch; text-align: center; padding: 11px 16px; border-radius: 10px; background-image: linear-gradient(135deg, #7b5cff, #5b3df5 55%, #4a2bc9); background-color: #5b3df5; color: #fff; font-size: 13px; font-weight: 700; }
 .mailFoot { justify-self: center; margin-top: 6px; color: #9a97ad; font-size: 11px; }
 
 /* ---------- review */
@@ -120,11 +120,11 @@
 .mailSubject em { font-style: normal; color: var(--text-muted); font-weight: 600; }
 .pair { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
 
-.mailHero { display: grid; gap: 4px; padding: 16px; border-radius: 12px; color: #fff; background: radial-gradient(circle at 80% 20%, #fff 0 1px, transparent 2px), linear-gradient(150deg, #2a1a6e, #120d2a 55%, #3b1460); }
-.mailHero span { font-size: 20px; line-height: 1; }
-.mailHero small { font: 600 9px var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: #a78bfa; }
-.mailHero b { font-size: 17px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
-.mailHero em { color: #b9b3d6; }
+.mailHero { display: grid; gap: 6px; }
+.mailHero img { display: block; width: 100%; height: auto; border-radius: 10px; margin-bottom: 4px; }
+.mailHero small { justify-self: start; padding: 2px 8px; border-radius: 999px; background: #f1edff; color: #5b3df5; font: 700 9px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; }
+.mailHero b { font-size: 19px; font-weight: 800; line-height: 1.2; letter-spacing: -0.01em; color: #1c1917; overflow-wrap: anywhere; }
+.mailHero em { color: #9a97ad; font-style: normal; }
 .mailSteps { display: grid; gap: 6px; margin: 0; padding-left: 20px; font-size: 13px; font-weight: 700; }
 .mailSteps li::marker { color: #5b3df5; }
 .mailPerks { display: grid; border: 1px solid #ece9fe; border-radius: 10px; background: #faf9ff; }

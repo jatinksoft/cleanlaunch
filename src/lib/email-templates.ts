@@ -19,9 +19,23 @@ export type TemplateDef = { name: string; category: EmailCategory; subject: stri
 const btn = (label: string, v: string): Block => ({ button: { label, href: `{{{${v}}}}` } }); // → {{{V}}}
 
 
-/** Dark starry banner that opens a campaign email (email-safe: tables, inline styles, solid colour fallback). */
-const hero = (kicker: string, title: string, icon: string) =>
-  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px;border-radius:16px;background:#120d2a;background-image:radial-gradient(circle at 14% 28%,#ffffff 0 1px,transparent 2px),radial-gradient(circle at 70% 16%,#ffffff 0 1px,transparent 2px),radial-gradient(circle at 88% 70%,#c4b5fd 0 1px,transparent 2px),radial-gradient(circle at 38% 80%,#ffffff 0 1px,transparent 2px),linear-gradient(150deg,#2a1a6e 0%,#120d2a 55%,#3b1460 100%)"><tr><td style="padding:26px 24px;color:#ffffff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif"><div style="font-size:30px;line-height:1">${icon}</div><div style="margin-top:12px;font:600 11px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:#a78bfa">${kicker}</div><div style="margin-top:6px;font-size:26px;font-weight:800;line-height:1.2;letter-spacing:-.01em">${title}</div></td></tr></table>`;
+/**
+ * Campaign opener: an illustration (public/email/*.jpg, drawn by scripts/email-art.mjs; a picture keeps its
+ * colours in Gmail's dark mode), a small label and a big headline in live text.
+ */
+const hero = (art: string, kicker: string, title: string) =>
+  `<img src="{{{SITE_URL}}}/email/${art}.jpg" width="504" alt="" style="display:block;width:100%;max-width:504px;height:auto;border:0;border-radius:16px;margin:0 0 22px">` +
+  `<div style="margin:0 0 10px"><span style="display:inline-block;padding:5px 12px;border-radius:999px;background:#f1edff;color:#5b3df5;font:700 11px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.12em;text-transform:uppercase">${kicker}</span></div>` +
+  `<div style="margin:0 0 14px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:30px;line-height:1.15;font-weight:800;letter-spacing:-.02em;color:#1c1917">${title}</div>`;
+
+/** Big full-width button with an arrow (a table cell, so Outlook and Gmail keep the shape). */
+const cta = (label: string, href: string) =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 22px"><tr><td align="center" bgcolor="#5b3df5" style="border-radius:14px;background:#5b3df5;background-image:linear-gradient(135deg,#7b5cff,#5b3df5 55%,#4a2bc9);box-shadow:0 8px 20px rgba(91,61,245,.35)"><a href="${href}" style="display:block;padding:16px 20px;color:#ffffff;font:700 16px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-decoration:none">${label} &rarr;</a></td></tr></table>`;
+
+/** Sign-off with the app icon: a person-shaped ending reads warmer than a footer. */
+const signoff = (ps: string) =>
+  `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 ${ps ? "16px" : "4px"}"><tr><td valign="middle" style="padding-right:12px"><img src="{{{SITE_URL}}}/apple-icon.png" width="40" height="40" alt="" style="display:block;border:0;border-radius:11px"></td><td valign="middle" style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif"><div style="font-size:15px;font-weight:700;color:#1c1917">Team Launchevo</div><div style="font-size:13px;color:#78716c">Built for makers who ship</div></td></tr></table>` +
+  (ps ? `<p style="margin:0;padding:12px 14px;border-radius:12px;background:#fafaf9;border:1px solid #f0efed;font-size:13px;line-height:1.5;color:#57534e"><strong style="color:#1c1917">P.S.</strong> ${ps}</p>` : "");
 
 /** Feature rows: icon tile on the left, title and one line on the right. Rows (not columns) so phones never squeeze the text. */
 const perks = (items: [string, string, string][]) =>
@@ -398,43 +412,44 @@ export const TEMPLATES = {
     name: "Campaign · Announcement", category: "newsletter",
     subject: "{{{SUBJECT}}}", heading: "",
     blocks: [
-      { html: hero("Big news", "{{{HEADLINE}}}", "&#128227;") },
+      { html: hero("announcement", "Big news", "{{{HEADLINE}}}") },
       { p: "{{{MESSAGE}}}" },
-      { html: perks([["&#128640;", "Launch free", "Get a spot on this week's launch board"], ["&#128172;", "Real feedback", "Upvotes and reviews from early adopters"], ["&#128269;", "Get found", "A page that Google and AI answers can find"]]) },
-      { button: { label: "{{{BUTTON_LABEL}}}", href: "{{{BUTTON_URL}}}" } },
+      { html: perks([["&#128640;", "Launch free", "Get a spot on this week&#39;s launch board"], ["&#128172;", "Real feedback", "Upvotes and reviews from early adopters"], ["&#128269;", "Get found", "A page that Google and AI answers can find"]]) },
+      { html: cta("{{{BUTTON_LABEL}}}", "{{{BUTTON_URL}}}") },
+      { html: signoff("") },
     ],
   },
   "campaign-launch-invite": {
     name: "Campaign · Launch invite", category: "newsletter",
     subject: "Your launch slot on Launchevo is open", heading: "",
     blocks: [
-      { html: hero("T-1 &middot; Ready for launch", "Your launch slot is open", "&#128640;") },
+      { html: hero("launch-invite", "T-1 &middot; Ready for launch", "Your launch slot is open") },
       { p: "{{{MESSAGE}}}" },
       { html: steps([["Submit", "Add your product in about two minutes."], ["Collect upvotes", "Your launch runs on the board all week."], ["Get found", "A permanent page that Google and AI tools can read."]]) },
-      btn("Launch my product", "LAUNCH_URL"),
-      { small: "Each board runs Monday to Sunday. The earlier you launch, the longer you collect upvotes." },
+      { html: cta("Launch my product", "{{{LAUNCH_URL}}}") },
+      { html: signoff("Each board runs Monday to Sunday. Launch early in the week and you collect upvotes for longer.") },
     ],
   },
   "campaign-whats-new": {
     name: "Campaign · What's new", category: "newsletter",
     subject: "{{{SUBJECT}}}", heading: "",
     blocks: [
-      { html: hero("What&#39;s new", "Fresh on Launchevo", "&#10024;") },
+      { html: hero("whats-new", "What&#39;s new", "Fresh on Launchevo") },
       { p: "{{{INTRO}}}" },
       { html: steps([["{{{UPDATE_1}}}", ""], ["{{{UPDATE_2}}}", ""], ["{{{UPDATE_3}}}", ""]]) },
-      btn("See what's new", "OPEN_URL"),
-      { small: "Have an idea for us? Just reply to this email." },
+      { html: cta("See what&#39;s new", "{{{OPEN_URL}}}") },
+      { html: signoff("Have an idea for us? Just reply to this email, we read every one.") },
     ],
   },
   "campaign-offer": {
     name: "Campaign · Offer", category: "newsletter",
     subject: "{{{SUBJECT}}}", heading: "",
     blocks: [
-      { html: hero("Limited offer", "{{{OFFER}}}", "&#127873;") },
+      { html: hero("offer", "Limited offer", "{{{OFFER}}}") },
       { p: "{{{MESSAGE}}}" },
-      { html: '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px"><tr><td align="center" style="padding:18px;border:2px dashed #5b3df5;border-radius:14px;background:#f5f3ff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif"><div style="font:600 11px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:#7c6af0">Your code</div><div style="margin-top:6px;font:800 26px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:#1c1917">{{{CODE}}}</div><div style="margin-top:6px;font-size:13px;color:#57534e">Ends {{{ENDS}}}</div></td></tr></table>' },
-      { button: { label: "{{{BUTTON_LABEL}}}", href: "{{{BUTTON_URL}}}" } },
-      { small: "Enter the code at checkout. One use per account." },
+      { html: '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px"><tr><td align="center" style="padding:20px;border:2px dashed #b35cf6;border-radius:16px;background:#fbf7ff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif"><div style="font:700 11px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:#9b5cf6">Your code</div><div style="margin-top:6px;font:800 30px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.1em;color:#1c1917">{{{CODE}}}</div><div style="margin-top:8px"><span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#ffe4ef;color:#d6336c;font-size:12px;font-weight:700">&#9203; Ends {{{ENDS}}}</span></div></td></tr></table>' },
+      { html: cta("{{{BUTTON_LABEL}}}", "{{{BUTTON_URL}}}") },
+      { html: signoff("Enter the code at checkout. One use per account.") },
     ],
   },
 

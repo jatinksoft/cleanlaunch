@@ -363,7 +363,8 @@ export function CampaignBuilder({ templates, counts, templateError, dailyCap, ha
               <>
                 {HERO[alias] ? (
                   <div className={styles.mailHero}>
-                    <span>{HERO[alias].icon}</span>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- the same picture the email shows */}
+                    <img src={`/email/${alias.replace("cl-campaign-", "")}.jpg`} alt="" width={504} height={216} />
                     <small>{HERO[alias].kicker}</small>
                     <b>{HERO[alias].title ?? (shown(alias === "cl-campaign-offer" ? "OFFER" : "HEADLINE") || <em>{alias === "cl-campaign-offer" ? "Offer" : "Heading"}</em>)}</b>
                   </div>
