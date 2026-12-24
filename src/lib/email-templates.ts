@@ -23,11 +23,11 @@ const btn = (label: string, v: string): Block => ({ button: { label, href: `{{{$
 const hero = (kicker: string, title: string, icon: string) =>
   `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px;border-radius:16px;background:#120d2a;background-image:radial-gradient(circle at 14% 28%,#ffffff 0 1px,transparent 2px),radial-gradient(circle at 70% 16%,#ffffff 0 1px,transparent 2px),radial-gradient(circle at 88% 70%,#c4b5fd 0 1px,transparent 2px),radial-gradient(circle at 38% 80%,#ffffff 0 1px,transparent 2px),linear-gradient(150deg,#2a1a6e 0%,#120d2a 55%,#3b1460 100%)"><tr><td style="padding:26px 24px;color:#ffffff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif"><div style="font-size:30px;line-height:1">${icon}</div><div style="margin-top:12px;font:600 11px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:#a78bfa">${kicker}</div><div style="margin-top:6px;font-size:26px;font-weight:800;line-height:1.2;letter-spacing:-.01em">${title}</div></td></tr></table>`;
 
-/** Three small cards in a row: [icon, title, line]. */
+/** Feature rows: icon tile on the left, title and one line on the right. Rows (not columns) so phones never squeeze the text. */
 const perks = (items: [string, string, string][]) =>
-  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px"><tr>${items
-    .map(([i, t, d]) => `<td width="33%" valign="top" style="padding:4px"><div style="padding:14px 12px;border:1px solid #ece9fe;border-radius:12px;background:#faf9ff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif"><div style="font-size:20px">${i}</div><div style="margin-top:6px;font-size:14px;font-weight:700;color:#1c1917">${t}</div><div style="margin-top:2px;font-size:12px;line-height:1.4;color:#57534e">${d}</div></div></td>`)
-    .join("")}</tr></table>`;
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px;border:1px solid #ece9fe;border-radius:14px;background:#faf9ff">${items
+    .map(([i, t, d], n) => `<tr><td width="56" valign="middle" style="padding:14px 0 14px 14px;${n ? "border-top:1px solid #ece9fe;" : ""}"><div style="width:40px;height:40px;border-radius:12px;background:#ede9fe;font-size:20px;line-height:40px;text-align:center">${i}</div></td><td valign="middle" style="padding:14px 14px 14px 10px;${n ? "border-top:1px solid #ece9fe;" : ""}font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif"><div style="font-size:15px;font-weight:700;color:#1c1917;line-height:1.3">${t}</div><div style="margin-top:2px;font-size:13px;line-height:1.45;color:#57534e">${d}</div></td></tr>`)
+    .join("")}</table>`;
 
 /** Numbered rows with a purple badge: [title, line]. */
 const steps = (items: [string, string][]) =>
@@ -400,9 +400,8 @@ export const TEMPLATES = {
     blocks: [
       { html: hero("Big news", "{{{HEADLINE}}}", "&#128227;") },
       { p: "{{{MESSAGE}}}" },
-      { html: perks([["&#128640;", "Launch free", "A spot on the weekly board"], ["&#128172;", "Real feedback", "Upvotes and reviews"], ["&#128269;", "Get found", "On Google and in AI answers"]]) },
+      { html: perks([["&#128640;", "Launch free", "Get a spot on this week's launch board"], ["&#128172;", "Real feedback", "Upvotes and reviews from early adopters"], ["&#128269;", "Get found", "A page that Google and AI answers can find"]]) },
       { button: { label: "{{{BUTTON_LABEL}}}", href: "{{{BUTTON_URL}}}" } },
-      { small: "You're getting this because you signed up for Launchevo updates." },
     ],
   },
   "campaign-launch-invite": {
