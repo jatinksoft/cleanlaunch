@@ -9,6 +9,9 @@ import { safeRedirect } from "@/lib/safe-redirect";
 import { rememberPendingEmail, readPendingEmail } from "@/lib/pending-email";
 import { forgotSchema, loginSchema, resetSchema, signupSchema } from "@/lib/validation/auth";
 import { notifyUser } from "@/lib/notify";
+import { headers } from "next/headers";
+import { allowRequest, clientIp } from "@/lib/rate-limit";
+import { verifyEmailAddress } from "@/lib/email-check";
 
 export type FormState = {
   error?: string;
@@ -48,6 +51,10 @@ export async function signup(_prev: FormState, formData: FormData): Promise<Form
   if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
 
   const { name, email, password } = parsed.data;
+  // Each try may use a verification credit and sends an email: cap per IP before anything else.
+  if (!allowRequest(`signup:${clientIp(await headers())}`, 10, 10 * 60_000)) return { error: "Too many attempts. Please try again later." };
+  const real = await verifyEmailAddress(email);
+  if (!real.ok) return { fieldErrors: { email: [real.error] } };
   const supabase = await createClient();
   const { error } = await supabase.auth.signUp({
     email,

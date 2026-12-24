@@ -11,6 +11,7 @@ import { REF_RE, confirmUrl, getWaitlistStatus, inviteUrl, launchLabel, newRefCo
 import { getSiteSettings } from "@/lib/site-settings";
 import { unsubscribeUrl } from "@/lib/email";
 import { isDisposableEmail } from "@/lib/disposable-email";
+import { verifyEmailAddress } from "@/lib/email-check";
 
 export type JoinState = { ok?: boolean; error?: string; invite?: string };
 
@@ -30,6 +31,9 @@ export async function joinWaitlist(_prev: JoinState, formData: FormData): Promis
   const ip = clientIp(h);
   if (!allowRequest(`waitlist:${ip}`, 5, 10 * 60_000)) return { error: "Too many tries. Please wait a few minutes." };
   if (!hasServerEnv("SUPABASE_SECRET_KEY")) return { error: "The waitlist isn't open yet. Please try again later." };
+  // Real mailbox? After the rate limit, so the form can't burn verification credits.
+  const real = await verifyEmailAddress(email.data);
+  if (!real.ok) return { error: real.error };
 
   // One RPC: insert-if-new with the referrer resolved in SQL (was 3 sequential round trips).
   const admin = createAdminClient();

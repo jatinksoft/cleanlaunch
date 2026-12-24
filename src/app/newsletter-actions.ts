@@ -11,6 +11,7 @@ import { hasServerEnv } from "@/lib/server-env";
 import { headers } from "next/headers";
 import { allowRequest, clientIp } from "@/lib/rate-limit";
 import { isDisposableEmail } from "@/lib/disposable-email";
+import { verifyEmailAddress } from "@/lib/email-check";
 
 export type NewsletterState = { ok?: boolean; error?: string };
 
@@ -22,6 +23,8 @@ export async function subscribe(_prev: NewsletterState, formData: FormData): Pro
   // Each signup sends an email: cap per IP so the form can't be used to spam inboxes.
   const ip = clientIp(await headers());
   if (!allowRequest(`newsletter:${ip}`, 5, 10 * 60_000)) return { error: "Too many tries. Please wait a few minutes." };
+  const real = await verifyEmailAddress(email.data);
+  if (!real.ok) return { error: real.error };
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("subscribe_newsletter", { p_email: email.data });
