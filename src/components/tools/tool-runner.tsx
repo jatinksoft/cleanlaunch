@@ -7,6 +7,12 @@ import type { ToolSlug } from "@/lib/tools/registry";
 /** Each tool is its own chunk: a visitor downloads only the one they open. Still prerendered to HTML. */
 const COMPONENTS: Record<ToolSlug, ComponentType> = {
   "website-checker": dynamic(() => import("./website-checker")),
+  "ai-seo-kit": dynamic(() => import("./ai-seo-kit")),
+  "ai-website-battle": dynamic(() => import("./ai-website-battle")),
+  "seo-growth-kit": dynamic(() => import("./seo-growth-kit")),
+  "ai-visibility-checker": dynamic(() => import("./ai-visibility-checker")),
+  "ai-file-checker": dynamic(() => import("./ai-file-checker")),
+  "ai-files-checker": dynamic(() => import("./ai-files-checker")),
   "link-preview-checker": dynamic(() => import("./link-preview-checker")),
   "redirect-checker": dynamic(() => import("./redirect-checker")),
   "email-domain-checker": dynamic(() => import("./email-domain-checker")),

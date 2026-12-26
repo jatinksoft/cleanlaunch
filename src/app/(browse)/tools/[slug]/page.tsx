@@ -46,7 +46,8 @@ async function Content({ params }: { params: PageProps<"/tools/[slug]">["params"
             url,
             applicationCategory: "BusinessApplication",
             operatingSystem: "Any",
-            offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+            // The growth kit can be switched to paid in the admin, so it makes no promise about its price.
+            ...(tool.slug === "seo-growth-kit" ? {} : { offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } }),
           },
           {
             "@context": "https://schema.org",

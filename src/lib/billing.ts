@@ -17,8 +17,8 @@ export type BillingProduct = {
 };
 export type BillingPayment = {
   id: string;
-  kind: "premium" | "ad_feed" | "ad_sidebar" | "directory";
-  /** Directory orders: the package name. */
+  kind: "premium" | "ad_feed" | "ad_sidebar" | "directory" | "seo_kit";
+  /** Directory orders: the package name. SEO kits: the website. */
   label?: string;
   weeks: string[];
   amount_cents: number;
@@ -42,7 +42,7 @@ export type BillingAd = {
  */
 export async function getBillingOverview(userId: string) {
   const supabase = await createClient();
-  const [products, payments, ads, orders] = await Promise.all([
+  const [products, payments, ads, orders, kits] = await Promise.all([
     supabase
       .from("products")
       .select("id, slug, name, logo_url, status, is_premium, created_at, media:product_media(count)")
@@ -68,6 +68,13 @@ export async function getBillingOverview(userId: string) {
       .not("status", "in", "(pending,failed)")
       .order("created_at", { ascending: false })
       .limit(50),
+    supabase // SEO growth kit (0042)
+      .from("seo_kit_orders")
+      .select("id, host, amount_cents, currency, status, paid_at, created_at")
+      .eq("user_id", userId)
+      .in("status", ["paid", "refunded"])
+      .order("created_at", { ascending: false })
+      .limit(50),
   ]);
   for (const [name, res] of [["products", products], ["payments", payments], ["ads", ads]] as const) {
     if (res.error) console.error(`[billing:${name}]`, res.error.message);
@@ -79,7 +86,9 @@ export async function getBillingOverview(userId: string) {
     id: o.id, kind: "directory", label: o.plan_name, weeks: [], amount_cents: o.amount_cents, currency: o.currency,
     status: o.status === "refunded" ? "refunded" : "paid", paid_at: o.paid_at, created_at: o.created_at, product: { name: o.product_name, slug: "" },
   }));
-  const allPayments = [...((payments.data ?? []) as unknown as BillingPayment[]), ...orderRows]
+  type KitOrder = Pick<BillingPayment, "id" | "amount_cents" | "currency" | "status" | "paid_at" | "created_at"> & { host: string };
+  const kitRows: BillingPayment[] = ((kits.error ? [] : kits.data ?? []) as KitOrder[]).map(({ host, ...k }) => ({ ...k, kind: "seo_kit", label: host, weeks: [], product: { name: host, slug: "" } }));
+  const allPayments = [...((payments.data ?? []) as unknown as BillingPayment[]), ...orderRows, ...kitRows]
     .sort((a, b) => (b.paid_at ?? b.created_at).localeCompare(a.paid_at ?? a.created_at));
   const allProducts = (products.data ?? []) as unknown as Raw[];
   return {

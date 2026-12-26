@@ -1,5 +1,7 @@
 /** Pure text builders behind the "create" tools. No DOM and no dependencies. */
 
+import type { QA } from "./checks";
+
 const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
 const escapeAttr = (s: string) => oneLine(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -54,8 +56,6 @@ export function buildLlmsTxt(l: LlmsInput): string {
   ].filter(Boolean).join("\n\n") + "\n";
 }
 
-export type QA = { q: string; a: string };
-
 export function buildFaqSchema(items: QA[]): string {
   const data = {
     "@context": "https://schema.org",
@@ -64,8 +64,32 @@ export function buildFaqSchema(items: QA[]): string {
       .filter((i) => i.q.trim() && i.a.trim())
       .map((i) => ({ "@type": "Question", name: oneLine(i.q), acceptedAnswer: { "@type": "Answer", text: i.a.trim() } })),
   };
-  // "<" is escaped so an answer that contains "</script>" can't end the tag early.
-  return `<script type="application/ld+json">\n${JSON.stringify(data, null, 2).replace(/</g, "\\u003c")}\n</script>`;
+  return jsonLdTag(data);
+}
+
+/** "<" is escaped so text that contains "</script>" can't end the tag early. */
+const jsonLdTag = (data: object) => `<script type="application/ld+json">\n${JSON.stringify(data, null, 2).replace(/</g, "\\u003c")}\n</script>`;
+
+/** The same questions as visible HTML. FAQ markup should only describe text people can see on the page. */
+export function buildFaqHtml(items: QA[]): string {
+  const rows = items.filter((i) => i.q.trim() && i.a.trim()).map((i) => `  <h3>${escapeAttr(i.q)}</h3>\n  <p>${escapeAttr(i.a)}</p>`);
+  return `<section>\n  <h2>Questions and answers</h2>\n${rows.join("\n")}\n</section>`;
+}
+
+export type SiteSchemaInput = { name: string; description: string; url: string; logo?: string; image?: string; email?: string; socials: string[]; software: boolean };
+
+/** Company, website and (optionally) app as one linked graph. */
+export function buildSiteSchema(s: SiteSchemaInput): string {
+  const home = `${new URL(s.url).origin}/`;
+  const org = { "@id": `${home}#organization` };
+  return jsonLdTag({
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "Organization", ...org, name: s.name, url: home, logo: s.logo, email: s.email, sameAs: s.socials.length ? s.socials : undefined },
+      { "@type": "WebSite", "@id": `${home}#website`, name: s.name, url: home, publisher: org },
+      ...(s.software ? [{ "@type": "SoftwareApplication", name: s.name, description: oneLine(s.description) || undefined, url: s.url, image: s.image, publisher: org }] : []),
+    ],
+  });
 }
 
 export const UTM_FIELDS = ["source", "medium", "campaign", "term", "content"] as const;

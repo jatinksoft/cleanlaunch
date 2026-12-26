@@ -10,6 +10,8 @@ import { rememberPendingEmail, readPendingEmail } from "@/lib/pending-email";
 import { forgotSchema, loginSchema, resetSchema, signupSchema } from "@/lib/validation/auth";
 import { notifyUser } from "@/lib/notify";
 import { headers } from "next/headers";
+import { after } from "next/server";
+import { readSource, recordSource } from "@/lib/record-source";
 import { allowRequest, clientIp } from "@/lib/rate-limit";
 import { verifyEmailAddress } from "@/lib/email-check";
 
@@ -56,7 +58,7 @@ export async function signup(_prev: FormState, formData: FormData): Promise<Form
   const real = await verifyEmailAddress(email);
   if (!real.ok) return { fieldErrors: { email: [real.error] } };
   const supabase = await createClient();
-  const { error } = await supabase.auth.signUp({
+  const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
@@ -71,6 +73,13 @@ export async function signup(_prev: FormState, formData: FormData): Promise<Form
     if (error.code === "weak_password") return { error: "Password is too weak or has been leaked. Choose another." };
     if (error.status === 429) return { error: "Too many attempts. Please try again later." };
     return { error: "Could not create account. Please try again." };
+  }
+
+  // For an address that already has an account Supabase returns a stand-in user without identities: nothing to record.
+  const newId = data.user?.identities?.length ? data.user.id : null;
+  if (newId) {
+    const source = await readSource();
+    after(() => recordSource({ userId: newId }, source));
   }
 
   // Same flow whether or not the email already exists (no user enumeration).

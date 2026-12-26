@@ -12,6 +12,7 @@ import { getSiteSettings } from "@/lib/site-settings";
 import { unsubscribeUrl } from "@/lib/email";
 import { isDisposableEmail } from "@/lib/disposable-email";
 import { verifyEmailAddress } from "@/lib/email-check";
+import { readSource, recordSource } from "@/lib/record-source";
 
 export type JoinState = { ok?: boolean; error?: string; invite?: string };
 
@@ -50,7 +51,8 @@ export async function joinWaitlist(_prev: JoinState, formData: FormData): Promis
   }
   if (!row) return { error: "Could not save your spot right now. Please try again." };
 
-  after(() => sendConfirm(email.data));
+  const source = row.is_new ? await readSource() : null;
+  after(() => Promise.all([sendConfirm(email.data), source && recordSource({ waitlistEmail: email.data }, source)]));
   // New signup: show their invite link right away (friends count once both have confirmed).
   // Existing email: no link, so typing someone else's address never reveals theirs.
   return row.is_new ? { ok: true, invite: inviteUrl(row.ref_code) } : { ok: true };

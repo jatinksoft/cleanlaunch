@@ -18,6 +18,7 @@ import { directorySchema } from "@/lib/directories";
 import { planParts, planSchema as directoryPlanSchema, targetSchema as growthTargetSchema } from "@/lib/directory-service";
 import { upsertSubmissions } from "@/lib/submissions";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { hasServerEnv } from "@/lib/server-env";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -476,6 +477,31 @@ export async function updatePlan(_prev: PlanState, formData: FormData): Promise<
   await audit(supabase, admin.id, { action: "plan.update", target_type: "plan", target_id: input.kind, target_label: update.name, note: changes.join("; ") || "no changes" });
   updateTag(PRICING_TAG); // expire cached prices now (read-your-own-writes)
   revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+const kitSchema = z.object({ paid: z.enum(["0", "1"]), price: rupees });
+
+/** SEO growth kit: free or paid, and its price. Orders keep the price they were created with. */
+export async function updateKitOffer(_prev: PlanState, formData: FormData): Promise<PlanState> {
+  const admin = await requireAdmin("/admin/pricing");
+  const parsed = kitSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  const paid = parsed.data.paid === "1";
+  if (paid && !hasServerEnv("RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET")) return { error: "Add the Razorpay keys first. Until then nobody could pay, so the kit stays free." };
+  const supabase = await createClient(); // RLS: only admins may update settings
+  const { data, error } = await supabase
+    .from("site_settings")
+    .update({ seo_kit_paid: paid, seo_kit_price_cents: parsed.data.price, updated_at: new Date().toISOString(), updated_by: admin.id })
+    .eq("id", true)
+    .select("id");
+  if (error || !data.length) {
+    if (error) console.error("[settings.kit]", error.code, error.message);
+    return { error: "Could not save. Has migration 0042 been run?" };
+  }
+  await audit(supabase, admin.id, { action: "setting.seo_kit", target_type: "setting", target_id: "seo_kit", target_label: "SEO growth kit", note: `${paid ? "paid" : "free"}, ${formatMoney(parsed.data.price, CURRENCY)}` });
+  updateTag(TAGS.settings);
+  revalidatePath("/admin/pricing");
   return { ok: true };
 }
 

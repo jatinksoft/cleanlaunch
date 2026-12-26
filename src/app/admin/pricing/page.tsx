@@ -4,6 +4,8 @@ import { requireAdmin } from "@/lib/admin";
 import { createClient } from "@/lib/supabase/server";
 import { PLAN_COLUMNS, type PlanRow } from "@/lib/plans";
 import { timeAgo } from "@/lib/format";
+import { getKitOffer } from "@/lib/seo-kit";
+import { KitForm } from "./kit-form";
 import { PlanForm } from "./plan-form";
 import { setListingPolicy } from "@/app/admin/actions";
 import { Icon } from "@/components/icon";
@@ -20,10 +22,11 @@ export default async function AdminPricingPage() {
   await requireAdmin("/admin/pricing");
   // Read through RLS (not the cache) so admins always edit the latest row + its updated_at lock.
   const supabase = await createClient();
-  const [{ data, error }, { data: settings }, { count: waiting }] = await Promise.all([
+  const [{ data, error }, { data: settings }, { count: waiting }, kit] = await Promise.all([
     supabase.from("plans").select(PLAN_COLUMNS),
     supabase.from("site_settings").select("require_plan, updated_at").maybeSingle(),
     supabase.from("products").select("id", { count: "exact", head: true }).eq("status", "awaiting_plan"),
+    getKitOffer().catch(() => null),
   ]);
   const requirePlan = Boolean(settings?.require_plan);
   const rows = ((data ?? []) as PlanRow[]).sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
@@ -67,6 +70,18 @@ export default async function AdminPricingPage() {
             </div>
           </form>
         )}
+      </section>
+
+      <section className={`panel ${styles.planCard}`} aria-labelledby="kit" style={{ marginBottom: "var(--space-6)" }}>
+        <header className={styles.planHead}>
+          <div>
+            <h2 id="kit" className="with-icon"><Icon name="rocket" size={18} />SEO growth kit</h2>
+            <p className="muted"><Link href="/tools/seo-growth-kit" target="_blank">Open the kit</Link></p>
+          </div>
+        </header>
+        {!kit ? <p className="notice" role="alert">Could not load this setting. Please refresh the page.</p>
+          : !kit.ready ? <p className="muted">Run migration 0042 to set a price. Until then the kit is free for everyone.</p>
+          : <KitForm key={`${kit.paid}:${kit.price}`} paid={kit.paid} price={kit.price} />}
       </section>
 
       <div className={styles.plans}>

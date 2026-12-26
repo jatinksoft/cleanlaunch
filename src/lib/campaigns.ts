@@ -261,9 +261,19 @@ export function checkVariables(template: CampaignTemplate, vars: VarSpec[], fiel
   return problems;
 }
 
+/**
+ * The public address campaign links and pictures point at. On a dev machine NEXT_PUBLIC_SITE_URL is
+ * http://localhost, which no recipient can open, so emails always use the live https site.
+ * CAMPAIGN_SITE_URL overrides it (e.g. a staging domain).
+ */
+export function campaignSiteUrl() {
+  const own = (process.env.CAMPAIGN_SITE_URL || env.NEXT_PUBLIC_SITE_URL).replace(/\/+$/, "");
+  return /^https:\/\//.test(own) && !/localhost|127\.0\.0\.1/.test(own) ? own : "https://www.launchevo.com";
+}
+
 /** Values for one recipient, encoded the way Resend substitutes them (verbatim into HTML). */
 export function recipientVariables(template: CampaignTemplate, vars: VarSpec[], fields: Record<string, string>, unsubUrl: string) {
-  const site = env.NEXT_PUBLIC_SITE_URL;
+  const site = campaignSiteUrl();
   const plain: Record<string, string> = { SITE_URL: site, SITE_LABEL: site.replace(/^https?:\/\//, ""), UNSUB_URL: unsubUrl };
   for (const v of vars) plain[v.key] = v.kind === "field" ? (fields[v.value] ?? "") : v.value;
   const out: Record<string, string> = {};
@@ -299,7 +309,8 @@ export async function sendCampaignEmail(
   fields: Record<string, string>,
   idempotencyKey?: string,
 ) {
-  const unsub = unsubscribeUrl("campaign", to);
+  // Same signed link, on the live site (never localhost when sent from a dev machine).
+  const unsub = campaignSiteUrl() + unsubscribeUrl("campaign", to).slice(env.NEXT_PUBLIC_SITE_URL.replace(/\/+$/, "").length);
   return deliverResendTemplate(sender, {
     to,
     alias: template.alias,

@@ -6,6 +6,7 @@ import type { Category } from "@/lib/types";
 import { PLATFORMS, PRICING_MODELS } from "@/lib/validation/product";
 import { Icon, type IconName } from "@/components/icon";
 import { ScreenshotPicker } from "@/components/screenshot-picker";
+import { KIT_HANDOFF_KEY, parseKitHandoff } from "@/lib/tools/kit-handoff";
 import { autofillFromWebsite } from "./autofill-actions";
 import { clearDraft, loadDraft, saveDraft } from "./draft-actions";
 import styles from "./submit.module.css";
@@ -76,6 +77,7 @@ const subscribe = (cb: () => void) => {
   return () => window.removeEventListener("storage", cb);
 };
 const readDraft = () => localStorage.getItem(DRAFT_KEY);
+const readKit = () => localStorage.getItem(KIT_HANDOFF_KEY);
 
 type Props = {
   categories: Category[];
@@ -96,6 +98,7 @@ export function SubmitForm({ categories, onSubmit = submitProduct, initial, scre
   const [preview, setPreview] = useState<string | null>(initial?.logo_url ?? null);
   const [logoError, setLogoError] = useState<string | null>(null);
   const [draftDismissed, setDraftDismissed] = useState(false);
+  const [kitDone, setKitDone] = useState(false);
   const [uploadWait, setUploadWait] = useState(false);
   const [filling, setFilling] = useState(false);
   const [fillMsg, setFillMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
@@ -105,10 +108,13 @@ export function SubmitForm({ categories, onSubmit = submitProduct, initial, scre
   const autoFilled = useRef<{ url: string; values: Partial<Record<keyof Data, string>>; logo: boolean }>({ url: "", values: {}, logo: false });
   const fieldsets = useRef<(HTMLFieldSetElement | null)[]>([]);
   const localDraft = useSyncExternalStore(subscribe, readDraft, () => null);
+  const kitRaw = useSyncExternalStore(subscribe, readKit, () => null);
+  const kit = isNew && !kitDone ? parseKitHandoff(kitRaw) : null;
   // The account copy (bug #17), for a draft started on another device. Newest of the two wins.
   const [accountDraft, setAccountDraft] = useState<string | null>(null);
+  const [draftsKnown, setDraftsKnown] = useState(false);
   useEffect(() => {
-    if (isNew) loadDraft().then(setAccountDraft).catch(() => {});
+    if (isNew) loadDraft().then(setAccountDraft).catch(() => {}).finally(() => setDraftsKnown(true));
   }, [isNew]);
   const draftAt = (d: string | null) => { try { return d ? Number(JSON.parse(d).at) || 0 : -1; } catch { return -1; } };
   const savedDraft = draftAt(accountDraft) > draftAt(localDraft) ? accountDraft : localDraft;
@@ -126,7 +132,8 @@ export function SubmitForm({ categories, onSubmit = submitProduct, initial, scre
 
   // Autosave new submissions (debounced) so nothing is lost on refresh.
   useEffect(() => {
-    if (!isNew) return;
+    // An untouched form must not overwrite the draft we are offering to restore.
+    if (!isNew || JSON.stringify(data) === JSON.stringify(EMPTY)) return;
     const t = setTimeout(() => localStorage.setItem(DRAFT_KEY, JSON.stringify({ at: Date.now(), data })), 600);
     // The account copy is saved less often, and only once there is something worth keeping.
     const t2 = data.name || data.website_url ? setTimeout(() => { saveDraft(JSON.stringify(data)).catch(() => {}); }, 3000) : undefined;
@@ -233,6 +240,23 @@ export function SubmitForm({ categories, onSubmit = submitProduct, initial, scre
     setDraftDismissed(true);
   }
 
+  /** Details from the AI SEO kit: fills empty fields only, never what the maker typed. */
+  function applyKit() {
+    if (!kit) return;
+    const { features, ...text } = kit;
+    setData((d) => {
+      const next = { ...d };
+      for (const [k, v] of Object.entries(text) as [keyof typeof text, string][]) if (!next[k].trim()) next[k] = v;
+      if (features?.length && !d.features.some((f) => f.trim())) next.features = features;
+      return next;
+    });
+    dropKit();
+  }
+  function dropKit() {
+    localStorage.removeItem(KIT_HANDOFF_KEY);
+    setKitDone(true);
+  }
+
   const showDraft = isNew && !draftDismissed && savedDraft && JSON.parse(savedDraft).data?.name && !data.name;
 
   return (
@@ -257,6 +281,16 @@ export function SubmitForm({ categories, onSubmit = submitProduct, initial, scre
           <span>You have an unfinished submission.</span>
           <button type="button" className="btn btn-primary btn-sm" onClick={restoreDraft}>Restore draft</button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => { localStorage.removeItem(DRAFT_KEY); clearDraft().catch(() => {}); setDraftDismissed(true); }}>Discard</button>
+        </div>
+      )}
+
+      {/* After the draft question: filling the form first would save over the draft on offer. */}
+      {kit && draftsKnown && !showDraft && (
+        <div className={styles.draftBar} role="status">
+          <Icon name="robot" size={16} />
+          <span>Your AI SEO kit for {kit.name ?? kit.website_url} is ready to use here.</span>
+          <button type="button" className="btn btn-primary btn-sm" onClick={applyKit}>Fill empty fields</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={dropKit}>Dismiss</button>
         </div>
       )}
 

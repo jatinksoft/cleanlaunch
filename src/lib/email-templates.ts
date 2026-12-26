@@ -319,6 +319,16 @@ export const TEMPLATES = {
       { small: "Order ID: {{{ORDER_ID}}}\nAmount: {{{PRICE}}}\nKeep this email as your receipt." },
     ],
   },
+  "receipt-seo-kit": {
+    name: "Payments · SEO kit receipt", category: "transactional",
+    subject: "Receipt: SEO growth kit for {{{HOST}}}", heading: "Your SEO kit is ready",
+    blocks: [
+      { p: "We received {{{PRICE}}} for the SEO growth kit for {{{HOST}}}. It has your full fix list and the files your site is missing." },
+      { p: "Open it again whenever your site changes. You always get fresh files for this website, without paying again. Log in with this email address." },
+      btn("Open my kit", "KIT_URL"),
+      { small: "Order ID: {{{ORDER_ID}}}\nAmount: {{{PRICE}}}\nKeep this email as your receipt." },
+    ],
+  },
   "directory-order-done": {
     name: "Directories · Order finished", category: "transactional",
     subject: "Your {{{PLAN}}} order for {{{PRODUCT}}} is done", heading: "All done",

@@ -12,26 +12,30 @@ type Props<K extends CheckName> = {
   label: string;
   placeholder: string;
   button: string;
+  /** Said while a slow check runs. */
+  wait?: string;
   children: (report: Reports[K]) => React.ReactNode;
 };
 
 /** The frame every "enter a link, get a report" tool shares: form, loading, error and result states. */
-export function CheckTool<K extends CheckName>({ check, label, placeholder, button, children }: Props<K>) {
+export function CheckTool<K extends CheckName>({ check, label, placeholder, button, wait, children }: Props<K>) {
   const id = useId();
   const [query, setQuery] = useState("");
   const { state, run } = useCheck(check);
   const loading = state.status === "loading";
 
-  // A link such as /tools/website-checker?q=example.com fills the form and runs. Read after mount,
-  // so the page itself stays the same prerendered HTML for everyone.
-  const start = useEffectEvent((q: string) => {
+  function start(q: string) {
     setQuery(q);
     void run(q);
-  });
+  }
+
+  // A link such as /tools/website-checker?q=example.com fills the form and runs. Read after mount,
+  // so the page itself stays the same prerendered HTML for everyone.
+  const startFromLink = useEffectEvent(start);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get("q")?.trim().slice(0, 500);
     if (!q) return;
-    const timer = setTimeout(() => start(q), 0);
+    const timer = setTimeout(() => startFromLink(q), 0);
     return () => clearTimeout(timer);
   }, []);
 
@@ -41,13 +45,16 @@ export function CheckTool<K extends CheckName>({ check, label, placeholder, butt
         className={`panel ${styles.checkForm}`}
         onSubmit={(e) => {
           e.preventDefault();
-          if (query.trim()) void run(query);
+          // From the form, not from state: text typed before the page finished loading is only in the input.
+          const q = String(new FormData(e.currentTarget).get("q") ?? "").trim();
+          if (q) start(q);
         }}
       >
         <label htmlFor={id}>{label}</label>
         <div className={styles.checkRow}>
           <input
             id={id}
+            name="q" // submitted before JavaScript is ready, the form reloads with ?q= and runs then
             className="input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -68,6 +75,7 @@ export function CheckTool<K extends CheckName>({ check, label, placeholder, butt
 
       {loading && (
         <div className={`panel ${styles.loading}`} role="status" aria-label="Checking">
+          {wait && <p className={styles.note}>{wait}</p>}
           {["40%", "85%", "70%", "78%"].map((w) => <Bone key={w} w={w} h={16} />)}
         </div>
       )}
@@ -76,7 +84,7 @@ export function CheckTool<K extends CheckName>({ check, label, placeholder, butt
   );
 }
 
-const STATUS: Record<CheckStatus, { icon: IconName; text: string }> = {
+export const STATUS: Record<CheckStatus, { icon: IconName; text: string }> = {
   fail: { icon: "xCircle", text: "Fix" },
   warn: { icon: "alert", text: "Improve" },
   pass: { icon: "checkCircle", text: "Good" },

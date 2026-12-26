@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Icon } from "@/components/icon";
+import { parseRobots, robotsVerdict } from "@/lib/tools/robots";
 import { TextField } from "./text-field";
 import styles from "./tools.module.css";
 
@@ -19,49 +20,6 @@ const BOTS = [
   ["CCBot", "Common Crawl dataset"],
 ] as const;
 
-type Rule = { allow: boolean; pattern: string };
-type Group = { agents: string[]; rules: Rule[] };
-
-function parse(text: string): Group[] {
-  const groups: Group[] = [];
-  let current: Group | null = null;
-  let afterAgent = false;
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.replace(/#.*/, "").trim();
-    const i = line.indexOf(":");
-    if (i < 0) continue;
-    const key = line.slice(0, i).trim().toLowerCase();
-    const value = line.slice(i + 1).trim();
-    if (key === "user-agent") {
-      if (!current || !afterAgent) {
-        current = { agents: [], rules: [] };
-        groups.push(current);
-      }
-      current.agents.push(value.toLowerCase());
-      afterAgent = true;
-    } else {
-      if (current && (key === "allow" || key === "disallow")) current.rules.push({ allow: key === "allow", pattern: value });
-      afterAgent = false;
-    }
-  }
-  return groups;
-}
-
-function matches(pattern: string, path: string) {
-  const anchored = pattern.endsWith("$");
-  const body = (anchored ? pattern.slice(0, -1) : pattern).replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
-  return new RegExp(`^${body}${anchored ? "$" : ""}`).test(path);
-}
-
-function check(groups: Group[], bot: string, path: string) {
-  const name = bot.toLowerCase();
-  const best = groups.flatMap((g) => g.agents).filter((a) => a !== "*" && name.includes(a)).sort((a, b) => b.length - a.length)[0];
-  const picked = groups.filter((g) => g.agents.includes(best ?? "*"));
-  const rules = picked.flatMap((g) => g.rules).filter((r) => r.pattern && matches(r.pattern, path));
-  const win = rules.sort((a, b) => b.pattern.length - a.pattern.length || Number(b.allow) - Number(a.allow))[0];
-  return { allowed: win ? win.allow : true, rule: win, group: best ?? (picked.length ? "*" : null) };
-}
-
 export default function RobotsTxtTester() {
   const [text, setText] = useState("User-agent: *\nDisallow: /admin\n\nUser-agent: GPTBot\nDisallow: /");
   const [page, setPage] = useState("/");
@@ -72,7 +30,7 @@ export default function RobotsTxtTester() {
   } catch {
     /* keep what was typed */
   }
-  const groups = parse(text);
+  const groups = parseRobots(text);
 
   return (
     <>
@@ -85,7 +43,7 @@ export default function RobotsTxtTester() {
         {!text.trim() && <p className="muted">An empty robots.txt allows every crawler.</p>}
         <ul>
           {BOTS.map(([bot, purpose]) => {
-            const r = check(groups, bot, path);
+            const r = robotsVerdict(groups, bot, path);
             return (
               <li key={bot} data-status={r.allowed ? "pass" : "fail"}>
                 <Icon name={r.allowed ? "checkCircle" : "xCircle"} size={18} label={r.allowed ? "Allowed" : "Blocked"} />

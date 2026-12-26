@@ -1,7 +1,16 @@
 import { verifyWebhookSignature } from "@/lib/payments/razorpay";
 import { completePayment } from "@/lib/payments/fulfill";
 import { completeDirectoryOrder } from "@/lib/directory-service-data";
+import { completeKitOrder } from "@/lib/seo-kit";
 import { createAdminClient } from "@/lib/supabase/admin";
+
+/**
+ * A failed read or write must not look like "nothing to do": throwing answers 500, and Razorpay sends the
+ * event again. "No such table" only means that migration hasn't run.
+ */
+function retryOnError(error: { code: string } | null) {
+  if (error && error.code !== "42P01" && error.code !== "PGRST205") throw error;
+}
 
 /**
  * Razorpay webhook: source of truth for payments (works even if the buyer closed the tab).
@@ -24,23 +33,39 @@ export async function POST(request: Request) {
     if (event.event === "payment.captured" || event.event === "order.paid") {
       const payment = event.payload.payment?.entity;
       if (payment?.order_id) {
-        const { data } = await admin.from("payments").select("id").eq("provider_order_id", payment.order_id).maybeSingle();
-        if (data) await completePayment(data.id, payment.id);
+        const find = async (table: "payments" | "directory_orders" | "seo_kit_orders") => {
+          const { data, error } = await admin.from(table).select("id").eq("provider_order_id", payment.order_id).maybeSingle();
+          retryOnError(error);
+          return data?.id as string | undefined;
+        };
+        // Premium and ads, then "we submit for you" (0026), then the SEO growth kit (0042).
+        const paymentId = await find("payments");
+        if (paymentId) await completePayment(paymentId, payment.id);
         else {
-          // Not a Premium/ad payment: maybe a "we submit for you" order (migration 0026).
-          const { data: order } = await admin.from("directory_orders").select("id").eq("provider_order_id", payment.order_id).maybeSingle();
-          if (order) await completeDirectoryOrder(order.id, payment.id);
+          const orderId = await find("directory_orders");
+          if (orderId) await completeDirectoryOrder(orderId, payment.id);
+          else {
+            const kitId = await find("seo_kit_orders");
+            if (kitId) await completeKitOrder(kitId, payment.id);
+          }
         }
       }
     } else if (event.event === "refund.processed") {
       const paymentId = event.payload.refund?.entity.payment_id;
       if (paymentId) {
-        const { data: pay } = await admin.from("payments").update({ status: "refunded" })
+        const { data: pay, error: payError } = await admin.from("payments").update({ status: "refunded" })
           .eq("provider_ref", paymentId).eq("status", "paid").select("id, kind, product_id").maybeSingle();
+        retryOnError(payError);
         // Refunded = take back what was bought (Premium badge or the booked ad weeks).
-        if (pay?.kind === "premium") await admin.from("products").update({ is_premium: false, premium_since: null }).eq("id", pay.product_id);
-        else if (pay) await admin.from("ad_slots").delete().eq("payment_id", pay.id);
-        else await admin.from("directory_orders").update({ status: "refunded" }).eq("provider_ref", paymentId).neq("status", "refunded");
+        if (pay?.kind === "premium") retryOnError((await admin.from("products").update({ is_premium: false, premium_since: null }).eq("id", pay.product_id)).error);
+        else if (pay) retryOnError((await admin.from("ad_slots").delete().eq("payment_id", pay.id)).error);
+        else {
+          const done = await Promise.all([
+            admin.from("directory_orders").update({ status: "refunded" }).eq("provider_ref", paymentId).neq("status", "refunded"),
+            admin.from("seo_kit_orders").update({ status: "refunded", needs_attention: false }).eq("provider_ref", paymentId).neq("status", "refunded"),
+          ]);
+          for (const { error } of done) retryOnError(error);
+        }
       }
     }
   } catch (e) {

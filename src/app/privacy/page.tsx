@@ -65,7 +65,7 @@ export default function PrivacyPage() {
         {
           id: "cookies",
           title: "Cookies and local storage",
-          body: <p>We use essential cookies to keep you signed in. Your browser also stores small preferences, such as light or dark theme and unsaved drafts of a product submission. We do not use third-party advertising cookies.</p>,
+          body: <p>We use essential cookies to keep you signed in. Your browser also stores small preferences, such as light or dark theme and unsaved drafts of a product submission, and the answers you add to the AI visibility checker. When you arrive from a tagged link or another website, a first-party cookie remembers that source for 30 days, and we save it with your account or waitlist entry if you join, so we know which links work. We do not use third-party advertising cookies.</p>,
         },
         {
           id: "public",

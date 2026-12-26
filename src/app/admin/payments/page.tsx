@@ -14,8 +14,8 @@ export const instant = false;
 
 export const metadata: Metadata = { title: "Payments" };
 
-const KIND: Record<string, string> = { premium: "Premium", ad_feed: "Feed ad", ad_sidebar: "Sidebar ad", directory: "Done-for-you" };
-const TYPES = { all: "All", premium: "Premium", ads: "Ads", directory: "Done-for-you" } as const;
+const KIND: Record<string, string> = { premium: "Premium", ad_feed: "Feed ad", ad_sidebar: "Sidebar ad", directory: "Done-for-you", seo_kit: "SEO kit" };
+const TYPES = { all: "All", premium: "Premium", ads: "Ads", directory: "Done-for-you", seo_kit: "SEO kit" } as const;
 const STATUSES = { any: "Any status", paid: "Paid", pending: "Processing", refunded: "Refunded", attention: "Needs refund" } as const;
 type TypeFilter = keyof typeof TYPES;
 type StatusFilter = keyof typeof STATUSES;
@@ -44,12 +44,18 @@ export default async function AdminPaymentsPage({ searchParams }: PageProps<"/ad
 
   const supabase = await createClient();
   const payments = (cols: string) => supabase.from("payments").select(cols).neq("status", "failed").order("created_at", { ascending: false }).limit(WINDOW);
-  const [first, orders] = await Promise.all([
+  const [first, orders, kits] = await Promise.all([
     payments("*, product:products(name, slug), buyer:profiles(full_name, username)"), // * so the page still loads before migration 0023 adds method + note
     supabase
       .from("directory_orders")
       .select("id, user_id, plan_name, amount_cents, currency, status, provider, provider_ref, product_name, contact_email, paid_at, created_at")
       .not("status", "in", "(pending,failed)")
+      .order("created_at", { ascending: false })
+      .limit(WINDOW),
+    supabase // migration 0042
+      .from("seo_kit_orders")
+      .select("id, host, amount_cents, currency, status, needs_attention, provider_ref, paid_at, created_at, buyer:profiles(full_name, username)")
+      .in("status", ["paid", "refunded"])
       .order("created_at", { ascending: false })
       .limit(WINDOW),
   ]);
@@ -68,7 +74,9 @@ export default async function AdminPaymentsPage({ searchParams }: PageProps<"/ad
     needs_attention: false, provider: o.provider, provider_ref: o.provider_ref, created_at: o.paid_at ?? o.created_at, product: null,
     buyer: buyerOf.get(o.user_id) ?? null, label: o.plan_name, productName: o.product_name, email: o.contact_email,
   }));
-  const all = [...((error ? [] : data ?? []) as unknown as Row[]), ...orderRows].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  type Kit = Pick<Row, "id" | "amount_cents" | "currency" | "status" | "needs_attention" | "provider_ref" | "created_at" | "buyer"> & { host: string; paid_at: string | null };
+  const kitRows: Row[] = ((kits.error ? [] : kits.data ?? []) as unknown as Kit[]).map(({ host, paid_at, ...k }) => ({ ...k, kind: "seo_kit", weeks: [], provider: "razorpay", created_at: paid_at ?? k.created_at, product: null, productName: host }));
+  const all = [...((error ? [] : data ?? []) as unknown as Row[]), ...orderRows, ...kitRows].sort((a, b) => b.created_at.localeCompare(a.created_at));
 
   const ofType = (r: Row, t: TypeFilter) => t === "all" || (t === "ads" ? r.kind.startsWith("ad_") : r.kind === t);
   const ofStatus = (r: Row) => status === "any" || (status === "attention" ? r.needs_attention : r.status === status);
@@ -97,7 +105,7 @@ export default async function AdminPaymentsPage({ searchParams }: PageProps<"/ad
       <header className={ui.head}>
         <div>
           <h1>Payments</h1>
-          <p>Premium upgrades, ad bookings and done-for-you directory orders.</p>
+          <p>Premium upgrades, ad bookings, done-for-you directory orders and SEO kits.</p>
         </div>
       </header>
       {error?.code === "42P01" && <p className="notice">Run migration 0009 to enable payments.</p>}
@@ -160,7 +168,7 @@ export default async function AdminPaymentsPage({ searchParams }: PageProps<"/ad
                     <td className="muted" title={new Date(r.created_at).toLocaleString("en-IN")}>{timeAgo(r.created_at)}</td>
                     <td>
                       {(r.status === "paid" || r.status === "refunded") && (
-                        <Link href={`/admin/payments/receipt/${r.kind === "directory" ? "d" : "p"}-${r.id}`} className={styles.receipt}>Receipt</Link>
+                        <Link href={`/admin/payments/receipt/${r.kind === "directory" ? "d" : r.kind === "seo_kit" ? "k" : "p"}-${r.id}`} className={styles.receipt}>Receipt</Link>
                       )}
                     </td>
                   </tr>

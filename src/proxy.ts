@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/proxy";
 import { currentWeek, isValidWeek } from "@/lib/weeks";
+import { utmOnly } from "@/lib/signup-source";
 import { PREVIEW_COOKIE, hasValidPreview, isOpenDuringPrelaunch, isPrelaunch } from "@/lib/prelaunch-gate";
 
 export async function proxy(request: NextRequest) {
@@ -24,7 +25,7 @@ async function prelaunchGate(request: NextRequest): Promise<NextResponse | null>
   if (await hasValidPreview(request.cookies.get(PREVIEW_COOKIE)?.value)) return null;
   const url = request.nextUrl.clone();
   url.pathname = on ? "/launch" : "/";
-  url.search = on && pathname === "/" ? search : ""; // keep ?ref= on the home link
+  url.search = on && pathname === "/" ? search : utmOnly(request.nextUrl); // keep ?ref= on the home link
   return NextResponse.redirect(url, 307);
 }
 

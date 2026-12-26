@@ -5,9 +5,9 @@ import { Icon } from "@/components/icon";
 import styles from "./tools.module.css";
 
 /** State for an editable list of rows with stable keys (so removing one never mixes up inputs). */
-export function useRows<T extends object>(blank: T, initial = 2, max = 30) {
-  const nextId = useRef(initial);
-  const [rows, setRows] = useState(() => Array.from({ length: initial }, (_, id) => ({ id, value: blank })));
+export function useRows<T extends object>(blank: T, initial: number | T[] = 2, max = 30) {
+  const [rows, setRows] = useState(() => (Array.isArray(initial) ? initial : Array.from({ length: initial }, () => blank)).map((value, id) => ({ id, value })));
+  const nextId = useRef(rows.length);
   return {
     rows,
     values: rows.map((r) => r.value),
@@ -17,6 +17,11 @@ export function useRows<T extends object>(blank: T, initial = 2, max = 30) {
       setRows((prev) => (prev.length >= max ? prev : [...prev, { id, value: blank }]));
     },
     remove: (id: number) => setRows((prev) => (prev.length > 1 ? prev.filter((r) => r.id !== id) : prev)),
+    replace: (values: T[]) => {
+      const first = nextId.current;
+      nextId.current += values.length;
+      setRows(values.map((value, i) => ({ id: first + i, value })));
+    },
     update: (id: number, patch: Partial<T>) => setRows((prev) => prev.map((r) => (r.id === id ? { ...r, value: { ...r.value, ...patch } } : r))),
   };
 }

@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { env } from "@/lib/env";
+import { utmOnly } from "@/lib/signup-source";
 
 /** Routes that require a signed-in user. Real authorization still happens in pages + RLS. */
 const PROTECTED_PREFIXES = ["/dashboard", "/submit", "/settings", "/welcome", "/admin"];
@@ -57,6 +58,6 @@ export async function updateSession(request: NextRequest) {
 function toLogin(request: NextRequest) {
   const url = request.nextUrl.clone();
   url.pathname = "/login";
-  url.search = `?next=${encodeURIComponent(request.nextUrl.pathname)}`;
+  url.search = `?next=${encodeURIComponent(request.nextUrl.pathname)}${utmOnly(request.nextUrl).replace("?", "&")}`;
   return NextResponse.redirect(url);
 }

@@ -24,7 +24,7 @@ type Receipt = {
 };
 
 /**
- * A printable receipt for one payment: "p-<id>" (Premium / ads) or "d-<id>" (done-for-you order).
+ * A printable receipt for one payment: "p-<id>" (Premium / ads) "d-<id>" (done-for-you order) or "k-<id>" (SEO kit).
  * scope "own": the viewer's own payments only (404 otherwise). scope "admin": any payment (the caller has
  * already checked admin), billed to the buyer. Used by /dashboard/billing/receipt and /admin/payments/receipt.
  */
@@ -36,7 +36,7 @@ export async function ReceiptView({ raw, viewer, scope, back }: {
 }) {
   const kind = raw.slice(0, 2);
   const id = raw.slice(2);
-  if ((kind !== "p-" && kind !== "d-") || !UUID.test(id)) notFound();
+  if (!["p-", "d-", "k-"].includes(kind) || !UUID.test(id)) notFound();
   const supabase = await createClient(); // RLS: makers read their own rows, admins read all
   const scoped = <Q extends { eq: (c: string, v: string) => Q }>(q: Q) => (scope === "admin" ? q : q.eq("user_id", viewer.id));
 
@@ -51,6 +51,14 @@ export async function ReceiptView({ raw, viewer, scope, back }: {
         detail: `${planParts({ directory_count: o.directory_count, social_count: o.social_count ?? 0, backlink_count: o.backlink_count ?? 0 }).join(", ")} · delivered within ${o.delivery_days} days`,
         product: o.product_name, amount: o.amount_cents, currency: o.currency,
         status: o.status === "refunded" ? "Refunded" : "Paid", paidAt: o.paid_at ?? o.created_at, ref: o.provider_ref ?? null, granted: null,
+      };
+    }
+  } else if (kind === "k-") {
+    const { data: o } = await scoped(supabase.from("seo_kit_orders").select("*").eq("id", id)).maybeSingle();
+    if (o && (o.status === "paid" || o.status === "refunded")) {
+      r = {
+        userId: o.user_id, number: `LV-K-${id.slice(0, 8).toUpperCase()}`, item: "SEO growth kit", detail: "One website, one-time payment", product: o.host,
+        amount: o.amount_cents, currency: o.currency, status: o.status === "refunded" ? "Refunded" : "Paid", paidAt: o.paid_at ?? o.created_at, ref: o.provider_ref ?? null, granted: null,
       };
     }
   } else {

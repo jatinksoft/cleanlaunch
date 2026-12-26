@@ -35,10 +35,24 @@ const SOCIAL: [keyof SiteInfo["socials"], RegExp][] = [
   ["facebook", /^https:\/\/(www\.)?facebook\.com\/[A-Za-z0-9.]{3,}\/?$/],
 ];
 
+/** decodeURIComponent throws on a stray "%", and one broken mailto: link must not fail the whole page. */
+function safeDecode(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
+
 const clip = (s: string | undefined, max: number) => (s && s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
 
 export async function readSiteInfo(input: string): Promise<SiteInfo> {
   const { html, finalUrl } = await fetchHtml(input);
+  return siteInfoFromHtml(html, finalUrl);
+}
+
+/** The same fields from a page that is already loaded. */
+export function siteInfoFromHtml(html: string, finalUrl: URL): SiteInfo {
   const abs = (href?: string) => {
     if (!href) return undefined;
     try {
@@ -76,7 +90,7 @@ export async function readSiteInfo(input: string): Promise<SiteInfo> {
   for (const a of page.tags("a")) {
     const href = (a.href ?? "").trim();
     if (!email && href.toLowerCase().startsWith("mailto:")) {
-      const e = decodeURIComponent(href.slice(7).split("?")[0]).trim();
+      const e = safeDecode(href.slice(7).split("?")[0]).trim();
       if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) email = e.toLowerCase();
       continue;
     }

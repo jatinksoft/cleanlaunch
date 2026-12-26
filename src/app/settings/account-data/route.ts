@@ -13,7 +13,7 @@ export async function GET() {
 
   const supabase = await createClient();
   const own = (table: string, column = "user_id") => supabase.from(table).select("*").eq(column, user.id).limit(5000);
-  const [profile, products, comments, upvotes, reviews, payments, orders, submissions, backlinks, notifications] = await Promise.all([
+  const [profile, products, comments, upvotes, reviews, payments, orders, submissions, backlinks, notifications, source, kits] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
     own("products", "maker_id"),
     own("comments"),
@@ -24,6 +24,8 @@ export async function GET() {
     own("directory_submissions"),
     own("user_backlinks"),
     own("notifications"),
+    own("signup_sources"),
+    own("seo_kit_orders"),
   ]);
   const rows = (r: { data: unknown; error: unknown }) => (r.error ? [] : r.data ?? []);
   const body = {
@@ -39,6 +41,8 @@ export async function GET() {
     directory_submissions: rows(submissions),
     backlinks: rows(backlinks),
     notifications: rows(notifications),
+    signup_source: rows(source),
+    seo_kit_orders: rows(kits),
   };
   return new Response(JSON.stringify(body, null, 2), {
     headers: {

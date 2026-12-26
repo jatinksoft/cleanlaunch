@@ -68,7 +68,7 @@ export default function TermsPage() {
           title: "Payments",
           body: (
             <ul>
-              <li>Paid options (premium listings, ads and directory submission packages) are one-time payments at the price shown at checkout. Prices are listed on the <Link href="/pricing">pricing page</Link>.</li>
+              <li>Paid options (premium listings, ads, directory submission packages and the SEO growth kit) are one-time payments at the price shown at checkout. Listing and ad prices are on the <Link href="/pricing">pricing page</Link>.</li>
               <li>Payments are processed by Razorpay. We do not store card details.</li>
               <li>Paid placements are labelled as such. Paying does not guarantee upvotes, rankings, traffic or acceptance by third-party directories.</li>
               <li>If a paid service cannot be delivered, or something went wrong, <Link href="/contact">contact us</Link> and we will make it right, which may include a refund.</li>

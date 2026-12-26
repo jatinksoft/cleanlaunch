@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { audienceCounts, getCampaignTemplates, globalDailyCap, type CampaignTemplate } from "@/lib/campaigns";
+import { audienceCounts, campaignSiteUrl, getCampaignTemplates, globalDailyCap, type CampaignTemplate } from "@/lib/campaigns";
 import { timeAgo } from "@/lib/format";
-import { env } from "@/lib/env";
 import { CampaignBuilder } from "./campaign-builder";
 import { ResumeCampaign } from "./resume-campaign";
 import consoleStyles from "@/components/console.module.css";
@@ -49,7 +48,7 @@ export default async function AdminCampaignsPage() {
 
       {missing && <p className="notice" role="alert">Run migration 0039 to turn on campaigns.</p>}
 
-      {!missing && <CampaignBuilder hasAgent={hasAgent} siteUrl={env.NEXT_PUBLIC_SITE_URL} templates={templates.t} counts={counts} dailyCap={globalDailyCap()} templateError={templates.error ?? (templates.t.length ? undefined : "No published templates in Resend yet. Create one there (use {{{UNSUB_URL}}} for the unsubscribe link) and publish it.")} />}
+      {!missing && <CampaignBuilder hasAgent={hasAgent} siteUrl={campaignSiteUrl()} templates={templates.t} counts={counts} dailyCap={globalDailyCap()} templateError={templates.error ?? (templates.t.length ? undefined : "No published templates in Resend yet. Create one there (use {{{UNSUB_URL}}} for the unsubscribe link) and publish it.")} />}
 
       {rows.length > 0 && (
         <section className={styles.card}>
