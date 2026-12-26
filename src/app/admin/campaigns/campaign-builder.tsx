@@ -24,6 +24,7 @@ const AUDIENCES: { id: Source; title: string; why: string; names: boolean }[] = 
 /** What each of our campaign templates is for; any other Resend template shows its name only. */
 const TEMPLATE_INFO: Record<string, { title: string; use: string }> = {
   "cl-campaign-announcement": { title: "Announcement", use: "Big news in one email: a heading, your message and one button. E.g. “We're live”." },
+  "cl-campaign-waitlist-invite": { title: "Join the waitlist", use: "Ask new people to join before launch. The text is ready to send; anyone already on the waitlist is left out." },
   "cl-campaign-launch-invite": { title: "Launch invite", use: "Invite people to launch their product on Launchevo, with one link." },
   "cl-campaign-whats-new": { title: "What's new", use: "A short update with three points and a button. Good every month." },
   "cl-campaign-offer": { title: "Offer / sale", use: "A discount with a coupon code and an end date. E.g. “50% off Premium”." },
@@ -32,6 +33,7 @@ const TEMPLATE_INFO: Record<string, { title: string; use: string }> = {
 /** Banner line and title of each design, for the sketch on the right. */
 const HERO: Record<string, { kicker: string; icon: string; title?: string }> = {
   "cl-campaign-announcement": { kicker: "Big news", icon: "📣" },
+  "cl-campaign-waitlist-invite": { kicker: "Pre-launch · Seats are open", icon: "🎫", title: "Save your seat before liftoff" },
   "cl-campaign-launch-invite": { kicker: "T-1 · Ready for launch", icon: "🚀", title: "Your launch slot is open" },
   "cl-campaign-whats-new": { kicker: "What's new", icon: "✨", title: "Fresh on Launchevo" },
   "cl-campaign-offer": { kicker: "Limited offer", icon: "🎁" },
@@ -40,6 +42,7 @@ const HERO: Record<string, { kicker: string; icon: string; title?: string }> = {
 /** Pages of the site an email can link to, so nobody has to know or type a URL. */
 const LINKS: { path: string; label: string }[] = [
   { path: "/", label: "Homepage" },
+  { path: "/launch", label: "Join the waitlist (before launch)" },
   { path: "/submit", label: "Launch your product (submit form)" },
   { path: "/week", label: "This week's launches" },
   { path: "/pricing", label: "Pricing and plans" },
@@ -50,8 +53,16 @@ const LINKS: { path: string; label: string }[] = [
   { path: "/signup", label: "Create an account" },
 ];
 /** Sensible link for each link field, filled in as soon as the design is picked. */
-const DEFAULT_LINK: Record<string, string> = { LAUNCH_URL: "/submit", OPEN_URL: "/", BUTTON_URL: "/" };
+const DEFAULT_LINK: Record<string, string> = { JOIN_URL: "/launch", LAUNCH_URL: "/submit", OPEN_URL: "/", BUTTON_URL: "/" };
 const DEFAULT_LINK_BY_TEMPLATE: Record<string, string> = { "cl-campaign-offer": "/pricing", "cl-campaign-whats-new": "/" };
+
+/** Ready-to-send words, filled in when the design is picked. The admin can change them. */
+const DEFAULT_TEXT: Record<string, Record<string, string>> = {
+  "cl-campaign-waitlist-invite": {
+    SUBJECT_TXT: "You're invited: join the Launchevo waitlist",
+    MESSAGE: "Hi,\n\nWe're building Launchevo, a weekly launch board for new software. Launch for free, meet early adopters, and get found on Google and in AI answers.\n\nWe open soon. Join the waitlist and you'll be among the first to know.",
+  },
+};
 
 /** Friendly names and examples for the fields of our campaign templates; other templates show the raw name. */
 const VAR_HELP: Record<string, { label: string; hint: string; tip?: string; long?: boolean }> = {
@@ -63,6 +74,7 @@ const VAR_HELP: Record<string, { label: string; hint: string; tip?: string; long
   BUTTON_LABEL: { label: "Button text", hint: "Open Launchevo" },
   BUTTON_URL: { label: "Button link", hint: "https://www.launchevo.com", tip: "Full link starting with https://" },
   LAUNCH_URL: { label: "Launch link", hint: "https://www.launchevo.com/submit", tip: "Full link starting with https://" },
+  JOIN_URL: { label: "Waitlist link", hint: "https://www.launchevo.com/launch", tip: "Full link starting with https://" },
   OPEN_URL: { label: "Button link", hint: "https://www.launchevo.com", tip: "Full link starting with https://" },
   UPDATE_1: { label: "Update 1", hint: "Free website checker tools" },
   UPDATE_2: { label: "Update 2", hint: "Directory submissions" },
@@ -275,7 +287,10 @@ export function CampaignBuilder({ templates, counts, templateError, dailyCap, ha
                     touch();
                     setAlias(t.alias);
                     // Links start on the right page, so the admin only writes the words.
-                    setVars(Object.fromEntries(t.variables.filter((x) => isUrlKey(x.key)).map((x) => [x.key, { kind: "static" as const, value: site + (DEFAULT_LINK_BY_TEMPLATE[t.alias] ?? DEFAULT_LINK[x.key] ?? "/") }])));
+                    setVars(Object.fromEntries(t.variables.flatMap(({ key }) => {
+                      const text = isUrlKey(key) ? site + (DEFAULT_LINK_BY_TEMPLATE[t.alias] ?? DEFAULT_LINK[key] ?? "/") : DEFAULT_TEXT[t.alias]?.[key];
+                      return text ? [[key, { kind: "static" as const, value: text }]] : [];
+                    })));
                   }} />
                   <span className={styles.choiceTop}><b>{info?.title ?? t.name}</b></span>
                   <span className={styles.choiceWhy}>{info?.use ?? "Your own template from Resend."}</span>
@@ -372,9 +387,10 @@ export function CampaignBuilder({ templates, counts, templateError, dailyCap, ha
                 {bodyKeys.filter((k) => !["OFFER", "CODE", "ENDS"].includes(k) && !/^UPDATE_\d$/.test(k)).map((k) => <p key={k}>{shown(k) || <em>{VAR_HELP[k]?.label ?? k}</em>}</p>)}
                 {alias === "cl-campaign-whats-new" && <ol className={styles.mailSteps}>{["UPDATE_1", "UPDATE_2", "UPDATE_3"].map((k) => <li key={k}>{shown(k) || <em>{VAR_HELP[k].label}</em>}</li>)}</ol>}
                 {alias === "cl-campaign-launch-invite" && <ol className={styles.mailSteps}><li>Submit</li><li>Collect upvotes</li><li>Get found</li></ol>}
+                {alias === "cl-campaign-waitlist-invite" && <div className={styles.mailPerks}><span>🎫 Early access</span><span>🚀 Launch free</span><span>👥 Move up the line</span></div>}
                 {alias === "cl-campaign-announcement" && <div className={styles.mailPerks}><span>🚀 Launch free</span><span>💬 Real feedback</span><span>🔍 Get found</span></div>}
                 {alias === "cl-campaign-offer" && <div className={styles.mailCode}><small>Your code</small><b>{shown("CODE") || "CODE"}</b><small>Ends {shown("ENDS") || "…"}</small></div>}
-                {(rows.some((r) => r.key === "BUTTON_LABEL") || buttonUrlKey) && <span className={styles.mailBtn}>{shown("BUTTON_LABEL") || (alias === "cl-campaign-launch-invite" ? "Launch your product" : "Button")}</span>}
+                {(rows.some((r) => r.key === "BUTTON_LABEL") || buttonUrlKey) && <span className={styles.mailBtn}>{shown("BUTTON_LABEL") || ({ "cl-campaign-launch-invite": "Launch my product", "cl-campaign-waitlist-invite": "Join the waitlist" }[alias] ?? "Button")}</span>}
               </>
             ) : (
               <p className={styles.hint}>Pick a design to see the email.</p>
@@ -405,7 +421,7 @@ export function CampaignBuilder({ templates, counts, templateError, dailyCap, ha
               {preview.problems?.length ? (
                 <><b>Fix before sending</b><ul>{preview.problems.map((p) => <li key={p}>{p}</li>)}</ul></>
               ) : (
-                <><b>Ready: {preview.count} {preview.count === 1 ? "person" : "people"}</b>{!!preview.suppressed && <span>{preview.suppressed} skipped (unsubscribed earlier)</span>}{!!preview.sample?.length && <span className={styles.sample}>{preview.sample.join(", ")}{(preview.count ?? 0) > preview.sample.length ? "…" : ""}</span>}</>
+                <><b>{preview.count ? `Ready: ${preview.count} ${preview.count === 1 ? "person" : "people"}` : "Nobody to send to"}</b>{!!preview.joined && <span>{preview.joined} left out (already on the waitlist)</span>}{!!preview.suppressed && <span>{preview.suppressed} skipped (unsubscribed earlier)</span>}{!!preview.sample?.length && <span className={styles.sample}>{preview.sample.join(", ")}{(preview.count ?? 0) > preview.sample.length ? "…" : ""}</span>}</>
               )}
             </div>
           )}

@@ -14,8 +14,8 @@ export const instant = false;
 
 export const metadata: Metadata = { title: "Payments" };
 
-const KIND: Record<string, string> = { premium: "Premium", ad_feed: "Feed ad", ad_sidebar: "Sidebar ad", directory: "Done-for-you", seo_kit: "SEO kit" };
-const TYPES = { all: "All", premium: "Premium", ads: "Ads", directory: "Done-for-you", seo_kit: "SEO kit" } as const;
+const KIND: Record<string, string> = { premium: "Premium", ad_feed: "Feed ad", ad_sidebar: "Sidebar ad", directory: "Done-for-you", seo_kit: "SEO pass" };
+const TYPES = { all: "All", premium: "Premium", ads: "Ads", directory: "Done-for-you", seo_kit: "SEO pass" } as const;
 const STATUSES = { any: "Any status", paid: "Paid", pending: "Processing", refunded: "Refunded", attention: "Needs refund" } as const;
 type TypeFilter = keyof typeof TYPES;
 type StatusFilter = keyof typeof STATUSES;
@@ -105,7 +105,7 @@ export default async function AdminPaymentsPage({ searchParams }: PageProps<"/ad
       <header className={ui.head}>
         <div>
           <h1>Payments</h1>
-          <p>Premium upgrades, ad bookings, done-for-you directory orders and SEO kits.</p>
+          <p>Premium upgrades, ad bookings, done-for-you directory orders and SEO passes.</p>
         </div>
       </header>
       {error?.code === "42P01" && <p className="notice">Run migration 0009 to enable payments.</p>}

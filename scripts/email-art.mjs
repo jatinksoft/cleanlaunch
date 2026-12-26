@@ -138,6 +138,33 @@ const scenes = {
     ${sparkle(230, 90, 22)}${sparkle(930, 380, 20)}${sparkle(950, 90, 12, "#fff")}${sparkle(170, 360, 12, "#fff")}
   `, `<linearGradient id="ticket" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff6b9d"/><stop offset=".55" stop-color="#b35cf6"/><stop offset="1" stop-color="#6c4cf0"/></linearGradient>
      <mask id="notch"><rect width="${W}" height="${H}" fill="#fff"/><circle cx="250" cy="240" r="30" fill="#000"/><circle cx="870" cy="240" r="30" fill="#000"/><circle cx="690" cy="110" r="18" fill="#000"/><circle cx="690" cy="370" r="18" fill="#000"/></mask>`),
+
+  // Waitlist invite: a boarding pass for launch day, the rocket about to leave. Last, so the older pictures keep their stars.
+  "waitlist-invite": frame(`
+    ${planet(120, 110, 46)}
+    <circle cx="500" cy="250" r="260" fill="url(#glowA)"/>
+    <path d="M880 520C900 440 930 380 960 330" stroke="#fff" stroke-opacity=".14" stroke-width="50" stroke-linecap="round" fill="none"/>
+    <g transform="rotate(-5 480 245)">
+      <rect x="170" y="116" width="620" height="264" rx="28" fill="#000" opacity=".28"/>
+      <rect x="170" y="104" width="620" height="264" rx="28" fill="#fff" mask="url(#pass)"/>
+      <path d="M170 164v-32a28 28 0 0 1 28-28h564a28 28 0 0 1 28 28v32z" fill="url(#body)" mask="url(#pass)"/>
+      <line x1="620" y1="182" x2="620" y2="346" stroke="#cfc6ff" stroke-width="4" stroke-dasharray="8 11"/>
+      <g font-family="Segoe UI, Arial, sans-serif" font-weight="800">
+        <text x="204" y="144" fill="#fff" font-size="25" letter-spacing="5">BOARDING PASS</text>
+        <text x="204" y="204" fill="#8d86a8" font-size="16" letter-spacing="3">DESTINATION</text>
+        <text x="204" y="254" fill="#1c1540" font-size="46">Launch day</text>
+        <text x="204" y="300" fill="#8d86a8" font-size="16" letter-spacing="3">BOARDING</text>
+        <text x="204" y="332" fill="#5b3df5" font-size="26">Early access</text>
+        <text x="410" y="300" fill="#8d86a8" font-size="16" letter-spacing="3">FARE</text>
+        <text x="410" y="332" fill="#5b3df5" font-size="26">Free</text>
+        <text x="705" y="204" text-anchor="middle" fill="#8d86a8" font-size="16" letter-spacing="3">SEAT</text>
+        <text x="705" y="254" text-anchor="middle" fill="#1c1540" font-size="38">Yours</text>
+      </g>
+      <g fill="#1c1540">${[4, 8, 3, 6, 3, 9, 4, 5, 3, 8, 4, 6].reduce((a, w) => ({ x: a.x + w + 5, s: `${a.s}<rect x="${a.x}" y="286" width="${w}" height="48"/>` }), { x: 646, s: "" }).s}</g>
+    </g>
+    <use xlink:href="#rk" transform="translate(930 70) rotate(18 26 150) scale(1.15)"/>
+    ${sparkle(850, 90, 18)}${sparkle(90, 330, 14)}${sparkle(1060, 330, 12, "#fff")}${sparkle(560, 50, 10, "#fff")}
+  `, `<mask id="pass"><rect width="${W}" height="${H}" fill="#fff"/><circle cx="620" cy="104" r="18" fill="#000"/><circle cx="620" cy="368" r="18" fill="#000"/></mask>`),
 };
 
 for (const [name, svg] of Object.entries(scenes)) {

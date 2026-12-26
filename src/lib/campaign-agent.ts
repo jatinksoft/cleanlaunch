@@ -36,7 +36,7 @@ Audiences:
 - users: registered users who have not turned off emails
 - csv: a list the admin pastes; include it only when they mention their own list, a CSV or specific addresses
 
-Pick exactly one template from the list, using its alias as given. If none fits, leave templateAlias empty and say so in notes.
+Pick exactly one template from the list, using its alias as given. If none fits, leave templateAlias empty and say so in notes. The "Join the waitlist" template is for people who are not on the waitlist yet, so never pair it with the waitlist audience; its JOIN_URL is the site's /launch page.
 
 Variables: give a value for each variable of the chosen template, except ${AUTO_VARS.join(", ")}, which the system fills. Use kind "field" with one of the per-recipient fields when the value differs per person (for example NAME), and kind "static" with the exact text otherwise. A variable ending in _TXT is the plain-text subject copy of the variable with the same name without _TXT; give both the same value. Write static copy in clear, friendly English unless the admin asks for another language. If a value depends on something the admin did not say (a link, a date, a price), leave it empty and mention it in notes; never invent links, prices, dates or facts.
 

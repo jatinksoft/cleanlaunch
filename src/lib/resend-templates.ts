@@ -1,7 +1,7 @@
 import "server-only";
 import { emailLayout } from "@/lib/email";
 import { getEmailConfig } from "@/lib/email-provider";
-import { TEMPLATES, TEMPLATE_IDS, needsUnsub, resendAlias, templateVars, type TemplateId } from "@/lib/email-templates";
+import { TEMPLATES, TEMPLATE_IDS, needsUnsub, resendAlias, templateVars, type TemplateDef, type TemplateId } from "@/lib/email-templates";
 
 const API = "https://api.resend.com";
 
@@ -49,10 +49,11 @@ export async function listRemoteTemplates(key: string): Promise<Map<string, Remo
 
 /** The template exactly as we push it: our layout with {{{VARS}}}; subject uses plain *_TXT copies. */
 export function buildRemoteTemplate(id: TemplateId) {
-  const def = TEMPLATES[id];
+  const def: TemplateDef = TEMPLATES[id];
   const { body, subject } = templateVars(def);
   const html = emailLayout(def.heading, def.blocks, {
     category: def.category,
+    reason: def.reason,
     unsubscribeUrl: needsUnsub(def) ? "{{{UNSUB_URL}}}" : undefined,
     site: "{{{SITE_URL}}}",
     siteLabel: "{{{SITE_LABEL}}}",

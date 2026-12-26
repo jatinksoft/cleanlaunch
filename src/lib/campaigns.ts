@@ -178,9 +178,27 @@ async function loadSource(source: Exclude<Source, "csv">): Promise<Recipient[]> 
   return out;
 }
 
+/** The one template that must not reach people who already joined (or left) the waitlist. */
+const WAITLIST_INVITE = "cl-campaign-waitlist-invite";
+
+/** Joined and confirmed, or joined and unsubscribed. Someone who never confirmed may be invited again. */
+async function waitlistMembers(): Promise<Set<string>> {
+  const admin = createAdminClient();
+  const out = new Set<string>();
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await admin.from("waitlist").select("email").or("confirmed_at.not.is.null,unsubscribed_at.not.is.null").order("email").range(from, from + 999);
+    if (error) throw new Error(`waitlist: ${error.message}`);
+    for (const r of data ?? []) out.add(String(r.email).toLowerCase());
+    if (!data || data.length < 1000) return out;
+  }
+}
+
 /** Everyone the spec reaches: merged (first source wins for fields), de-duplicated, suppressions removed. */
-export async function resolveAudience(spec: Pick<CampaignSpec, "sources" | "csv" | "limit">) {
-  const lists = await Promise.all(spec.sources.filter((s): s is Exclude<Source, "csv"> => s !== "csv").map(loadSource));
+export async function resolveAudience(spec: Pick<CampaignSpec, "sources" | "csv" | "limit" | "templateAlias">) {
+  const [members, ...lists] = await Promise.all([
+    spec.templateAlias === WAITLIST_INVITE ? waitlistMembers() : new Set<string>(),
+    ...spec.sources.filter((s): s is Exclude<Source, "csv"> => s !== "csv").map(loadSource),
+  ]);
   const csv = spec.sources.includes("csv") ? parseCsv(spec.csv) : { rows: [], columns: [] as string[] };
   if ("error" in csv && csv.error) throw new Error(csv.error);
 
@@ -198,8 +216,10 @@ export async function resolveAudience(spec: Pick<CampaignSpec, "sources" | "csv"
 
   const byEmail = new Map<string, Recipient>();
   let skipped = 0;
+  const joined = new Set<string>();
   for (const r of [...lists.flat(), ...csv.rows]) {
     if (suppressed.has(r.email)) { skipped++; continue; }
+    if (members.has(r.email)) { joined.add(r.email); continue; }
     const prev = byEmail.get(r.email);
     if (prev) { for (const [k, v] of Object.entries(r.fields)) if (!prev.fields[k] && v) prev.fields[k] = v; continue; }
     byEmail.set(r.email, { email: r.email, fields: { ...r.fields } });
@@ -212,7 +232,7 @@ export async function resolveAudience(spec: Pick<CampaignSpec, "sources" | "csv"
     r.fields.NAME ??= "";
     if (!r.fields.FIRST_NAME) r.fields.FIRST_NAME = firstName(r.fields.NAME ?? "");
   }
-  return { recipients, suppressed: skipped, csvColumns: csv.columns };
+  return { recipients, suppressed: skipped, joined: joined.size, csvColumns: csv.columns };
 }
 
 /** How many each source reaches right now (for the agent and the form). */

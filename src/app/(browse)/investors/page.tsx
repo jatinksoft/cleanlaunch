@@ -25,7 +25,7 @@ export default function InvestorsPage() {
 
   return (
     <>
-      <JsonLd data={{ "@context": "https://schema.org", "@type": "ItemList", name: "Investors who back first-time founders", url: `${site}/investors`, numberOfItems: INVESTORS.length }} />
+      <JsonLd data={{ "@context": "https://schema.org", "@type": "ItemList", name: "Investors who back first-time founders", url: `${site}/investors`, numberOfItems: INVESTORS.length, itemListElement: INVESTORS.map((i, n) => ({ "@type": "ListItem", position: n + 1, name: i.name })) }} />
       <header className={styles.hero}>
         <div className={styles.heroText}>
           <p className={styles.kicker}><Icon name="wallet" size={14} />Fundraising · first check</p>

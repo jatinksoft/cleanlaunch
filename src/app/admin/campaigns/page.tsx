@@ -15,7 +15,7 @@ export const maxDuration = 60;
 
 export const metadata: Metadata = { title: "Campaigns" };
 
-const TEMPLATE_TITLE: Record<string, string> = { "cl-campaign-announcement": "Announcement", "cl-campaign-launch-invite": "Launch invite", "cl-campaign-whats-new": "What's new", "cl-campaign-offer": "Offer / sale" };
+const TEMPLATE_TITLE: Record<string, string> = { "cl-campaign-announcement": "Announcement", "cl-campaign-waitlist-invite": "Join the waitlist", "cl-campaign-launch-invite": "Launch invite", "cl-campaign-whats-new": "What's new", "cl-campaign-offer": "Offer / sale" };
 
 type Row = { id: string; name: string; template_alias: string; status: string; total: number; sent: number; failed: number; created_at: string; daily_limit?: number | null };
 

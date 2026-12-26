@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckList, CheckSummary, CheckTool } from "./check-tool";
+import { LockedPanel } from "./locked-panel";
 import styles from "./tools.module.css";
 
 const verdict = (score: number) => (score >= 90 ? "Ready to launch" : score >= 70 ? "Nearly there" : score >= 50 ? "Needs some work" : "Fix the basics first");
@@ -17,10 +18,11 @@ export default function WebsiteChecker() {
             <div className="ugc">
               <h2>{verdict(report.score)}</h2>
               <p className="muted">{report.url}</p>
-              <CheckSummary items={report.items} />
+              <CheckSummary items={report.items} counts={report.locked?.counts} />
             </div>
           </div>
           <CheckList items={report.items} />
+          {report.locked && <LockedPanel locked={report.locked} site={report.url} title={`${report.locked.hidden} more results`} includes={["Every check for search, sharing, trust and AI", "A clear fix for each problem"]} />}
         </>
       )}
     </CheckTool>

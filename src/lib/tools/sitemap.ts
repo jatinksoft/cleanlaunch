@@ -8,6 +8,9 @@ const bare = (host: string) => host.toLowerCase().replace(/^www\./, "");
 const FILE = /\.(?!html?$|php$|aspx?$)[a-z0-9]{2,5}$/i;
 const PRIVATE = /^\/(admin|wp-admin|wp-login\.php|wp-json|api|cdn-cgi|account|dashboard|settings|cart|checkout|log-?in|log-?out|sign-?(in|up|out)|register|auth|search)(\/|$)/i;
 
+/** Sign-in, cart and similar pages: no place in a sitemap, and sending visitors there is normal. */
+export const isPrivatePath = (path: string) => PRIVATE.test(path);
+
 /** The same page with and without a slash at the end is one page. */
 export const pageKey = (url: string) => {
   const u = new URL(url);
@@ -41,9 +44,17 @@ export function sitemapUrls(xml: string): string[] | null {
   return urls.length || !/<loc\b/i.test(plain) ? urls : null;
 }
 
+const entry = (url: string) => `  <url><loc>${escapeXml(url)}</loc></url>`;
 const escapeXml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+
+/** The site's own sitemap with pages added at the end. Undefined when the file isn't a complete list of pages. */
+export function addToSitemap(xml: string, urls: string[]): string | undefined {
+  const end = /[ \t]*<\/urlset>\s*$/i.exec(xml);
+  // A sitemap written as <sm:urlset> would need its prefix on ours too: leave that to its owner.
+  return end ? `${xml.slice(0, end.index).trimEnd()}\n${urls.map(entry).join("\n")}\n</urlset>\n` : undefined;
+}
 
 /** No lastmod, priority or changefreq: we don't know the real dates, and Google ignores the other two. */
 export const buildSitemap = (urls: string[]) =>
-  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${escapeXml(u)}</loc></url>`).join("\n")}\n</urlset>\n`;
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(entry).join("\n")}\n</urlset>\n`;
 

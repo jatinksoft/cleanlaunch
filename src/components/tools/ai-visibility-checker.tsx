@@ -1,16 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useEffect, useEffectEvent, useId, useState } from "react";
 import { AskAi } from "@/components/ask-ai";
 import { CopyButton } from "@/components/copy-button";
 import { Icon } from "@/components/icon";
-import type { KitReport } from "@/lib/tools/checks";
-import {
-  addRun, buildVisibilityPrompt, buyerQuestions, ENGINES, leaderboard, loadSaved, MAX_ANSWER, MAX_QUESTIONS, parseAnswers, rankOf, save, sourceSites, tally, wrongSites,
-  type Answer, type Brand, type Engine, type Saved, type Tally,
-} from "@/lib/tools/visibility";
+import type { KitReport, Tally, VisibilityReport } from "@/lib/tools/checks";
+import { addRun, buildVisibilityPrompt, buyerQuestions, ENGINES, loadSaved, MAX_ANSWER, MAX_QUESTIONS, save, toRequest, type Engine, type Saved } from "@/lib/tools/visibility";
 import { CheckTool } from "./check-tool";
+import { LockedPanel } from "./locked-panel";
 import { Output } from "./output";
 import { AddRow, Row, useRows } from "./rows";
 import { TextField } from "./text-field";
@@ -31,27 +29,72 @@ export default function AiVisibilityChecker() {
   );
 }
 
+type Counted = { ok: true; report: VisibilityReport } | { ok: false; error: string };
+
+/** The server reads and counts the answers, so what it holds back can't be worked out here. It stores nothing. */
+async function count(report: KitReport, saved: Saved): Promise<Counted> {
+  try {
+    const res = await fetch("/api/tools/visibility", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(toRequest({ name: report.name.trim().slice(0, 200) || report.host, host: report.host }, saved)),
+    });
+    return (await res.json()) as Counted;
+  } catch {
+    return { ok: false, error: "We couldn't reach the checker. Check your connection and try again." };
+  }
+}
+
 function Visibility({ report }: { report: KitReport }) {
   // Only rendered after a check has run in the browser, so localStorage is there.
   const [saved, setSaved] = useState<Saved | null>(() => loadSaved(report.host));
   const [stored, setStored] = useState(true);
+  const [counted, setCounted] = useState<Counted | null>(null);
   const update = (next: Saved | null) => {
     setSaved(next);
     setStored(save(report.host, next));
   };
+
+  // Answers saved on an earlier visit are counted once when the page opens.
+  const reload = useEffectEvent(async () => {
+    if (!saved || !Object.keys(saved.runs).length) return;
+    const first = await count(report, saved);
+    setCounted((now) => now ?? first); // an answer added meanwhile is newer
+  });
+  useEffect(() => {
+    const timer = setTimeout(() => void reload(), 0);
+    return () => clearTimeout(timer);
+  }, []);
+
+  /** Saved only once the server could read it. Resolves to the number of answers read, or what went wrong. */
+  async function add(engine: Engine, raw: string): Promise<number | string> {
+    if (!saved) return 0;
+    const next = addRun(saved, engine, { at: Date.now(), raw });
+    const res = await count(report, next);
+    if (!res.ok) return res.error;
+    const read = res.report.engines.find((e) => e.engine === engine)?.asked ?? 0;
+    if (read) {
+      update(next);
+      setCounted(res);
+    }
+    return read;
+  }
 
   if (!saved) return <Questions report={report} onReady={(questions) => update({ questions, runs: {} })} />;
   return (
     <>
       <Ask
         saved={saved}
-        onAnswer={(engine, raw) => update(addRun(saved, engine, { at: Date.now(), raw }))}
+        onAnswer={add}
         onReset={() => {
-          if (!Object.keys(saved.runs).length || window.confirm("Change the questions? This deletes the answers saved for this website.")) update(null);
+          if (Object.keys(saved.runs).length && !window.confirm("Change the questions? This deletes the answers saved for this website.")) return;
+          setCounted(null);
+          update(null);
         }}
       />
       {!stored && <p className="notice" role="note">Your browser doesn&apos;t let us save this, so it is gone when you close the page.</p>}
-      <Result report={report} saved={saved} />
+      {counted?.ok === false && <p className="notice" role="alert">{counted.error}</p>}
+      {counted?.ok && <Result page={report} questions={saved.questions} result={counted.report} />}
     </>
   );
 }
@@ -102,24 +145,24 @@ function Questions({ report, onReady }: { report: KitReport; onReady: (questions
   );
 }
 
-function Ask({ saved, onAnswer, onReset }: { saved: Saved; onAnswer: (engine: Engine, raw: string) => void; onReset: () => void }) {
+function Ask({ saved, onAnswer, onReset }: { saved: Saved; onAnswer: (engine: Engine, raw: string) => Promise<number | string>; onReset: () => void }) {
   const id = useId();
   const [engine, setEngine] = useState<Engine>("ChatGPT");
   const [pasted, setPasted] = useState("");
+  const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const total = saved.questions.length;
   const prompt = buildVisibilityPrompt(saved.questions);
 
-  function add() {
-    const raw = pasted.slice(0, MAX_ANSWER);
-    const answers = parseAnswers(raw, total);
-    if (!answers) {
-      setNote({ ok: false, text: "We couldn't find any products in that. Copy the whole answer, starting at Q1. If it has another shape, ask again in a new chat." });
-      return;
-    }
-    onAnswer(engine, raw);
+  async function add() {
+    setBusy(true);
+    setNote(null);
+    const read = await onAnswer(engine, pasted.slice(0, MAX_ANSWER));
+    setBusy(false);
+    if (typeof read === "string") return setNote({ ok: false, text: read });
+    if (!read) return setNote({ ok: false, text: "We couldn't find any products in that. Copy the whole answer, starting at Q1. If it has another shape, ask again in a new chat." });
     setPasted("");
-    setNote({ ok: true, text: answers.length < total ? `${engine} added. We could read ${answers.length} of ${total} answers, and only those count.` : `${engine} added. Now try another assistant.` });
+    setNote({ ok: true, text: read < total ? `${engine} added. We could read ${read} of ${total} answers, and only those count.` : `${engine} added. Now try another assistant.` });
   }
 
   return (
@@ -131,11 +174,11 @@ function Ask({ saved, onAnswer, onReset }: { saved: Saved; onAnswer: (engine: En
       <details className={styles.asked}>
         <summary>{total} {total === 1 ? "question" : "questions"}</summary>
         <ol className="ugc">{saved.questions.map((q, i) => <li key={i}>{q}</li>)}</ol>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onReset}>Change the questions</button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onReset} disabled={busy}>Change the questions</button>
       </details>
       <div className="chip-row" role="group" aria-label="Choose an assistant">
         {ENGINES.map((e) => (
-          <button key={e} type="button" className={`chip ${styles.chip}`} aria-pressed={engine === e} onClick={() => { setEngine(e); setNote(null); }}>
+          <button key={e} type="button" className={`chip ${styles.chip}`} aria-pressed={engine === e} disabled={busy} onClick={() => { setEngine(e); setNote(null); }}>
             {saved.runs[e] && <Icon name="checkCircle" size={14} label="Answer added:" />}{e}
           </button>
         ))}
@@ -148,8 +191,8 @@ function Ask({ saved, onAnswer, onReset }: { saved: Saved; onAnswer: (engine: En
         </li>
         <li><label htmlFor={id}>Paste the whole answer from {engine} here.</label></li>
       </ol>
-      <textarea id={id} className="input" rows={5} maxLength={MAX_ANSWER} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder={"Q1\n1. Product name | website.com | …"} spellCheck={false} aria-invalid={note?.ok === false || undefined} aria-describedby={`${id}-note`} />
-      <button type="button" className="btn btn-primary" onClick={add} disabled={!pasted.trim()}>Add this answer</button>
+      <textarea id={id} className="input" rows={5} maxLength={MAX_ANSWER} value={pasted} readOnly={busy} onChange={(e) => setPasted(e.target.value)} placeholder={"Q1\n1. Product name | website.com | …"} spellCheck={false} aria-invalid={note?.ok === false || undefined} aria-describedby={`${id}-note`} />
+      <button type="button" className="btn btn-primary" onClick={add} disabled={busy || !pasted.trim()}>{busy ? "Reading…" : "Add this answer"}</button>
       <div id={`${id}-note`} role="status">
         {note && <p className={note.ok ? styles.note : styles.error}>{!note.ok && <Icon name="alert" size={16} />}{note.text}</p>}
       </div>
@@ -162,25 +205,9 @@ const headline = ({ named, asked, score }: Tally) =>
 const day = (at: number) => new Date(at).toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric" });
 const place = (rank: number) => (rank ? `#${rank}` : "Not named");
 
-function Result({ report, saved }: { report: KitReport; saved: Saved }) {
-  const brand: Brand = { name: report.name, host: report.host };
-  const read = (raw: string) => parseAnswers(raw, saved.questions.length) ?? [];
-  const engines = ENGINES.flatMap((engine) => {
-    const run = saved.runs[engine];
-    if (!run) return [];
-    const answers = read(run.latest.raw);
-    const before = run.first.at < run.latest.at ? { at: run.first.at, ...tally(read(run.first.raw), brand) } : null;
-    return [{ engine, at: run.latest.at, answers, before, ...tally(answers, brand) }];
-  });
-  if (!engines.length) return null;
-
-  const answers = engines.flatMap((e) => e.answers);
-  const total = tally(answers, brand);
-  const board = leaderboard(answers, brand);
-  const rival = board.find((r) => !r.you);
-  const sites = sourceSites(answers, brand).slice(0, 10);
-  const wrong = wrongSites(answers, brand);
-  const gaps = report.items.filter((i) => i.status !== "pass" && i.fix).sort((a, b) => Number(b.status === "fail") - Number(a.status === "fail")).slice(0, 3);
+function Result({ page: report, questions, result }: { page: KitReport; questions: string[]; result: VisibilityReport }) {
+  const { total, engines, locked } = result;
+  const name = report.name.trim() || report.host;
 
   return (
     <>
@@ -190,20 +217,40 @@ function Result({ report, saved }: { report: KitReport; saved: Saved }) {
         </div>
         <div className="ugc">
           <h2>{headline(total)}</h2>
-          <p className="muted">{report.name} is named in {total.named} of {total.asked} answers from {engines.map((e) => e.engine).join(", ")}.</p>
+          <p className="muted">{name} is named in {total.named} of {total.asked} answers from {engines.map((e) => e.engine).join(", ")}.</p>
           <p className={styles.note}>Named first is 100 points, second 80, third 60, not named 0. This is the average.</p>
         </div>
       </div>
 
+      {locked ? (
+        <LockedPanel
+          locked={locked} site={report.host} title={result.rivalCount ? `${result.rivalCount} ${result.rivalCount === 1 ? "product" : "products"} AI names instead` : "Your full report"}
+          includes={["Your place in every answer", "Who AI recommends, and how often", `${result.siteCount || "The"} ${result.siteCount === 1 ? "website" : "websites"} AI looks at`, "What to do next and a report to share"]}
+        />
+      ) : <Details page={report} questions={questions} result={result} />}
+      <p className={styles.note}>AI answers change from day to day and from person to person. Compare several checks before you draw a conclusion.</p>
+    </>
+  );
+}
+
+/** The part that can be paid: rendered only when the server sent it. */
+function Details({ page: report, questions, result }: { page: KitReport; questions: string[]; result: VisibilityReport }) {
+  const { total, engines, board, sites, wrong } = result;
+  const rival = board.find((r) => !r.you);
+  const gaps = report.items.filter((i) => i.status !== "pass" && i.fix).sort((a, b) => Number(b.status === "fail") - Number(a.status === "fail")).slice(0, 3);
+  const name = report.name.trim() || report.host;
+
+  return (
+    <>
       <section className={`panel ${styles.battleTable} ${styles.wide}`} aria-label="Your place in each answer">
         <table>
           <caption>Your place in each answer</caption>
           <thead><tr><th scope="col">Question</th>{engines.map((e) => <th key={e.engine} scope="col">{e.engine}</th>)}</tr></thead>
           <tbody>
-            {saved.questions.map((q, i) => (
+            {questions.map((q, i) => (
               <tr key={i}>
                 <th scope="row" className="ugc">{q}</th>
-                {engines.map((e) => <Cell key={e.engine} answer={e.answers.find((a) => a.question === i)} brand={brand} />)}
+                {engines.map((e) => <Cell key={e.engine} place={e.places[i]} />)}
               </tr>
             ))}
             <tr>
@@ -214,14 +261,14 @@ function Result({ report, saved }: { report: KitReport; saved: Saved }) {
         </table>
       </section>
 
-      {wrong.length > 0 && <p className="notice ugc" role="note">AI also gave {wrong.slice(0, 3).join(", ")} as the website of “{report.name}”. We didn&apos;t count that as you: it is another product with your name, or AI has your address wrong.</p>}
+      {wrong.length > 0 && <p className="notice ugc" role="note">AI also gave {wrong.join(", ")} as the website of “{name}”. We didn&apos;t count that as you: it is another product with your name, or AI has your address wrong.</p>}
 
       <section className={`panel ${styles.battleTable}`} aria-label="Who AI recommends">
         <table>
           <caption>Who AI recommends</caption>
           <thead><tr><th scope="col">Product</th><th scope="col">Named in</th><th scope="col">Named first</th></tr></thead>
           <tbody>
-            {board.slice(0, 10).map((r) => (
+            {board.map((r) => (
               <tr key={r.host ?? r.name} data-you={r.you || undefined}>
                 <th scope="row" className="ugc">{r.name}{r.you && " (you)"}{r.host && <small className="muted">{r.host}</small>}</th>
                 <td>{r.count} of {total.asked}</td>
@@ -263,7 +310,7 @@ function Result({ report, saved }: { report: KitReport; saved: Saved }) {
         <div className="ugc">
           <h2 className={styles.kitTitle}>Does it get your facts right?</h2>
           <p className="muted">Ask by name, and check the price and features it gives.</p>
-          <AskAi prompt={`What is ${report.name} (${report.host})? Who is it for and what does it cost? Search the web and link your sources.`} />
+          <AskAi prompt={`What is ${name} (${report.host})? Who is it for and what does it cost? Search the web and link your sources.`} />
         </div>
       </section>
 
@@ -271,30 +318,28 @@ function Result({ report, saved }: { report: KitReport; saved: Saved }) {
         title="Report to share"
         fileName="ai-visibility.txt"
         text={[
-          `AI visibility of ${report.name} (${report.host})`,
+          `AI visibility of ${name} (${report.host})`,
           `Score: ${total.score} of 100. Named in ${total.named} of ${total.asked} answers.`,
           "",
           ...engines.map((e) => `${e.engine}, ${day(e.at)}: score ${e.score}, named in ${e.named} of ${e.asked}${e.before ? ` (${day(e.before.at)}: score ${e.before.score})` : ""}`),
           "",
-          ...saved.questions.map((q, i) => `${q}\n  ${engines.map((e) => { const a = e.answers.find((x) => x.question === i); return `${e.engine}: ${a ? place(rankOf(a, brand)) : "not read"}`; }).join(", ")}`),
+          ...questions.map((q, i) => `${q}\n  ${engines.map((e) => { const p = e.places[i]; return `${e.engine}: ${p ? place(p.rank) : "not read"}`; }).join(", ")}`),
           "",
           "Most named:",
-          ...board.slice(0, 10).map((r) => `  ${r.name}${r.you ? " (you)" : ""}: ${r.count}`),
+          ...board.map((r) => `  ${r.name}${r.you ? " (you)" : ""}: ${r.count}`),
           ...(sites.length ? ["", "Sources used:", ...sites.map((s) => `  ${s.host}: ${s.count}`)] : []),
         ].join("\n")}
       />
-      <p className={styles.note}>AI answers change from day to day and from person to person. Compare several checks before you draw a conclusion.</p>
     </>
   );
 }
 
-function Cell({ answer, brand }: { answer: Answer | undefined; brand: Brand }) {
-  if (!answer) return <td>Not read</td>;
-  const rank = rankOf(answer, brand);
-  return <td data-status={rank ? "pass" : "fail"}><strong>{place(rank)}</strong><span className="ugc">{rank === 1 ? "" : `First: ${answer.picks[0].name}`}</span></td>;
+function Cell({ place: p }: { place: VisibilityReport["engines"][number]["places"][number] | undefined }) {
+  if (!p) return <td>Not read</td>;
+  return <td data-status={p.rank ? "pass" : "fail"}><strong>{place(p.rank)}</strong><span className="ugc">{p.rank === 1 ? "" : `First: ${p.first}`}</span></td>;
 }
 
-function Change({ now, before }: { now: number; before: (Tally & { at: number }) | null }) {
+function Change({ now, before }: { now: number; before?: Tally & { at: number } }) {
   if (!before) return null;
   const diff = now - before.score;
   return <span>{diff > 0 ? `Up ${diff}` : diff < 0 ? `Down ${-diff}` : "No change"} since {day(before.at)}</span>;

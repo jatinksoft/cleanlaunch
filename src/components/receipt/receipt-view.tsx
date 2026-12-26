@@ -57,7 +57,7 @@ export async function ReceiptView({ raw, viewer, scope, back }: {
     const { data: o } = await scoped(supabase.from("seo_kit_orders").select("*").eq("id", id)).maybeSingle();
     if (o && (o.status === "paid" || o.status === "refunded")) {
       r = {
-        userId: o.user_id, number: `LV-K-${id.slice(0, 8).toUpperCase()}`, item: "SEO growth kit", detail: "One website, one-time payment", product: o.host,
+        userId: o.user_id, number: `LV-K-${id.slice(0, 8).toUpperCase()}`, item: "SEO pass", detail: "All paid SEO tools for one website, one-time payment", product: o.host,
         amount: o.amount_cents, currency: o.currency, status: o.status === "refunded" ? "Refunded" : "Paid", paidAt: o.paid_at ?? o.created_at, ref: o.provider_ref ?? null, granted: null,
       };
     }

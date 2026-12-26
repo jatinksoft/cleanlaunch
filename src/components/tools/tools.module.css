@@ -222,3 +222,18 @@ button.chip[aria-pressed="true"] { background: var(--text); color: var(--bg); bo
 .kitParts span, .kitParts small { color: var(--text-muted); }
 .kitParts strong { font-size: var(--text-2xl); font-weight: 850; line-height: 1.2; font-variant-numeric: tabular-nums; }
 @media (max-width: 720px) { .kitParts { grid-template-columns: 1fr 1fr; } }
+
+/* ---- locked results: placeholder bars under a blur, never real data ---- */
+.locked { position: relative; display: grid; padding: 0; overflow: hidden; }
+.locked > * { grid-area: 1 / 1; }
+.lockedRows { display: grid; align-content: start; gap: var(--space-4); padding: var(--space-6); filter: blur(5px); opacity: 0.55; user-select: none; }
+.lockedRows span { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: var(--space-3); align-items: center; }
+.lockedRows i { height: 22px; border-radius: 50%; background: #d97706; }
+.lockedRows b { height: 14px; border-radius: var(--radius-full); background: var(--text-muted); }
+.lockedCard { position: relative; display: grid; align-self: start; align-content: start; justify-items: center; justify-self: center; gap: var(--space-3); width: min(100% - 2 * var(--space-4), 420px); margin-block: 136px var(--space-6); padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); text-align: center; }
+.lockedCard > svg { color: var(--brand); }
+.lockedCard h2 { font-size: var(--text-lg); font-weight: 800; }
+.lockedCard ul { display: grid; gap: var(--space-2); padding: 0; list-style: none; font-size: var(--text-sm); text-align: left; }
+.lockedCard li { display: flex; gap: var(--space-2); }
+.lockedCard li svg { flex-shrink: 0; margin-top: 2px; color: var(--success); }
+.lockedLogin { padding: var(--space-1) var(--space-2); border: 0; background: none; color: var(--text-muted); font-size: var(--text-sm); text-decoration: underline; cursor: pointer; }

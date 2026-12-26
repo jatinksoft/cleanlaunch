@@ -59,7 +59,7 @@ export function scanHtml(html: string, wanted: readonly string[]): ScannedHtml {
     const close = raw.exec(html);
     if (!close) break;
     if (name === "title" && title === undefined && svgDepth === 0) title = decodeEntities(html.slice(i, close.index));
-    if (name === "script" && attrs?.type?.toLowerCase() === "application/ld+json") jsonLd.push(html.slice(i, close.index));
+    if (name === "script" && attrs?.type?.toLowerCase().split(";")[0].trim() === "application/ld+json") jsonLd.push(html.slice(i, close.index));
     i = close.index;
   }
 

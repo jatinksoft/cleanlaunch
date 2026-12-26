@@ -3,9 +3,9 @@ import { cacheLife, cacheTag } from "next/cache";
 import { publicDb } from "@/lib/supabase/public";
 import { TAGS } from "@/lib/cache-tags";
 
-export type SiteSettings = { requirePlan: boolean; prelaunch: boolean; launchAt: string | null; updatedAt: string | null };
+export type SiteSettings = { requirePlan: boolean; prelaunch: boolean; launchAt: string | null; updatedAt: string | null; /** For wording only. Access is decided in lib/seo-kit.ts. */ paidTools: string[] };
 
-const DEFAULTS: SiteSettings = { requirePlan: false, prelaunch: false, launchAt: null, updatedAt: null };
+const DEFAULTS: SiteSettings = { requirePlan: false, prelaunch: false, launchAt: null, updatedAt: null, paidTools: [] };
 
 /**
  * Site-wide switches, cached for every visitor (one tiny row).
@@ -25,5 +25,6 @@ export async function getSiteSettings(): Promise<SiteSettings> {
     prelaunch: Boolean(data.prelaunch),
     launchAt: (data.launch_at as string | null) ?? null,
     updatedAt: data.updated_at as string,
+    paidTools: (data.paid_tools as string[] | undefined) ?? [],
   };
 }

@@ -14,7 +14,7 @@ import type { Block, EmailCategory } from "@/lib/email";
  *   other  → text, HTML-escaped (Resend does NOT escape values; we do it before sending)
  * Every template also gets SITE_URL and SITE_LABEL; activity/newsletter ones get UNSUB_URL.
  */
-export type TemplateDef = { name: string; category: EmailCategory; subject: string; heading: string; blocks: Block[] };
+export type TemplateDef = { name: string; category: EmailCategory; subject: string; heading: string; blocks: Block[]; /** Footer line, when "you subscribed to the newsletter" wouldn't be true. */ reason?: string };
 
 const btn = (label: string, v: string): Block => ({ button: { label, href: `{{{${v}}}}` } }); // → {{{V}}}
 
@@ -320,12 +320,12 @@ export const TEMPLATES = {
     ],
   },
   "receipt-seo-kit": {
-    name: "Payments · SEO kit receipt", category: "transactional",
-    subject: "Receipt: SEO growth kit for {{{HOST}}}", heading: "Your SEO kit is ready",
+    name: "Payments · SEO pass receipt", category: "transactional",
+    subject: "Receipt: SEO pass for {{{HOST}}}", heading: "Your SEO pass is active",
     blocks: [
-      { p: "We received {{{PRICE}}} for the SEO growth kit for {{{HOST}}}. It has your full fix list and the files your site is missing." },
-      { p: "Open it again whenever your site changes. You always get fresh files for this website, without paying again. Log in with this email address." },
-      btn("Open my kit", "KIT_URL"),
+      { p: "We received {{{PRICE}}} for the SEO pass for {{{HOST}}}. It opens every paid SEO tool on Launchevo for this website, including your full fix list and files." },
+      { p: "Come back whenever your site changes and check again, without paying again. Log in with this email address." },
+      btn("Open my SEO kit", "KIT_URL"),
       { small: "Order ID: {{{ORDER_ID}}}\nAmount: {{{PRICE}}}\nKeep this email as your receipt." },
     ],
   },
@@ -427,6 +427,18 @@ export const TEMPLATES = {
       { html: perks([["&#128640;", "Launch free", "Get a spot on this week&#39;s launch board"], ["&#128172;", "Real feedback", "Upvotes and reviews from early adopters"], ["&#128269;", "Get found", "A page that Google and AI answers can find"]]) },
       { html: cta("{{{BUTTON_LABEL}}}", "{{{BUTTON_URL}}}") },
       { html: signoff("") },
+    ],
+  },
+  "campaign-waitlist-invite": {
+    name: "Campaign · Join the waitlist", category: "newsletter",
+    subject: "{{{SUBJECT}}}", heading: "",
+    reason: "This is an invitation from Launchevo. Not for you? Unsubscribe and we won't send you campaign emails.",
+    blocks: [
+      { html: hero("waitlist-invite", "Pre-launch &middot; Seats are open", "Save your seat before liftoff") },
+      { p: "{{{MESSAGE}}}" },
+      { html: perks([["&#127915;", "Early access", "The waitlist hears first, with launch-day tips"], ["&#128640;", "Launch free", "Your own page on a fresh weekly launch board"], ["&#128101;", "Move up the line", "Each friend who joins with your link and confirms moves you higher"]]) },
+      { html: cta("Join the waitlist", "{{{JOIN_URL}}}") },
+      { html: signoff("It takes a few seconds: enter your email, then confirm it with one click.") },
     ],
   },
   "campaign-launch-invite": {

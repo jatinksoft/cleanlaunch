@@ -3,7 +3,10 @@
 export type CheckStatus = "pass" | "warn" | "fail";
 export type CheckItem = { id: string; group: string; label: string; status: CheckStatus; detail: string; fix?: string };
 
-export type SiteReport = { url: string; score: number; items: CheckItem[] };
+/** Set by the server when this visitor sees only the free part. `hidden` = how many results were left out. */
+export type Locked = { price: number; hidden: number; counts?: Record<CheckStatus, number> };
+
+export type SiteReport = { url: string; score: number; items: CheckItem[]; locked?: Locked };
 export type PreviewReport = {
   url: string;
   host: string;
@@ -48,6 +51,7 @@ export type KitReport = {
   text: string;
   /** False when the page says it is not in English: the wording checks only know English. */
   english: boolean;
+  locked?: Locked;
 };
 
 /** `llmsFull` is made only when the site has none. */
@@ -62,7 +66,7 @@ export type SitemapReport = {
   existing?: { /** It may exist: we couldn't load it. */ unread?: boolean; count: number; missing?: string[] };
 };
 
-/** The SEO growth kit: four checks in one. While it is paid and not bought, the server leaves out `text` and sets `price`. */
+/** The SEO growth kit: four checks in one. While it is locked, files have no `text`. */
 export type PackReport = {
   url: string;
   /** The address we loaded: what to open again after a purchase. */
@@ -74,21 +78,85 @@ export type PackReport = {
   points: CheckItem[];
   pointCount: number;
   files: { name: string; where: string; text?: string }[];
-  price?: number;
+  locked?: Locked;
 };
 
-export type Reports = { pack: PackReport; aifiles: AiFilesReport; sitemap: SitemapReport; kit: KitReport; site: SiteReport; preview: PreviewReport; redirects: RedirectReport; email: EmailReport };
-export type CheckName = keyof Reports;
-export type CheckResponse<K extends CheckName> = { ok: true; report: Reports[K] } | { ok: false; error: string };
+/** Schema of one more page. `made` = a block to add, only when the page says nothing about itself. */
+export type PageSchema = { url: string; types: string[]; current: string; made?: string; note?: string };
 
-const WEIGHT: Record<string, number> = { https: 3, indexable: 3, title: 3, description: 2, h1: 2, viewport: 2, ogImage: 2, bots: 3, listed: 3, text: 3, definition: 2, meta: 2 };
+export type SeoCard = {
+  id: string;
+  kind: "site" | "file" | "page";
+  name: string;
+  hint: string;
+  /** Where the improved version goes. */
+  where: string;
+  /** Good to have, but its absence is no mistake. */
+  optional?: boolean;
+  status: "good" | "improve" | "missing" | "unread";
+  score?: number;
+  /** Checks passed and done. Also sent while the card is locked. */
+  passed: number;
+  total: number;
+  items: CheckItem[];
+  current?: string;
+  made?: string;
+  /** Lines of `made` (from 0) that the current file lacks. Only for files we add to. */
+  added?: number[];
+  /** For the questions card: what buyers ask, with the answers the page already gives. */
+  questions?: QA[];
+  /** For the schema card: the other pages we opened. */
+  pages?: PageSchema[];
+  /** An improved version exists, even when `made` is held back. */
+  ready: boolean;
+};
+export type SeoReport = { url: string; checked: string; host: string; score: number; cards: SeoCard[]; locked?: Locked };
+
+type BattleSide = Pick<KitReport, "url" | "checked" | "host" | "score" | "english">;
+export type BattleRow = { id: string; group: string; label: string; you: CheckItem; rival: CheckItem };
+export type BattleReport = {
+  you: BattleSide;
+  rival: BattleSide;
+  result: "win" | "lose" | "draw";
+  total: number;
+  aheadCount: number;
+  behindCount: number;
+  /** Points where the other site does better. */
+  behind: BattleRow[];
+  rows: BattleRow[];
+  /** Your score once every one of those is fixed. */
+  scoreAfter?: number;
+  locked?: Locked;
+};
+
+export type Tally = { score: number; named: number; asked: number };
+export type Rival = { name: string; host?: string; you: boolean; count: number; first: number };
+export type VisibilityReport = {
+  total: Tally;
+  /** `places` has one entry per question: null = not read, rank 0 = not named. */
+  engines: (Tally & { engine: string; at: number; before?: Tally & { at: number }; places: ({ rank: number; first: string } | null)[] })[];
+  board: Rival[];
+  sites: { host: string; url: string; count: number }[];
+  /** Other addresses AI gave next to the product's name. */
+  wrong: string[];
+  rivalCount: number;
+  siteCount: number;
+  locked?: Locked;
+};
+
+export type Reports = { battle: BattleReport; seo: SeoReport; pack: PackReport; aifiles: AiFilesReport; sitemap: SitemapReport; kit: KitReport; site: SiteReport; preview: PreviewReport; redirects: RedirectReport; email: EmailReport };
+export type CheckName = keyof Reports;
+export type CheckResponse<K extends CheckName> = { ok: true; report: Reports[K] } | { ok: false; error: string; /** Which address the problem is about, when two were sent. */ field?: "you" | "rival" };
+
+const WEIGHT: Record<string, number> = { https: 3, indexable: 3, title: 3, description: 2, h1: 2, viewport: 2, ogImage: 2, bots: 3, listed: 3, text: 3, definition: 2, meta: 2, pagesBroken: 3, robotsGoogle: 3, pagesTitles: 2, httpRedirect: 2, schemaNeeded: 2, schemaValid: 2, sitemapWrong: 2, sitemapHost: 2, insecure: 2, canonicalOnce: 2, ogImageAlt: 0.5, imageSizes: 0.5, zoom: 0.5, linkText: 0.5, scripts: 0.5 };
+/** How much a check counts: 1 unless it is named above. */
+export const weightOf = (i: CheckItem) => WEIGHT[i.id] ?? 1;
 const CREDIT: Record<CheckStatus, number> = { pass: 1, warn: 0.5, fail: 0 };
 
 /** Weighted share of checks passed, 0 to 100. */
 export function scoreOf(items: CheckItem[]): number {
-  const weight = (i: CheckItem) => WEIGHT[i.id] ?? 1;
-  const total = items.reduce((sum, i) => sum + weight(i), 0);
-  return Math.round((items.reduce((sum, i) => sum + weight(i) * CREDIT[i.status], 0) / total) * 100);
+  const total = items.reduce((sum, i) => sum + weightOf(i), 0);
+  return Math.round((items.reduce((sum, i) => sum + weightOf(i) * CREDIT[i.status], 0) / total) * 100);
 }
 
 /**

@@ -221,7 +221,8 @@ export const mentionsPrice = (page: PageText) => page.blocks.some((b) => !b.chro
 
 export function analyseKit(k: KitInput): Omit<KitReport, "score"> {
   const host = bareHost(k.url.hostname);
-  const name = k.info.name || host;
+  // "Acme: the best shop | Acme" → "Acme"
+  const name = (k.info.name || host).split(/\s*:\s+|\s+[|–—-]\s+/)[0] || host;
   const blocks = mainBlocks(k.home);
   const extraBlocks = k.extra.flatMap(mainBlocks);
   const text = blocks.map((b) => b.text).join("\n");

@@ -5,9 +5,9 @@ import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { Icon } from "@/components/icon";
 import { Bone } from "@/components/skeleton";
-import { compareKits, type BattleRow } from "@/lib/tools/battle";
-import { toWebUrl, type CheckItem, type KitReport } from "@/lib/tools/checks";
+import { toWebUrl, type BattleReport, type BattleRow, type CheckItem } from "@/lib/tools/checks";
 import { STATUS } from "./check-tool";
+import { LockedPanel } from "./locked-panel";
 import { useCheck } from "./use-check";
 import styles from "./tools.module.css";
 
@@ -20,16 +20,14 @@ export default function AiWebsiteBattle() {
   // Uncontrolled inputs: React would wipe what someone typed before the page finished loading.
   const form = useRef<HTMLFormElement>(null);
   const [same, setSame] = useState(false);
-  const you = useCheck("kit");
-  const rival = useCheck("kit");
-  const loading = you.state.status === "loading" || rival.state.status === "loading";
+  const { state, run } = useCheck("battle");
+  const loading = state.status === "loading";
+  const failed = state.status === "error" ? state : null;
 
   function start(a: string, b: string) {
     const twin = siteOf(a) !== undefined && siteOf(a) === siteOf(b);
     setSame(twin);
-    if (twin) return;
-    void you.run(a);
-    void rival.run(b);
+    if (!twin) void run(a, b);
   }
 
   // A shared link (?you=…&rival=…) fills the form and runs. Read after mount, so the page stays prerendered.
@@ -48,8 +46,8 @@ export default function AiWebsiteBattle() {
     return () => clearTimeout(timer);
   }, []);
 
-  const field = (key: "you" | "rival", label: string, placeholder: string, state: typeof you.state) => {
-    const error = state.status === "error" ? state.error : undefined;
+  const field = (key: "you" | "rival", label: string, placeholder: string) => {
+    const error = failed?.field === key ? failed.error : undefined;
     return (
       <div className={styles.battleField}>
         <label htmlFor={`${id}-${key}`}>{label}</label>
@@ -76,11 +74,12 @@ export default function AiWebsiteBattle() {
         }}
       >
         <div className={styles.versus}>
-          {field("you", "Your website", "yourproduct.com", you.state)}
+          {field("you", "Your website", "yourproduct.com")}
           <span aria-hidden="true">vs</span>
-          {field("rival", "Competitor", "competitor.com", rival.state)}
+          {field("rival", "Competitor", "competitor.com")}
         </div>
         {same && <p className={styles.error} role="alert"><Icon name="alert" size={16} />Enter two different websites.</p>}
+        {failed && !failed.field && <p className={styles.error} role="alert"><Icon name="alert" size={16} />{failed.error}</p>}
         <button type="submit" className="btn btn-primary" disabled={loading}>{loading ? "Comparing…" : "Start the battle"}</button>
       </form>
 
@@ -89,15 +88,15 @@ export default function AiWebsiteBattle() {
           {["40%", "85%", "70%", "78%"].map((w) => <Bone key={w} w={w} h={16} />)}
         </div>
       )}
-      {!same && you.state.status === "done" && rival.state.status === "done" && (
-        <section className={styles.report} aria-label="Result"><Result you={you.state.report} rival={rival.state.report} /></section>
+      {!same && state.status === "done" && (
+        <section className={styles.report} aria-label="Result"><Result report={state.report} /></section>
       )}
     </>
   );
 }
 
-function Result({ you, rival }: { you: KitReport; rival: KitReport }) {
-  const { rows, behind, ahead, result, scoreAfter } = compareKits(you, rival);
+function Result({ report }: { report: BattleReport }) {
+  const { you, rival, rows, behind, behindCount, result, scoreAfter, locked } = report;
   const groups = [...new Set(rows.map((r) => r.group))];
   const headline = { win: "You win this round", lose: `${rival.host} is ahead`, draw: "It's a draw" }[result];
 
@@ -115,7 +114,7 @@ function Result({ you, rival }: { you: KitReport; rival: KitReport }) {
       {!(you.english && rival.english) && <p className="notice" role="note">One of these pages isn&apos;t in English. The checks on wording only know English, so its score may be too low.</p>}
 
       <section className={`panel ${styles.group}`} aria-label="What to fix">
-        <h2>{behind.length ? `They beat you on ${behind.length} ${behind.length === 1 ? "point" : "points"}` : "They beat you on nothing"}</h2>
+        <h2>{behindCount ? `They beat you on ${behindCount} ${behindCount === 1 ? "point" : "points"}` : "They beat you on nothing"}</h2>
         {behind.length > 0 ? (
           <>
             <ul>
@@ -126,24 +125,32 @@ function Result({ you, rival }: { you: KitReport; rival: KitReport }) {
                 </li>
               ))}
             </ul>
-            <p className={styles.battleNext}>
+            {scoreAfter !== undefined && <p className={styles.battleNext}>
               Fix {behind.length === 1 ? "this" : "these"} and your score goes from <strong>{you.score}</strong> to <strong>{scoreAfter}</strong>
               {scoreAfter > rival.score && result !== "win" ? ", which puts you ahead." : "."}
-            </p>
+            </p>}
           </>
         ) : (
-          <p className="muted">{ahead.length ? `You lead on ${ahead.length} of ${rows.length} points.` : "Both pages do equally well on every point."}</p>
+          <p className="muted">{report.aheadCount ? `You lead on ${report.aheadCount} of ${report.total} points.` : "Both pages do equally well on every point."}</p>
         )}
         <Link href={`/tools/ai-seo-kit?q=${encodeURIComponent(you.url)}`} className={`btn btn-primary ${styles.battleCta}`}>Get my ready-made fixes<Icon name="arrowRight" size={16} /></Link>
       </section>
 
+      {locked && (
+        <LockedPanel
+          locked={locked} site={you.checked} query={{ you: short(you.checked), rival: short(rival.checked) }}
+          title={locked.hidden ? `${locked.hidden} more ${locked.hidden === 1 ? "point" : "points"} where they beat you` : "The full comparison"}
+          includes={["Every point side by side", "What to change on your page for each one", "Your score after those fixes"]}
+        />
+      )}
       {groups.map((g) => <Table key={g} title={g} rows={rows.filter((r) => r.group === g)} you={you.host} rival={rival.host} />)}
       <Share you={you} rival={rival} result={result} />
     </>
   );
 }
 
-const Side = ({ report, label, leads }: { report: KitReport; label: string; leads: boolean }) => (
+type Side = BattleReport["you"];
+const Side = ({ report, label, leads }: { report: Side; label: string; leads: boolean }) => (
   <div className="ugc" data-leads={leads || undefined}>
     <small>{label}</small>
     <strong>{report.score}</strong>
@@ -169,7 +176,7 @@ function Table({ title, rows, you, rival }: { title: string; rows: BattleRow[]; 
 const W = 1200, H = 630;
 
 /** The share card. Drawn in the browser, so it costs no request and nothing is uploaded. */
-function drawCard(ctx: CanvasRenderingContext2D, you: KitReport, rival: KitReport) {
+function drawCard(ctx: CanvasRenderingContext2D, you: Side, rival: Side) {
   const font = "system-ui, -apple-system, 'Segoe UI', sans-serif";
   const text = (s: string, x: number, y: number, size: number, weight: number, color: string, max = W - 120) => {
     let px = size;
@@ -196,7 +203,7 @@ function drawCard(ctx: CanvasRenderingContext2D, you: KitReport, rival: KitRepor
   text("Launchevo · AI website battle · page clarity out of 100", W / 2, 550, 30, 600, "#b9b2dd");
 }
 
-function Share({ you, rival, result }: { you: KitReport; rival: KitReport; result: "win" | "lose" | "draw" }) {
+function Share({ you, rival, result }: { you: Side; rival: Side; result: BattleReport["result"] }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const ctx = ref.current?.getContext("2d");

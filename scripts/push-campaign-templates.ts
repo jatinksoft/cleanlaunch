@@ -7,7 +7,7 @@
 import { resendManagementKey, resetTemplate } from "@/lib/resend-templates";
 import { TEMPLATE_IDS, type TemplateId } from "@/lib/email-templates";
 
-const CAMPAIGN: TemplateId[] = ["campaign-announcement", "campaign-launch-invite", "campaign-whats-new", "campaign-offer"];
+const CAMPAIGN: TemplateId[] = ["campaign-announcement", "campaign-waitlist-invite", "campaign-launch-invite", "campaign-whats-new", "campaign-offer"];
 
 async function main() {
   // The same key the app sends with (/admin/email, else RESEND_API_KEY), so templates land in that Resend account.

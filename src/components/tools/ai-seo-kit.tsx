@@ -10,6 +10,7 @@ import { saveKitHandoff } from "@/lib/tools/kit-handoff";
 import { buildKitPrompt, parseKitReply, type KitReply } from "@/lib/tools/kit-prompt";
 import { kitFiles } from "@/lib/tools/pack";
 import { CheckList, CheckSummary, CheckTool } from "./check-tool";
+import { LockedPanel } from "./locked-panel";
 import { Output } from "./output";
 import { AddRow, Row, useRows } from "./rows";
 import { TextField } from "./text-field";
@@ -20,12 +21,37 @@ const verdict = (score: number) => (score >= 85 ? "AI can read and quote this pa
 export default function AiSeoKit() {
   return (
     <CheckTool check="kit" label="Your product's website" placeholder="yourproduct.com" button="Build my kit">
-      {(report) => <Kit report={report} />}
+      {(report) => <Kit key={report.checked} report={report} />}
     </CheckTool>
   );
 }
 
 function Kit({ report }: { report: KitReport }) {
+  return (
+    <>
+      <div className={`panel ${styles.scoreCard}`}>
+        <div className={styles.score} data-level={report.score >= 85 ? "pass" : report.score >= 45 ? "warn" : "fail"} style={{ "--score": report.score } as React.CSSProperties}>
+          <span><strong>{report.score}</strong><small>of 100</small></span>
+        </div>
+        <div className="ugc">
+          <h2>{verdict(report.score)}</h2>
+          <p className="muted">{report.url}</p>
+          <CheckSummary items={report.items} counts={report.locked?.counts} />
+        </div>
+      </div>
+      {!report.english && <p className="notice" role="note">This page isn&apos;t in English. The checks on wording only know English, so some answers may be missed.</p>}
+
+      <Understood report={report} />
+      <CheckList items={report.items} />
+      {report.locked ? (
+        <LockedPanel locked={report.locked} site={report.checked} title={`${report.locked.hidden} more results and your ready files`} includes={["Every fix, most important first", "Title, description and FAQ to copy", "Structured data and llms.txt", "A prompt that improves it with your own AI"]} />
+      ) : <Fixes report={report} />}
+    </>
+  );
+}
+
+/** Everything the maker edits and copies. The server sends its data only when the kit is open for this visitor. */
+function Fixes({ report }: { report: KitReport }) {
   const [title, setTitle] = useState(report.title);
   const [description, setDescription] = useState(report.description);
   const [search, setSearch] = useState("");
@@ -40,20 +66,6 @@ function Kit({ report }: { report: KitReport }) {
 
   return (
     <>
-      <div className={`panel ${styles.scoreCard}`}>
-        <div className={styles.score} data-level={report.score >= 85 ? "pass" : report.score >= 45 ? "warn" : "fail"} style={{ "--score": report.score } as React.CSSProperties}>
-          <span><strong>{report.score}</strong><small>of 100</small></span>
-        </div>
-        <div className="ugc">
-          <h2>{verdict(report.score)}</h2>
-          <p className="muted">{report.url}</p>
-          <CheckSummary items={report.items} />
-        </div>
-      </div>
-      {!report.english && <p className="notice" role="note">This page isn&apos;t in English. The checks on wording only know English, so some answers may be missed.</p>}
-
-      <Understood report={report} />
-      <CheckList items={report.items} />
       <OwnAi report={report} onReply={apply} />
 
       <section className={`panel ${styles.form}`} aria-label="Your text">

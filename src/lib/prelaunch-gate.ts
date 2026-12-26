@@ -18,7 +18,7 @@ const OPEN = [
 export const isOpenDuringPrelaunch = (pathname: string) => OPEN.some((p) => (p.endsWith("/") ? pathname.startsWith(p) : pathname === p || pathname.startsWith(`${p}/`)));
 
 let cached: { on: boolean; until: number } | null = null;
-let inflight: Promise<boolean> | null = null;
+let inflight: { read: Promise<boolean>; at: number } | null = null;
 
 async function readFlag(): Promise<boolean> {
   let on = cached?.on ?? false;
@@ -38,14 +38,23 @@ async function readFlag(): Promise<boolean> {
   return on;
 }
 
+/** One read at a time. One older than the 3 s limit was frozen together with its server and may never end: start again. */
+function refresh(): Promise<boolean> {
+  if (!inflight || Date.now() - inflight.at > 4000) inflight = { read: readFlag(), at: Date.now() };
+  return inflight.read;
+}
+
 /**
  * Stale-while-revalidate: only the very first request on an instance waits for the read; after that
  * every request answers from memory instantly and an expired value is refreshed in the background.
+ * `exact` waits for the refresh instead. Use it for rarely requested files that caches keep (sitemap, llms.txt):
+ * the server may sleep before a background refresh ends, and they would tell Google "not launched" for days.
  */
-export async function isPrelaunch(): Promise<boolean> {
-  if (!cached) return (inflight ??= readFlag());
-  if (cached.until <= Date.now()) inflight ??= readFlag();
-  return cached.on;
+export async function isPrelaunch(exact = false): Promise<boolean> {
+  if (!cached) return refresh();
+  if (cached.until > Date.now()) return cached.on;
+  const next = refresh();
+  return exact ? next : cached.on;
 }
 
 async function sign(value: string) {

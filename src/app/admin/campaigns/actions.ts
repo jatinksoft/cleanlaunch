@@ -57,6 +57,8 @@ export type PreviewResult = {
   error?: string;
   count?: number;
   suppressed?: number;
+  /** Left out of the waitlist invite: already on the waitlist. */
+  joined?: number;
   sample?: string[];
   problems?: string[];
   fields?: string[];
@@ -73,6 +75,7 @@ export async function previewCampaign(raw: unknown): Promise<PreviewResult> {
     return {
       count: aud.recipients.length,
       suppressed: aud.suppressed,
+      joined: aud.joined,
       sample: aud.recipients.slice(0, 5).map((r) => r.email),
       problems: checkVariables(template, spec.variables, fields, aud.recipients),
       fields,

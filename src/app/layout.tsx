@@ -39,12 +39,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <JsonLd
           data={[
-            { "@context": "https://schema.org", "@type": "Organization", name: "Launchevo", url: siteUrl, logo: `${siteUrl}/icon.svg` },
+            { "@context": "https://schema.org", "@type": "Organization", "@id": `${siteUrl}/#organization`, name: "Launchevo", description: "A weekly launch board for new software. Makers launch for free and get upvotes, reviews and feedback from early adopters.", url: siteUrl, logo: `${siteUrl}/icon.svg` },
             {
               "@context": "https://schema.org",
               "@type": "WebSite",
               name: "Launchevo",
               url: siteUrl,
+              publisher: { "@id": `${siteUrl}/#organization` },
               potentialAction: { "@type": "SearchAction", target: `${siteUrl}/search?q={search_term_string}`, "query-input": "required name=search_term_string" },
             },
           ]}

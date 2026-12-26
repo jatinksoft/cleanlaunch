@@ -68,7 +68,7 @@ export function buildFaqSchema(items: QA[]): string {
 }
 
 /** "<" is escaped so text that contains "</script>" can't end the tag early. */
-const jsonLdTag = (data: object) => `<script type="application/ld+json">\n${JSON.stringify(data, null, 2).replace(/</g, "\\u003c")}\n</script>`;
+export const jsonLdTag = (data: object) => `<script type="application/ld+json">\n${JSON.stringify(data, null, 2).replace(/</g, "\\u003c")}\n</script>`;
 
 /** The same questions as visible HTML. FAQ markup should only describe text people can see on the page. */
 export function buildFaqHtml(items: QA[]): string {
@@ -85,7 +85,7 @@ export function buildSiteSchema(s: SiteSchemaInput): string {
   return jsonLdTag({
     "@context": "https://schema.org",
     "@graph": [
-      { "@type": "Organization", ...org, name: s.name, url: home, logo: s.logo, email: s.email, sameAs: s.socials.length ? s.socials : undefined },
+      { "@type": "Organization", ...org, name: s.name, url: home, description: oneLine(s.description) || undefined, logo: s.logo, email: s.email, sameAs: s.socials.length ? s.socials : undefined },
       { "@type": "WebSite", "@id": `${home}#website`, name: s.name, url: home, publisher: org },
       ...(s.software ? [{ "@type": "SoftwareApplication", name: s.name, description: oneLine(s.description) || undefined, url: s.url, image: s.image, publisher: org }] : []),
     ],

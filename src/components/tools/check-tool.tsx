@@ -90,8 +90,9 @@ export const STATUS: Record<CheckStatus, { icon: IconName; text: string }> = {
   pass: { icon: "checkCircle", text: "Good" },
 };
 
-export function CheckSummary({ items }: { items: CheckItem[] }) {
-  const count = (s: CheckStatus) => items.filter((i) => i.status === s).length;
+/** `counts` is for a locked report, which carries only some of its items. */
+export function CheckSummary({ items, counts }: { items: CheckItem[]; counts?: Record<CheckStatus, number> }) {
+  const count = (s: CheckStatus) => counts?.[s] ?? items.filter((i) => i.status === s).length;
   return (
     <ul className={styles.summary}>
       <li data-status="fail"><strong>{count("fail")}</strong> to fix</li>

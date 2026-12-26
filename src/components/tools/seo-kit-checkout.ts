@@ -14,7 +14,7 @@ export type KitCheckout =
   | { ok: true; keyId: string; rzpOrderId: string; amount: number; currency: string; description: string; email: string }
   | { ok: false; error: string; login?: boolean; owned?: boolean };
 
-/** Buy the kit for one website. The browser sends only the website; the price is read here. */
+/** Buy the SEO pass for one website: it opens every paid tool. The browser sends only the website; the price is read here. */
 export async function startKitCheckout(site: unknown): Promise<KitCheckout> {
   const user = await getUser();
   if (!user) return { ok: false, error: "Log in to continue.", login: true };
@@ -30,7 +30,7 @@ export async function startKitCheckout(site: unknown): Promise<KitCheckout> {
   try {
     const offer = await getKitOffer();
     // Free again, or bought in another tab: a reload shows everything, so nobody pays for nothing.
-    if (!offer.paid || (await ownsKit(user.id, host))) return { ok: false, error: "This kit is already open for you.", owned: true };
+    if (!offer.tools.length || (await ownsKit(user.id, host))) return { ok: false, error: "This is already open for you.", owned: true };
 
     const { data: order, error } = await admin.from("seo_kit_orders").insert({ user_id: user.id, host, page_url: page.toString().slice(0, 2000), amount_cents: offer.price, currency: CURRENCY }).select("id").single();
     if (error) throw error;
@@ -39,7 +39,7 @@ export async function startKitCheckout(site: unknown): Promise<KitCheckout> {
     // Without this link a payment could never be matched to the order, so don't open the payment window.
     const { error: linkError } = await admin.from("seo_kit_orders").update({ provider_order_id: rzp.id }).eq("id", orderId);
     if (linkError) throw linkError;
-    return { ok: true, keyId: serverEnv("RAZORPAY_KEY_ID"), rzpOrderId: rzp.id, amount: rzp.amount, currency: rzp.currency, description: `SEO growth kit for ${host}`, email: user.email ?? "" };
+    return { ok: true, keyId: serverEnv("RAZORPAY_KEY_ID"), rzpOrderId: rzp.id, amount: rzp.amount, currency: rzp.currency, description: `SEO pass for ${host}`, email: user.email ?? "" };
   } catch (e) {
     console.error("[kit-checkout.start]", e);
     if (orderId) await admin.from("seo_kit_orders").update({ status: "failed" }).eq("id", orderId);
@@ -56,7 +56,7 @@ const confirmSchema = z.object({
 /** Browser callback after payment. The webhook does the same when the tab is closed. */
 export async function confirmKitCheckout(input: unknown): Promise<{ ok: boolean; error?: string }> {
   const user = await getUser();
-  if (!user) return { ok: false, error: "Session expired. Your payment is safe; log in again to open your kit." };
+  if (!user) return { ok: false, error: "Session expired. Your payment is safe; log in again to open your report." };
   const parsed = confirmSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid payment response." };
   const p = parsed.data;
@@ -68,6 +68,6 @@ export async function confirmKitCheckout(input: unknown): Promise<{ ok: boolean;
     return { ok: true };
   } catch (e) {
     console.error("[kit-checkout.confirm]", e); // the webhook retries
-    return { ok: false, error: "Your payment went through. Your kit opens within a minute: reload this page." };
+    return { ok: false, error: "Your payment went through. Your report opens within a minute: reload this page." };
   }
 }

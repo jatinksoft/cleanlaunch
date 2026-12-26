@@ -1,0 +1,11 @@
+.art { display: block; width: 100%; height: auto; }
+.body { fill: #f5f3ff; } .shade { fill: #cfc8ee; } .stand { fill: #e4dffb; } .fin { fill: #7c5cff; }
+.screen { fill: #140f2d; } .beacon, .bad { fill: #ff5a5f; } .ok { fill: #c6ff3d; } .warn { fill: #ffb020; } .rail { fill: #342a63; }
+.line { fill: none; stroke: #8b82b8; stroke-width: 3; stroke-linecap: round; }
+.stripe { stroke: #7c5cff; stroke-width: 5; stroke-linecap: round; }
+.track, .arc { fill: none; stroke-width: 7; }
+.track { stroke: #342a63; }
+.arc { stroke: #c6ff3d; stroke-linecap: round; stroke-dasharray: 72 100; rotate: -90deg; transform-origin: 84px 134px; }
+.score { fill: #fff; font: 800 20px var(--font-mono); }
+.name { fill: #cfc8ee; font: 600 10px var(--font-mono); }
+:global(:root:not([data-theme="dark"])) .body { fill: #fff; stroke: #d9d2f3; }

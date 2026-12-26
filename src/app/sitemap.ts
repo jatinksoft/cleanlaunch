@@ -10,7 +10,7 @@ const base = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").repla
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const supabase = await createClient(); // request data first, so the prelaunch check may read the clock
   // Before launch every other page redirects to /launch: list only pages that really open (no "page with redirect").
-  if (await isPrelaunch()) {
+  if (await isPrelaunch(true)) {
     void supabase;
     return [
       { url: `${base}/launch`, changeFrequency: "daily", priority: 1 },
@@ -28,6 +28,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/explore`, changeFrequency: "daily", priority: 0.7 },
     { url: `${base}/pricing`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${base}/tools`, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${base}/seo`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${base}/directories`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${base}/investors`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${base}/about`, changeFrequency: "monthly", priority: 0.4 },

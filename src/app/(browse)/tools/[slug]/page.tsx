@@ -7,6 +7,8 @@ import { JsonLd } from "@/components/json-ld";
 import { PageSkeleton } from "@/components/skeleton";
 import { ToolRunner } from "@/components/tools/tool-runner";
 import { env } from "@/lib/env";
+import { getSiteSettings } from "@/lib/site-settings";
+import { isLocked, isPaidTool } from "@/lib/tools/paid";
 import { getTool, relatedTools, TOOLS } from "@/lib/tools/registry";
 import { LiftOff, ToolList } from "../tool-list";
 import styles from "../tools-page.module.css";
@@ -31,6 +33,7 @@ export default function ToolPage({ params }: PageProps<"/tools/[slug]">) {
 async function Content({ params }: { params: PageProps<"/tools/[slug]">["params"] }) {
   const tool = getTool((await params).slug);
   if (!tool) notFound();
+  const locked = isPaidTool(tool.slug) && isLocked((await getSiteSettings()).paidTools.filter(isPaidTool), tool.slug);
   const site = env.NEXT_PUBLIC_SITE_URL;
   const url = `${site}/tools/${tool.slug}`;
 
@@ -46,8 +49,8 @@ async function Content({ params }: { params: PageProps<"/tools/[slug]">["params"
             url,
             applicationCategory: "BusinessApplication",
             operatingSystem: "Any",
-            // The growth kit can be switched to paid in the admin, so it makes no promise about its price.
-            ...(tool.slug === "seo-growth-kit" ? {} : { offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } }),
+            // A tool that is switched to paid must not tell search engines it is free.
+            ...(locked ? {} : { offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } }),
           },
           {
             "@context": "https://schema.org",

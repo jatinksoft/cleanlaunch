@@ -19,6 +19,7 @@ import { planParts, planSchema as directoryPlanSchema, targetSchema as growthTar
 import { upsertSubmissions } from "@/lib/submissions";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hasServerEnv } from "@/lib/server-env";
+import { isPaidTool } from "@/lib/tools/paid";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -480,28 +481,27 @@ export async function updatePlan(_prev: PlanState, formData: FormData): Promise<
   return { ok: true };
 }
 
-const kitSchema = z.object({ paid: z.enum(["0", "1"]), price: rupees });
-
-/** SEO growth kit: free or paid, and its price. Orders keep the price they were created with. */
+/** SEO tools: which are paid, and the one price that opens them all for a website. Orders keep their own price. */
 export async function updateKitOffer(_prev: PlanState, formData: FormData): Promise<PlanState> {
   const admin = await requireAdmin("/admin/pricing");
-  const parsed = kitSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
-  const paid = parsed.data.paid === "1";
-  if (paid && !hasServerEnv("RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET")) return { error: "Add the Razorpay keys first. Until then nobody could pay, so the kit stays free." };
+  const price = rupees.safeParse(formData.get("price"));
+  if (!price.success) return { error: price.error.issues[0]?.message ?? "Enter a price" };
+  const tools = [...new Set(formData.getAll("tools"))].filter(isPaidTool);
+  if (tools.length && !hasServerEnv("RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET")) return { error: "Add the Razorpay keys first, including the webhook secret. Until then nobody could pay, so the tools stay free." };
   const supabase = await createClient(); // RLS: only admins may update settings
   const { data, error } = await supabase
     .from("site_settings")
-    .update({ seo_kit_paid: paid, seo_kit_price_cents: parsed.data.price, updated_at: new Date().toISOString(), updated_by: admin.id })
+    .update({ paid_tools: tools, seo_kit_price_cents: price.data, updated_at: new Date().toISOString(), updated_by: admin.id })
     .eq("id", true)
     .select("id");
   if (error || !data.length) {
     if (error) console.error("[settings.kit]", error.code, error.message);
-    return { error: "Could not save. Has migration 0042 been run?" };
+    return { error: "Could not save. Has migration 0043 been run?" };
   }
-  await audit(supabase, admin.id, { action: "setting.seo_kit", target_type: "setting", target_id: "seo_kit", target_label: "SEO growth kit", note: `${paid ? "paid" : "free"}, ${formatMoney(parsed.data.price, CURRENCY)}` });
+  await audit(supabase, admin.id, { action: "setting.seo_kit", target_type: "setting", target_id: "seo_kit", target_label: "Paid SEO tools", note: `${tools.length ? tools.join(", ") : "all free"}; ${formatMoney(price.data, CURRENCY)}` });
   updateTag(TAGS.settings);
   revalidatePath("/admin/pricing");
+  revalidatePath("/tools/[slug]", "page"); // their structured data says whether a tool is free
   return { ok: true };
 }
 

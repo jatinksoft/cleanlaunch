@@ -80,9 +80,10 @@ const stripTags = (h: string) =>
     .trim();
 
 /** `site`/`siteLabel` let hosted templates (Resend) use {{{SITE_URL}}} instead of baking in the domain. */
-type LayoutOptions = { category?: EmailCategory; unsubscribeUrl?: string; site?: string; siteLabel?: string };
+type LayoutOptions = { /** Why they get this email, when the category's usual line wouldn't be true. */ reason?: string; category?: EmailCategory; unsubscribeUrl?: string; site?: string; siteLabel?: string };
 
-function footerText(o: { category?: EmailCategory; unsubscribeUrl?: string }) {
+function footerText(o: { reason?: string; category?: EmailCategory; unsubscribeUrl?: string }) {
+  if (o.reason) return o.reason;
   if (o.category === "newsletter") return "You're getting this because you subscribed to the Launchevo newsletter.";
   if (o.category === "activity") return "You're getting this because of activity on your Launchevo products.";
   return "You're getting this because of an action on your Launchevo account.";

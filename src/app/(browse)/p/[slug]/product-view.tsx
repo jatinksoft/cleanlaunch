@@ -66,6 +66,8 @@ export function ProductView({ data, adminSlot }: { data: ProductPageData; adminS
             sameAs: [product.website_url, product.x_url, product.linkedin_url, product.github_url].filter(Boolean),
             applicationCategory: product.category?.name ?? "BusinessApplication",
             operatingSystem: product.platforms?.length ? product.platforms.join(", ") : "Web",
+            // Only when the maker said it costs nothing: we don't know the amount of any other price.
+            ...(product.pricing_model === "free" || product.pricing_model === "open_source" ? { offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } } : {}),
             ...(product.logo_url ? { image: product.logo_url } : {}),
             ...(product.features?.length ? { featureList: product.features } : {}),
             ...(product.maker?.full_name ? { author: { "@type": "Person", name: product.maker.full_name } } : {}),

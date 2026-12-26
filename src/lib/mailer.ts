@@ -146,5 +146,5 @@ export function sampleVars(id: TemplateId): TemplateVars {
 /** Full HTML of a template with sample data, rendered locally (what non-Resend providers send). */
 export function previewHtml(id: TemplateId) {
   const r = renderLocal(id, plainValues(id, sampleVars(id), TEMPLATES[id].category === "transactional" ? undefined : "#unsubscribe"));
-  return { subject: r.subject, html: emailLayout(r.heading, r.blocks, { category: r.category, unsubscribeUrl: r.category === "transactional" ? undefined : "#unsubscribe" }) };
+  return { subject: r.subject, html: emailLayout(r.heading, r.blocks, { category: r.category, reason: (TEMPLATES[id] as TemplateDef).reason, unsubscribeUrl: r.category === "transactional" ? undefined : "#unsubscribe" }) };
 }

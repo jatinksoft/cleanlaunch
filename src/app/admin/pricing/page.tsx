@@ -75,13 +75,13 @@ export default async function AdminPricingPage() {
       <section className={`panel ${styles.planCard}`} aria-labelledby="kit" style={{ marginBottom: "var(--space-6)" }}>
         <header className={styles.planHead}>
           <div>
-            <h2 id="kit" className="with-icon"><Icon name="rocket" size={18} />SEO growth kit</h2>
-            <p className="muted"><Link href="/tools/seo-growth-kit" target="_blank">Open the kit</Link></p>
+            <h2 id="kit" className="with-icon"><Icon name="rocket" size={18} />Paid SEO tools</h2>
+            <p className="muted">Everyone can use every tool. A paid tool shows part of its result and locks the rest.</p>
           </div>
         </header>
         {!kit ? <p className="notice" role="alert">Could not load this setting. Please refresh the page.</p>
-          : !kit.ready ? <p className="muted">Run migration 0042 to set a price. Until then the kit is free for everyone.</p>
-          : <KitForm key={`${kit.paid}:${kit.price}`} paid={kit.paid} price={kit.price} />}
+          : !kit.ready ? <p className="muted">Run migrations 0042 and 0043 to choose paid tools and a price.</p>
+          : <KitForm key={`${kit.tools.join()}:${kit.price}`} tools={kit.tools} price={kit.price} />}
       </section>
 
       <div className={styles.plans}>

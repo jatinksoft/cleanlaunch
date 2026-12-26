@@ -8,8 +8,8 @@ import { TOOLS } from "@/lib/tools/registry";
 /** https://llmstxt.org: a concise markdown guide so AI assistants can understand and cite the site. */
 export async function GET() {
   await connection(); // decided per request: the prelaunch switch can flip at any time
-  return new Response((await isPrelaunch()) ? prelaunchLlmsTxt() : await buildLlmsTxt(), {
-    headers: { "Content-Type": "text/markdown; charset=utf-8", "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" },
+  return new Response((await isPrelaunch(true)) ? prelaunchLlmsTxt() : await buildLlmsTxt(), {
+    headers: { "Content-Type": "text/markdown; charset=utf-8", "Cache-Control": "public, s-maxage=600, stale-while-revalidate=600" },
   });
 }
 
@@ -44,6 +44,7 @@ async function buildLlmsTxt() {
 3. The page stays live forever with reviews, discussion and screenshots.
 
 ## Free tools
+- [SEO dashboard](${site}/seo): enter a website to see its robots.txt, sitemap, llms.txt, tags and schema next to an improved version
 ${TOOLS.map((t) => `- [${t.name}](${site}/tools/${t.slug}): ${t.summary}`).join("\n")}
 
 ## Top products

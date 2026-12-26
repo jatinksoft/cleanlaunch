@@ -164,7 +164,7 @@ export default async function BillingPage() {
                   <tr key={p.id}>
                     <td>{new Date(p.paid_at ?? p.created_at).toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric" })}</td>
                     <td>
-                      <strong>{p.kind === "directory" ? `Done-for-you: ${p.label}` : p.kind === "seo_kit" ? "SEO growth kit" : p.kind === "premium" ? premium.name : `${pricing.ads[p.kind === "ad_feed" ? "feed" : "sidebar"].name} · ${p.weeks.length} ${p.weeks.length === 1 ? "week" : "weeks"}`}</strong>
+                      <strong>{p.kind === "directory" ? `Done-for-you: ${p.label}` : p.kind === "seo_kit" ? "SEO pass" : p.kind === "premium" ? premium.name : `${pricing.ads[p.kind === "ad_feed" ? "feed" : "sidebar"].name} · ${p.weeks.length} ${p.weeks.length === 1 ? "week" : "weeks"}`}</strong>
                       {p.product && <span className={ui.noteInline} style={{ color: "var(--text-muted)" }}>{p.product.name}</span>}
                     </td>
                     <td className={ui.num}>{p.amount_cents === 0 && p.status === "paid" ? "Free" : formatMoney(p.amount_cents, p.currency)}</td>

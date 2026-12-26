@@ -27,6 +27,7 @@ export async function SiteHeader() {
           <Link href="/explore">Explore<PendingBar /></Link>
           <Link href="/pricing">Pricing<PendingBar /></Link>
           <Link href="/tools">Tools<PendingBar /></Link>
+          <Link href="/seo">SEO<PendingBar /></Link>
         </nav>
 
         <div className={styles.searchSlot}>
@@ -48,6 +49,7 @@ export async function SiteHeader() {
           <Link href="/week">This week<PendingBar /></Link>
           <Link href="/explore">Explore<PendingBar /></Link>
           <Link href="/tools">Free tools<PendingBar /></Link>
+          <Link href="/seo">SEO<PendingBar /></Link>
           <Link href="/directories">Directories<PendingBar /></Link>
           <Link href="/pricing">Pricing<PendingBar /></Link>
         </div>

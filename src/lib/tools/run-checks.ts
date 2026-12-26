@@ -1,17 +1,26 @@
 import "server-only";
 import { Resolver } from "node:dns/promises";
-import { metaMap, readBlocks, scanHtml, type PageText, type ScannedHtml } from "@/lib/html-scan";
+import { decodeEntities, metaMap, readBlocks, scanHtml, type Attrs, type PageText, type ScannedHtml } from "@/lib/html-scan";
 import { safeFetch, type Hop, type SafeResponse } from "@/lib/safe-fetch";
 import { fetchImageDataUrl, siteInfoFromHtml } from "@/lib/site-info";
-import { scoreOf, toDomain, toWebUrl, type AiFilesReport, type CheckItem, type CheckName, type CheckStatus, type EmailReport, type KitReport, type PackReport, type PreviewReport, type RedirectReport, type Reports, type SiteReport, type SitemapReport } from "./checks";
+import { scoreOf, toDomain, toWebUrl, type AiFilesReport, type BattleReport, type CheckItem, type CheckName, type CheckStatus, type EmailReport, type KitReport, type PackReport, type PreviewReport, type RedirectReport, type Reports, type SeoReport, type SiteReport, type SitemapReport } from "./checks";
 import { aiFileItems, buildLlmsFull, llmsLinks, RETRY, sitemapLine, UNREAD } from "./ai-files";
+import { compareKits } from "./battle";
 import { analyseKit, bareHost, faqFromJsonLd, findFaq, keyPages, mentionsPrice } from "./kit";
+import { imageSize } from "./image-size";
 import { isNoindex } from "./robots";
 import { openPoints, packFiles, packScore } from "./pack";
-import { MAX_SITEMAP_PAGES, pageKey, sitemapLinks, sitemapUrls } from "./sitemap";
+import { seoBoard } from "./seo-board";
+import { contentItems, descriptionItems, indexItems, outline, pageItems, robotsItems, schemaItems, sitemapItems, speedFacts, speedItems, tagItems, titleItems, type Crawl, type PageAudit, type Probe } from "./seo-audit";
+import { schemaPages, schemaPagesItem } from "./seo-schema-pages";
+import { isPrivatePath, MAX_SITEMAP_PAGES, pageKey, sitemapLinks, sitemapUrls } from "./sitemap";
 
 /** A problem we can explain to the visitor. Anything else is logged and shown as a generic message. */
-export class CheckError extends Error {}
+export class CheckError extends Error {
+  constructor(message: string, readonly field?: "you" | "rival") {
+    super(message);
+  }
+}
 
 const item = (group: string, id: string, label: string, status: CheckStatus, detail: string, fix?: string): CheckItem => ({ group, id, label, status, detail, fix: status === "pass" ? undefined : fix });
 
@@ -54,7 +63,7 @@ async function fetchPage(input: string) {
   if (res.status === 401 || res.status === 403 || res.status === 429) throw new CheckError(`That website blocked our checker (HTTP ${res.status}). Its bot protection may also block link previews.`);
   if (res.status >= 400) throw new CheckError(`That page answered with an error (HTTP ${res.status}).`);
   if (!(res.headers["content-type"] ?? "").includes("html")) throw new CheckError("That link isn't a web page.");
-  const page = scanHtml(res.body.toString("utf8"), ["html", "meta", "link", "h1", "img"]);
+  const page = scanHtml(res.body.toString("utf8"), ["html", "meta", "link", "h1", "img", "script", "iframe"]);
   return { res, page, meta: metaMap(page) };
 }
 
@@ -67,13 +76,24 @@ const rootFile = (path: string, base: URL) => shared(`file ${new URL(path, base)
 
 async function fetchRootFile(path: string, base: URL): Promise<string | null | undefined> {
   try {
-    const file = await safeFetch(new URL(path, base), { allowHttp: true, maxBytes: 64 * 1024, timeoutMs: 5000 });
+    const file = await safeFetch(new URL(path, base), { allowHttp: true, maxBytes: /sitemap|\.xml$/i.test(path) ? 512 * 1024 : 64 * 1024, timeoutMs: 5000 });
     const text = file.body.toString("utf8");
     if (file.status === 200) return /^\s*<(!doctype html|html)/i.test(text) ? null : text;
     return file.status === 404 || file.status === 410 ? null : undefined;
   } catch {
     return undefined;
   }
+}
+
+const MAX_CHILD_SITEMAPS = 6;
+
+/** Every address in a sitemap. An index of sitemaps (WordPress and most shops) is opened too. Null = we couldn't read all of it. */
+async function allSitemapUrls(xml: string, base: URL): Promise<string[] | null> {
+  if (!/<sitemapindex\b/i.test(xml)) return sitemapUrls(xml);
+  const parts = [...xml.matchAll(/<loc>\s*([^<\s]{1,2000})\s*<\/loc>/gi)].map((m) => decodeEntities(m[1])).filter((u) => URL.canParse(u) && bareHost(new URL(u).hostname) === bareHost(base.hostname));
+  if (!parts.length || parts.length > MAX_CHILD_SITEMAPS) return null;
+  const lists = await Promise.all(parts.map(async (u) => sitemapUrls((await rootFile(u, base)) ?? "")));
+  return lists.some((l) => !l) ? null : lists.flatMap((l) => l ?? []);
 }
 
 /** Everything that asks search engines to hold back: robots tags and the X-Robots-Tag header. */
@@ -96,13 +116,33 @@ function descriptionItem(group: string, description: string): CheckItem {
   return item(group, "description", "Meta description", ok ? "pass" : "warn", `${n} characters.`, n < 70 ? "Use the space: 70 to 160 characters works best." : "Search results usually cut this after about 160 characters.");
 }
 
+/** Does the share image load, and is it big and wide enough for a large card? Null when we can't tell. */
+async function shareImageItem(group: string, src: URL | undefined): Promise<CheckItem | null> {
+  if (!src) return null;
+  const add = (status: CheckStatus, detail: string, fix: string) => item(group, "ogImageSize", "Share image size", status, detail, fix);
+  try {
+    // The size is near the start of the file; a photo may carry camera data before it.
+    const res = await safeFetch(src, { accept: "image/*", allowHttp: true, maxBytes: 128 * 1024, timeoutMs: 5000 });
+    if (res.status === 404 || res.status === 410) return add("fail", "The image address leads to a missing file, so shared links show no picture.", "Upload the image again or correct the address in og:image.");
+    const size = res.status === 200 ? imageSize(res.body) : undefined;
+    if (!size) return null;
+    const shape = size.width / size.height;
+    const wide = shape >= 1.7 && shape <= 2.1;
+    const big = size.width >= 1200;
+    return add(wide && big ? "pass" : "warn", `${size.width} × ${size.height} pixels${big ? "" : ", too small for a sharp large card"}${wide ? "" : big ? ", so apps crop it" : ", and apps crop it"}.`, "Use 1200 × 630 pixels. Our share image maker creates one.");
+  } catch {
+    return null;
+  }
+}
+
 /* ---------- website checker ---------- */
 
 async function checkSite(input: string): Promise<SiteReport> {
   const { res, page, meta } = await loadPage(input);
   const url = res.url;
 
-  const [robots, sitemap, llms] = await Promise.all([rootFile("/robots.txt", url), rootFile("/sitemap.xml", url), rootFile("/llms.txt", url)]);
+  const ogImage = meta.get("og:image") ?? meta.get("twitter:image");
+  const [robots, sitemap, llms, imageItem] = await Promise.all([rootFile("/robots.txt", url), rootFile("/sitemap.xml", url), rootFile("/llms.txt", url), shareImageItem("Sharing", resolveUrl(ogImage, url))]);
 
   const SEARCH = "Search";
   const SHARE = "Sharing";
@@ -139,9 +179,9 @@ async function checkSite(input: string): Promise<SiteReport> {
   const sampleBad = (await Promise.all(sample.map(async (l) => {
     try {
       const r = await safeFetch(l, { allowHttp: true, maxBytes: 1, timeoutMs: 5000, maxRedirects: 0 });
-      return r.status !== 200;
-    } catch {
-      return true;
+      return r.status === 404 || r.status === 410;
+    } catch (err) {
+      return (err as Error).message === "too_many_redirects"; // slow or refusing us is no mistake in the sitemap
     }
   }))).filter(Boolean).length;
   const sitemapProblem = doubleSlash ? `${doubleSlash} of ${locs.length} addresses contain "//".` : sampleBad ? `${sampleBad} of the first ${sample.length} addresses don't load directly (error or redirect).` : "";
@@ -150,8 +190,8 @@ async function checkSite(input: string): Promise<SiteReport> {
   const ogTitle = meta.get("og:title");
   const ogText = meta.get("og:description");
   items.push(item(SHARE, "ogText", "Share title and text", ogTitle && ogText ? "pass" : "warn", ogTitle && ogText ? "og:title and og:description are set." : `Missing ${[!ogTitle && "og:title", !ogText && "og:description"].filter(Boolean).join(" and ")}.`, "Add Open Graph tags so shared links show your own message."));
-  const ogImage = meta.get("og:image") ?? meta.get("twitter:image");
   items.push(item(SHARE, "ogImage", "Share image", ogImage ? "pass" : "fail", ogImage ? "A share image is set." : "Links to this page show no image.", "Add an og:image, 1200 × 630 pixels."));
+  if (imageItem) items.push(imageItem);
   const card = meta.get("twitter:card");
   items.push(item(SHARE, "card", "X card", card ? "pass" : "warn", card ? `twitter:card is “${card.slice(0, 40)}”.` : "No twitter:card tag.", "Add twitter:card with the value summary_large_image."));
   const icon = page.tags("link").some((l) => /(^|\s)(icon|apple-touch-icon)(\s|$)/i.test(l.rel ?? ""));
@@ -174,6 +214,9 @@ async function checkSite(input: string): Promise<SiteReport> {
 
   return { url: url.toString(), score: scoreOf(items), items };
 }
+
+/** schema.org written into the tags instead of JSON-LD. */
+const microdataTypes = (html: string) => [...new Set([...html.matchAll(/itemtype\s*=\s*["']https?:\/\/schema\.org\/([A-Za-z]{1,40})/gi)].map((m) => m[1]))];
 
 function structuredTypes(blocks: string[]): string[] {
   const types = new Set<string>();
@@ -255,6 +298,17 @@ function findSitemap(robots: string | null | undefined, root: string | null | un
   return robots === undefined ? undefined : root;
 }
 
+/* ---------- AI website battle ---------- */
+
+export async function checkBattle(you: string, rival: string): Promise<BattleReport> {
+  const side = (input: string, field: "you" | "rival") => checkKit(input).catch((err: unknown) => {
+    throw err instanceof CheckError ? new CheckError(err.message, field) : err;
+  });
+  const [a, b] = await Promise.all([side(you, "you"), side(rival, "rival")]);
+  if (a.host === b.host) throw new CheckError("Enter two different websites.", "rival");
+  return compareKits(a, b);
+}
+
 /* ---------- AI files ---------- */
 
 const LLMS_LINKS = 3;
@@ -302,12 +356,16 @@ async function checkAiFiles(input: string): Promise<AiFilesReport> {
 
 /* ---------- sitemap ---------- */
 
-const CRAWL_PAGES = 24;
+const CRAWL_PAGES = 24; // plus the page itself: the site says "up to 25"
 const CRAWL_AT_ONCE = 6;
+/** Opened before the rest: a big menu must not push these past the limit. */
+const MAIN_PAGE = /^\/(?:[a-z]{2}\/)?(pricing|plans|features?|products?|services?|solutions|about(-us)?|contact(-us)?|blog|docs|faqs?)\/?$/i;
 const CRAWL_START_UNTIL = 11_000; // the route may run 20 s, and a page may take 4 s
 
 /** Follows links from the given page, a few at a time, and keeps the pages a search engine may list. */
-async function checkSitemap(input: string): Promise<SitemapReport> {
+const checkSitemap = async (input: string): Promise<SitemapReport> => (await crawlSite(input)).report;
+
+async function crawlSite(input: string): Promise<{ report: SitemapReport; crawl: Crawl }> {
   const started = performance.now();
   const { res, page, meta } = await loadPage(input);
   const base = res.url;
@@ -318,20 +376,32 @@ async function checkSitemap(input: string): Promise<SitemapReport> {
   const pages = new Map<string, { url: string; opened: boolean }>();
   const skipped: SitemapReport["skipped"] = [];
   const queue: string[] = [];
-  const enqueue = (html: string, from: URL) => {
+  const audits: PageAudit[] = [];
+  const problems: Crawl["problems"] = [];
+  const linkedFrom = new Map<string, string>();
+  const flag = (url: string, kind: Crawl["problems"][number]["kind"], note: string) => problems.push({ url, kind, note, from: linkedFrom.get(url) });
+  const audit = (url: string, html: string, scan: ScannedHtml, m: Map<string, string>, text: PageText, listed: boolean) => {
+    // A list of posts carries many dates: one alone is the page's own.
+    const times = [...new Set([...html.matchAll(/<time\b[^>]{0,200}?datetime=["']([^"']{10,40})/gi)].map((t) => t[1]))];
+    audits.push({ url, title: scan.title, description: m.get("description") ?? "", h1: scan.tags("h1").length, words: text.blocks.reduce((n, b) => n + b.text.split(/\s+/).filter(Boolean).length, 0), listed,
+      heading: text.blocks.find((b) => b.tag === "h1")?.text.slice(0, 200) ?? "", types: [...new Set([...structuredTypes(scan.jsonLd), ...microdataTypes(html)])], schema: scan.jsonLd.map(prettyJson).join("\n\n").slice(0, 6000),
+      image: resolveUrl(m.get("og:image"), new URL(url))?.toString(), published: m.get("article:published_time") ?? (times.length === 1 ? times[0] : undefined), modified: m.get("article:modified_time"), author: /^https?:/i.test(m.get("author") ?? "") ? undefined : m.get("author")?.slice(0, 100) });
+  };
+  const enqueue = (text: PageText, from: URL) => {
     // Links are resolved against the page they are on, then moved to the site's own address.
-    const hrefs = readBlocks(html).links.flatMap((l) => (URL.canParse(l.href, from) ? [new URL(l.href, from).toString()] : []));
+    const hrefs = text.links.flatMap((l) => (URL.canParse(l.href, from) ? [new URL(l.href, from).toString()] : []));
     for (const url of sitemapLinks(hrefs, base, robots ?? null)) {
       if (seen.size >= MAX_SITEMAP_PAGES || seen.has(pageKey(url))) continue;
       seen.add(pageKey(url));
+      linkedFrom.set(url, from.toString());
       queue.push(url);
     }
   };
   /** Why a loaded page doesn't belong in a sitemap, or null when it does. */
   const problem = (r: SafeResponse, scan: ScannedHtml, m: Map<string, string>) => {
-    if (isNoindex(robotsDirectives(m, r))) return "It asks search engines not to list it (noindex).";
+    if (isNoindex(robotsDirectives(m, r))) return { kind: "noindex" as const, note: "noindex", reason: "It asks search engines not to list it (noindex)." };
     const canonical = resolveUrl(relLinks(scan, "canonical")[0]?.href, r.url);
-    return canonical && pageKey(canonical.toString()) !== pageKey(r.url.toString()) ? `It names another page as the main one: ${canonical.toString().slice(0, 200)}` : null;
+    return canonical && pageKey(canonical.toString()) !== pageKey(r.url.toString()) ? { kind: "canonical" as const, note: "names another page as the main one", reason: `It names another page as the main one: ${canonical.toString().slice(0, 200)}` } : null;
   };
 
   async function visit(url: string) {
@@ -342,29 +412,62 @@ async function checkSitemap(input: string): Promise<SitemapReport> {
       skipped.push({ url, reason: "It didn't load." });
       return;
     }
-    if (r.status !== 200) return void skipped.push({ url, reason: `It answers with HTTP ${r.status}.` });
+    if (r.status !== 200) {
+      // 401, 403 and 429 are for us, not for visitors; a 5xx may be gone in a minute. Only a clear "not found" is a broken link.
+      if (r.status === 404 || r.status === 410) flag(url, "broken", `HTTP ${r.status}`);
+      return void skipped.push({ url, reason: `It answers with HTTP ${r.status}.` });
+    }
     if (!(r.headers["content-type"] ?? "").includes("html")) return void skipped.push({ url, reason: "It isn't a web page." });
     if (pageKey(r.url.toString()) !== pageKey(url)) {
+      // To a login or another website (a status page) is how those links work, not a detour.
+      if (bareHost(r.url.hostname) === bareHost(base.hostname) && !isPrivatePath(r.url.pathname)) flag(url, "redirect", `redirects to ${r.url.pathname.slice(0, 100)}`);
       skipped.push({ url, reason: `It redirects to ${r.url.toString().slice(0, 200)}` });
       return;
     }
     const html = r.body.toString("utf8");
-    const scan = scanHtml(html, ["html", "meta", "link"]);
-    const reason = problem(r, scan, metaMap(scan));
-    if (reason) skipped.push({ url, reason });
-    else pages.set(pageKey(url), { url: base.origin + r.url.pathname, opened: true });
-    enqueue(html, r.url);
+    const scan = scanHtml(html, ["html", "meta", "link", "h1"]);
+    const m = metaMap(scan);
+    const text = readBlocks(html);
+    const wrong = problem(r, scan, m);
+    audit(url, html, scan, m, text, !wrong);
+    if (wrong) {
+      flag(url, wrong.kind, wrong.note);
+      skipped.push({ url, reason: wrong.reason });
+    } else pages.set(pageKey(url), { url: base.origin + r.url.pathname, opened: true });
+    enqueue(text, r.url);
   }
 
   const first = base.origin + base.pathname;
   seen.add(pageKey(first));
-  const reason = problem(res, page, meta);
-  if (reason) skipped.push({ url: first, reason });
-  else pages.set(pageKey(first), { url: first, opened: true });
-  enqueue(res.body.toString("utf8"), base);
+  const homeHtml = res.body.toString("utf8");
+  const home = readBlocks(homeHtml);
+  const wrong = problem(res, page, meta);
+  audit(first, homeHtml, page, meta, home, !wrong);
+  if (wrong) {
+    flag(first, wrong.kind, wrong.note);
+    skipped.push({ url: first, reason: wrong.reason });
+  } else pages.set(pageKey(first), { url: first, opened: true });
+  enqueue(home, base);
 
   const listedSitemap = declared && URL.canParse(declared, base) ? rootFile(declared, base) : undefined;
-  for (let opened = 0; queue.length && opened < CRAWL_PAGES && performance.now() - started < CRAWL_START_UNTIL; ) {
+  const listed = Promise.resolve(listedSitemap).then(async (file) => {
+    const xml = findSitemap(robots, rootSitemap, declared, file);
+    return { xml, known: typeof xml === "string" ? await allSitemapUrls(xml, base) : null };
+  });
+  let fromSitemap = false;
+  for (let opened = 0; opened < CRAWL_PAGES && performance.now() - started < CRAWL_START_UNTIL; ) {
+    if (!queue.length && !fromSitemap) {
+      // Out of links: open pages only the sitemap names. Menus built with JavaScript show us no links at all.
+      fromSitemap = true;
+      for (const url of sitemapLinks((await listed).known ?? [], base, robots ?? null)) {
+        if (queue.length >= CRAWL_PAGES - opened) break;
+        if (seen.has(pageKey(url))) continue;
+        seen.add(pageKey(url));
+        queue.push(url);
+      }
+    }
+    if (!queue.length) break;
+    queue.sort((a, b) => Number(MAIN_PAGE.test(new URL(b).pathname)) - Number(MAIN_PAGE.test(new URL(a).pathname)));
     const batch = queue.splice(0, Math.min(CRAWL_AT_ONCE, CRAWL_PAGES - opened));
     opened += batch.length;
     await Promise.all(batch.map(visit));
@@ -372,27 +475,32 @@ async function checkSitemap(input: string): Promise<SitemapReport> {
   for (const url of queue) pages.set(pageKey(url), { url, opened: false });
 
   const list = [...pages.values()].sort((a, b) => a.url.localeCompare(b.url));
-  const xml = findSitemap(robots, rootSitemap, declared, await listedSitemap);
-  const known = typeof xml === "string" ? sitemapUrls(xml) : null;
+  const { xml, known } = await listed;
   const keys = new Set(known?.map(pageKey));
-  return {
+  const report: SitemapReport = {
     url: base.toString(),
     pages: list,
     skipped,
     existing: xml === null ? undefined : { unread: xml === undefined || undefined, count: known?.length ?? 0, missing: known ? list.filter((p) => !keys.has(pageKey(p.url))).map((p) => p.url) : undefined },
   };
+  return { report, crawl: { pages: audits, found: list.length + skipped.length, problems } };
 }
 
 /* ---------- SEO growth kit ---------- */
 
 /** All four checks together. Only the first must work: it says what the page is; the others may fail alone. */
-async function checkPack(input: string): Promise<PackReport> {
+async function growthChecks(input: string) {
   const optional = <T>(run: Promise<T>) => run.catch((err: unknown) => {
     if (!(err instanceof CheckError)) console.error("[tools] pack part", err);
     return undefined;
   });
-  const [kit, site, aifiles, sitemap] = await Promise.all([checkKit(input), optional(checkSite(input)), optional(checkAiFiles(input)), optional(checkSitemap(input))]);
-  const all = { kit, site, aifiles, sitemap };
+  const [kit, site, aifiles, crawled] = await Promise.all([checkKit(input), optional(checkSite(input)), optional(checkAiFiles(input)), optional(crawlSite(input))]);
+  return { kit, site, aifiles, sitemap: crawled?.report, crawl: crawled?.crawl };
+}
+
+async function checkPack(input: string): Promise<PackReport> {
+  const all = await growthChecks(input);
+  const { kit, site, aifiles, sitemap } = all;
   const points = openPoints(all);
   return {
     url: kit.url,
@@ -409,6 +517,91 @@ async function checkPack(input: string): Promise<PackReport> {
     pointCount: points.length,
     files: packFiles(all),
   };
+}
+
+/* ---------- SEO dashboard ---------- */
+
+/** Where an address leads. "none" = nothing answers there; undefined = we couldn't tell. */
+async function probe(address: string): Promise<Probe> {
+  try {
+    const r = await safeFetch(address, { allowHttp: true, maxBytes: 1, timeoutMs: 4000, maxRedirects: 4 });
+    return { status: r.status, url: r.url.toString() };
+  } catch (err) {
+    const { code = "" } = err as { code?: string };
+    return code === "ENOTFOUND" || code === "ENODATA" || code === "ECONNREFUSED" ? "none" : undefined;
+  }
+}
+
+/** example.com ↔ www.example.com. None for app.example.com: a www before that is not expected. */
+function wwwTwin(host: string) {
+  if (host.startsWith("www.")) return host.slice(4);
+  return /^[^.]+\.([a-z]{2,}|(co|com|org|net|gov|ac)\.[a-z]{2})$/i.test(host) ? `www.${host}` : undefined;
+}
+
+/** The checks of the growth kit, plus the files as they are now. Everything loads once: see shared(). */
+async function checkSeo(input: string): Promise<SeoReport> {
+  const files = loadPage(input).then(async ({ res: { url } }) => {
+    const [robots, llms, llmsFull, facts, root] = await Promise.all(["/robots.txt", "/llms.txt", "/llms-full.txt", "/facts.json", "/sitemap.xml"].map((path) => rootFile(path, url)));
+    const declared = typeof root === "string" ? undefined : sitemapLine(robots);
+    return { robots, llms, llmsFull, facts, sitemap: findSitemap(robots, root, declared, declared && URL.canParse(declared, url) ? await rootFile(declared, url) : undefined) };
+  });
+  const probes = loadPage(input).then(async ({ res: { url } }) => {
+    const twin = wwwTwin(url.host);
+    const [http, other, lost] = await Promise.all([probe(`http://${url.host}/`), twin ? probe(`${url.protocol}//${twin}/`) : undefined, probe(`${url.origin}/no-such-page-${url.host.length}x7q`)]);
+    return { http, twin: twin ? { host: twin, probe: other } : undefined, lost };
+  });
+  const [{ page, meta, res }, { crawl, ...parts }, found, answers] = await Promise.all([loadPage(input), growthChecks(input), files, probes]);
+  const canonicals = relLinks(page, "canonical").flatMap((l) => resolveUrl(l.href, res.url)?.toString() ?? []);
+  const canonical = relLinks(page, "canonical")[0]?.href;
+  const html = res.body.toString("utf8");
+  const home = readBlocks(html);
+  const images = page.tags("img");
+  const styles = relLinks(page, "stylesheet");
+  const speed = { url: res.url, headers: res.headers, bytes: res.body.length, viewport: meta.get("viewport") ?? "", images, scripts: page.tags("script"), styles, iframes: page.tags("iframe") };
+  const assets = [...speed.scripts.map((s: Attrs) => s.src), ...styles.map((s) => s.href)].flatMap((h) => { const u = resolveUrl(h, res.url); return u?.host === res.url.host && !u.pathname.startsWith("/cdn-cgi/") ? [u.pathname + u.search] : []; });
+  const microdata = microdataTypes(html);
+  const otherPages = schemaPages(crawl?.pages ?? [], res.url.toString(), { name: parts.kit.name, url: parts.kit.url, logo: parts.kit.logo });
+  const names = [parts.kit.name, bareHost(res.url.hostname).split(".")[0]];
+  const xml = found.sitemap;
+  const shown = [...meta].filter(([key]) => /^(robots|og:|twitter:)/.test(key)).slice(0, 30);
+  return seoBoard({
+    ...parts,
+    extra: {
+      index: indexItems({ url: res.url, canonicals, ...answers, hreflang: relLinks(page, "alternate").filter((l) => l.hreflang) }),
+      pages: crawl ? pageItems(crawl) : [],
+      speed: speedItems(speed),
+      content: contentItems(home, images, res.url),
+      robots: typeof found.robots === "string" ? robotsItems(found.robots, res.url.pathname + res.url.search, assets) : [],
+      sitemap: typeof xml === "string" ? sitemapItems(xml, res.url, crawl, Date.now()) : [],
+      title: titleItems(page.title, names, res.url.toString(), crawl),
+      description: descriptionItems(meta.get("description") ?? "", page.title, res.url.toString(), crawl),
+      tags: tagItems(meta, resolveUrl(canonical, res.url), res.url),
+      schema: schemaItems({ blocks: page.jsonLd, microdata, host: res.url.host, siteName: meta.get("og:site_name"), socials: Object.values(parts.kit.socials), text: home.blocks.map((b) => b.text).join(" ") }),
+    },
+    now: {
+      index: [`address: ${res.url}`, canonical && `canonical: ${canonical}`, `robots: ${robotsDirectives(meta, res).split(",").map((s) => s.trim()).filter(Boolean).join(", ") || "no rule, so listing is allowed"}`].filter(Boolean).join("\n"),
+      pages: crawl?.pages.map((p) => `${new URL(p.url).pathname}\n    ${p.title || "(no title)"}`).join("\n") ?? "",
+      speed: speedFacts(speed, res.status, res.hops[res.hops.length - 1].ms),
+      content: outline(home),
+    },
+    microdata: microdata.length > 0,
+    schemaPages: otherPages,
+    schemaPagesItem: schemaPagesItem(otherPages),
+    files: found,
+    path: res.url.pathname + res.url.search,
+    title: page.title.slice(0, 1000),
+    description: (meta.get("description") ?? "").slice(0, 2000),
+    head: [canonical && `canonical: ${canonical}`, ...shown.map(([key, value]) => `${key}: ${value}`)].filter(Boolean).join("\n").slice(0, 8000),
+    schema: page.jsonLd.map(prettyJson).join("\n\n"),
+  });
+}
+
+function prettyJson(text: string): string {
+  try {
+    return JSON.stringify(JSON.parse(text), null, 2);
+  } catch {
+    return text.trim(); // broken JSON is shown as it is
+  }
 }
 
 /* ---------- link preview ---------- */
@@ -556,8 +749,9 @@ async function checkEmail(input: string): Promise<EmailReport> {
 
 /* ---------- entry point ---------- */
 
-export const CHECKS: { [K in CheckName]: (input: string) => Promise<Reports[K]> } = {
+export const CHECKS: { [K in Exclude<CheckName, "battle">]: (input: string) => Promise<Reports[K]> } = {
   pack: checkPack,
+  seo: checkSeo,
   aifiles: checkAiFiles,
   sitemap: checkSitemap,
   kit: checkKit,

@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import Link from "next/link";
 import { Logo } from "@/components/brand-mark";
 import { PREVIEW_COOKIE, hasValidPreview, isPrelaunch } from "@/lib/prelaunch-gate";
@@ -13,7 +14,8 @@ const LINKS: [string, string][] = [["/about", "About"], ["/faq", "FAQ"], ["/cont
  * waitlist. Admins previewing the site keep the normal chrome. Streams in, so the page stays static.
  */
 export async function PrelaunchChrome() {
-  const jar = await cookies(); // first: marks this as request-time, before the flag read (uses the clock)
+  await connection(); // first: the flag read uses the clock, so none of this may be prerendered
+  const jar = await cookies();
   const on = await isPrelaunch();
   if (!on || (await hasValidPreview(jar.get(PREVIEW_COOKIE)?.value))) return null;
   return (

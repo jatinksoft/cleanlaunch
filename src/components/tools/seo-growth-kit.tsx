@@ -1,17 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "@/components/icon";
-import { openRazorpay } from "@/components/razorpay-checkout";
-import { formatMoney } from "@/lib/format";
-import { CURRENCY } from "@/lib/pricing";
 import type { PackReport } from "@/lib/tools/checks";
 import { zipText } from "@/lib/tools/zip";
 import { CheckTool } from "./check-tool";
+import { LockedPanel } from "./locked-panel";
 import { Output } from "./output";
-import { confirmKitCheckout, startKitCheckout } from "./seo-kit-checkout";
 import styles from "./tools.module.css";
 
 export default function SeoGrowthKit() {
@@ -61,10 +57,12 @@ function Growth({ report }: { report: PackReport }) {
               <li key={p.label} data-status={p.status}><Icon name={p.status === "fail" ? "xCircle" : "alert"} size={20} /><div className="ugc"><strong>{p.label}</strong><p className="muted">{p.detail}</p><p>{p.fix}</p></div></li>
             ))}
           </ul>
-          {pointCount > SHOWN && <p className={styles.battleNext}>{pointCount - SHOWN} more are in fix-list.txt below.</p>}
+          {pointCount > SHOWN && <p className={styles.battleNext}>{pointCount - SHOWN} more are in fix-list.txt below{report.locked ? ", after you unlock it" : ""}.</p>}
         </section>
       )}
-      {report.price === undefined ? <Files files={open} host={report.host} /> : <Locked report={report} price={report.price} />}
+      {report.locked ? (
+        <LockedPanel locked={report.locked} site={report.checked} title={`Your ${report.files.length} files are ready`} includes={[...(pointCount > points.length ? [`All ${pointCount} fixes, most important first`] : []), ...report.files.map((f) => f.name)]} />
+      ) : <Files files={open} host={report.host} />}
 
       <section className={`panel ${styles.group}`} aria-label="Then grow">
         <h2>Then grow</h2>
@@ -79,54 +77,6 @@ function Growth({ report }: { report: PackReport }) {
         </ul>
       </section>
     </>
-  );
-}
-
-/** Shown while the kit is paid and this visitor hasn't bought it for this website. The server sent no file contents. */
-function Locked({ report, price }: { report: PackReport; price: number }) {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const here = `/tools/seo-growth-kit?q=${encodeURIComponent(report.checked)}`;
-  const reopen = () => { window.location.search = here.slice(here.indexOf("?")); }; // reloads and runs the kit again, now with the files
-
-  async function pay() {
-    setError("");
-    setBusy(true);
-    const stop = (message = "") => { setBusy(false); setError(message); };
-    try {
-      const session = await startKitCheckout(report.checked);
-      if (!session.ok) {
-        if (session.login) return router.push(`/login?next=${encodeURIComponent(here)}`);
-        if (session.owned) return reopen();
-        return stop(session.error);
-      }
-      await openRazorpay(session, {
-        onDismiss: () => stop(),
-        onFail: stop,
-        onSuccess: async (res) => {
-          const out = await confirmKitCheckout(res).catch(() => ({ ok: false, error: "We couldn't confirm it yet. If you paid, your kit opens within a minute: reload this page." }));
-          if (out.ok) reopen();
-          else stop(out.error);
-        },
-      });
-    } catch {
-      stop("Could not start checkout. Check your connection and retry.");
-    }
-  }
-
-  return (
-    <section className={`panel ${styles.group}`} aria-label="Get the full kit">
-      <h2>Your {report.files.length} files are ready</h2>
-      <ul>
-        {report.files.map((f) => <li key={f.name}><Icon name="lock" size={20} /><div><strong>{f.name}</strong><p className="muted">{f.where}</p></div></li>)}
-      </ul>
-      <div className={`${styles.launchWith} ${styles.battleCta}`}>
-        <p className={styles.note}>One payment for {report.host}. Come back any time for fresh files. <Link href="/terms#payments" className={styles.textLink}>Payment terms</Link></p>
-        <button type="button" className="btn btn-primary" onClick={pay} disabled={busy}>{busy ? "Opening checkout…" : `Get the full kit for ${formatMoney(price, CURRENCY)}`}</button>
-      </div>
-      {error && <p className={styles.error} role="alert"><Icon name="alert" size={16} />{error}</p>}
-    </section>
   );
 }
 
