@@ -4,6 +4,7 @@ import { TAGS } from "@/lib/cache-tags";
 import { getCategories, getLaunches } from "@/lib/products";
 import { EmptyState, ProductCard, ProductList } from "@/components/product-card";
 import { ProductLogo } from "@/components/product-logo";
+import { PageLd } from "@/components/json-ld";
 import { DaySky } from "@/components/day-sky";
 import type { ProductCardData } from "@/lib/types";
 import styles from "./launches.module.css";
@@ -18,6 +19,13 @@ export async function LaunchesView({ category }: { category?: string }) {
 
   return (
     <>
+      {/* The full list names the home page as its main address, so only categories describe themselves. */}
+      {active && (
+        <PageLd
+          type="CollectionPage" path={`/launches/${active.slug}`} name={`${active.name} launches`} description={`New ${active.name} products launched on Launchevo, ranked by the community.`}
+          items={products.slice(0, 10).map((p) => ({ name: p.name, path: `/p/${p.slug}` }))}
+        />
+      )}
       <header className={styles.head}>
         <DaySky />
         <div className={styles.intro}>

@@ -7,6 +7,7 @@ import { DaySky } from "@/components/day-sky";
 import { Icon } from "@/components/icon";
 import { OrderForm } from "./order-form";
 import { MyOrders } from "./my-orders";
+import { PageLd } from "@/components/json-ld";
 import styles from "./autosubmit.module.css";
 
 export const metadata: Metadata = {
@@ -26,6 +27,7 @@ export default function AutosubmitPage() {
 
   return (
     <>
+      <PageLd path="/directories/autosubmit" name="Done-for-you directory submissions" description="Pick a package and we submit your product to the best startup directories by hand, then report every listing as it goes live." parents={[["Directories", "/directories"]]} />
       <header className={styles.hero}>
         <DaySky />
         <p className={styles.kicker}><Icon name="rocket" size={14} />Done for you · Directories</p>

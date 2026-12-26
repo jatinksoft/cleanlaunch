@@ -356,8 +356,9 @@ async function checkAiFiles(input: string): Promise<AiFilesReport> {
 
 /* ---------- sitemap ---------- */
 
-const CRAWL_PAGES = 24; // plus the page itself: the site says "up to 25"
+const CRAWL_PAGES = 59; // plus the page itself: the site says "up to 60"
 const CRAWL_AT_ONCE = 6;
+const CRAWL_REFUSALS = 3; // in a row: the site wants us to stop, and going on could get our server blocked
 /** Opened before the rest: a big menu must not push these past the limit. */
 const MAIN_PAGE = /^\/(?:[a-z]{2}\/)?(pricing|plans|features?|products?|services?|solutions|about(-us)?|contact(-us)?|blog|docs|faqs?)\/?$/i;
 const CRAWL_START_UNTIL = 11_000; // the route may run 20 s, and a page may take 4 s
@@ -404,14 +405,22 @@ async function crawlSite(input: string): Promise<{ report: SitemapReport; crawl:
     return canonical && pageKey(canonical.toString()) !== pageKey(r.url.toString()) ? { kind: "canonical" as const, note: "names another page as the main one", reason: `It names another page as the main one: ${canonical.toString().slice(0, 200)}` } : null;
   };
 
+  let refusals = 0;
+  let stopped = false; // for good: a slow page that still arrives must not start it again
+  const refused = (yes: boolean) => {
+    refusals = yes ? refusals + 1 : 0;
+    stopped ||= refusals >= CRAWL_REFUSALS;
+  };
   async function visit(url: string) {
     let r: SafeResponse;
     try {
       r = await safeFetch(url, { accept: "text/html,application/xhtml+xml", allowHttp: true, timeoutMs: 4000 });
     } catch {
+      refused(true);
       skipped.push({ url, reason: "It didn't load." });
       return;
     }
+    refused([403, 429, 503].includes(r.status));
     if (r.status !== 200) {
       // 401, 403 and 429 are for us, not for visitors; a 5xx may be gone in a minute. Only a clear "not found" is a broken link.
       if (r.status === 404 || r.status === 410) flag(url, "broken", `HTTP ${r.status}`);
@@ -454,23 +463,31 @@ async function crawlSite(input: string): Promise<{ report: SitemapReport; crawl:
     const xml = findSitemap(robots, rootSitemap, declared, file);
     return { xml, known: typeof xml === "string" ? await allSitemapUrls(xml, base) : null };
   });
+  // A new page starts as soon as one ends, so a slow page holds up nobody else.
+  const active = new Set<Promise<void>>();
+  let opened = 0;
   let fromSitemap = false;
-  for (let opened = 0; opened < CRAWL_PAGES && performance.now() - started < CRAWL_START_UNTIL; ) {
-    if (!queue.length && !fromSitemap) {
-      // Out of links: open pages only the sitemap names. Menus built with JavaScript show us no links at all.
-      fromSitemap = true;
-      for (const url of sitemapLinks((await listed).known ?? [], base, robots ?? null)) {
-        if (queue.length >= CRAWL_PAGES - opened) break;
-        if (seen.has(pageKey(url))) continue;
-        seen.add(pageKey(url));
-        queue.push(url);
-      }
-    }
-    if (!queue.length) break;
+  const mayOpen = () => !stopped && opened < CRAWL_PAGES && performance.now() - started < CRAWL_START_UNTIL;
+  for (;;) {
     queue.sort((a, b) => Number(MAIN_PAGE.test(new URL(b).pathname)) - Number(MAIN_PAGE.test(new URL(a).pathname)));
-    const batch = queue.splice(0, Math.min(CRAWL_AT_ONCE, CRAWL_PAGES - opened));
-    opened += batch.length;
-    await Promise.all(batch.map(visit));
+    while (queue.length && active.size < CRAWL_AT_ONCE && mayOpen()) {
+      opened++;
+      const visiting: Promise<void> = visit(queue.shift()!).finally(() => active.delete(visiting));
+      active.add(visiting);
+    }
+    if (active.size) {
+      await Promise.race(active);
+      continue;
+    }
+    if (queue.length || fromSitemap || !mayOpen()) break;
+    // Out of links: open pages only the sitemap names. Menus built with JavaScript show us no links at all.
+    fromSitemap = true;
+    for (const url of sitemapLinks((await listed).known ?? [], base, robots ?? null)) {
+      if (queue.length >= CRAWL_PAGES - opened) break;
+      if (seen.has(pageKey(url))) continue;
+      seen.add(pageKey(url));
+      queue.push(url);
+    }
   }
   for (const url of queue) pages.set(pageKey(url), { url, opened: false });
 
@@ -749,7 +766,7 @@ async function checkEmail(input: string): Promise<EmailReport> {
 
 /* ---------- entry point ---------- */
 
-export const CHECKS: { [K in Exclude<CheckName, "battle">]: (input: string) => Promise<Reports[K]> } = {
+export const CHECKS: { [K in Exclude<CheckName, "battle" | "speed">]: (input: string) => Promise<Reports[K]> } = {
   pack: checkPack,
   seo: checkSeo,
   aifiles: checkAiFiles,

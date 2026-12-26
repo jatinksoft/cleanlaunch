@@ -3,11 +3,14 @@ import { pageOpenGraph } from "@/lib/seo";
 import Link from "next/link";
 import { Icon } from "@/components/icon";
 import { InfoPage } from "@/components/info-page";
+import { PageLd } from "@/components/json-ld";
 import styles from "@/components/info-page.module.css";
+
+const description = "Launchevo is the startup launch and growth platform: launch your product, then keep improving, growing and getting discovered long after launch day.";
 
 export const metadata: Metadata = {
   title: "About",
-  description: "Launchevo is the startup launch and growth platform: launch your product, then keep improving, growing and getting discovered long after launch day.",
+  description,
   alternates: { canonical: "/about" },
   openGraph: pageOpenGraph("/about"),
 };
@@ -59,6 +62,7 @@ export default function AboutPage() {
         },
       ]}
     >
+      <PageLd type="AboutPage" path="/about" name="About Launchevo" description={description} />
       <div className={styles.cards}>
         {PILLARS.map((p) => (
           <div key={p.title} className={styles.card}>

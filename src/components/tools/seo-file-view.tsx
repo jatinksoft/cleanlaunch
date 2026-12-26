@@ -26,8 +26,8 @@ export const Ring = ({ score }: { score: number }) => (
 
 const ABOUT: Record<string, string> = {
   index: "Google can only show pages it may read, that load over a safe address and that name one main address. Being allowed doesn't mean Google has listed you: check that in Google Search Console.",
-  pages: "We follow the links from this page, then your sitemap, and open up to 25 pages. Bigger sites have more than we look at here.",
-  speed: "What your server sends, measured once from Singapore. For what real visitors feel, use Google's PageSpeed Insights.",
+  pages: "We follow the links from this page, then your sitemap, and open up to 60 pages. Bigger sites have more than we look at here.",
+  speed: "What your server sends, measured once from Singapore. Google's own test shows what visitors on a phone feel. It isn't part of our score.",
   content: "Search engines and AI read your headings and text to learn what you offer. We only see what is in the HTML, without JavaScript.",
   robots: "A text file that tells crawlers which pages they may read. If it blocks AI search bots, assistants can't quote you.",
   sitemap: "A list of your public pages. Search engines use it to find new pages sooner.",
@@ -48,6 +48,8 @@ type Props = {
   edits: Record<string, string>;
   stored: boolean;
   onEditFile: (key: string, text: string | undefined) => void;
+  /** Shown above the current file. */
+  extra?: React.ReactNode;
   busy: boolean;
   note: React.ReactNode;
   onRefresh: () => void;
@@ -58,7 +60,7 @@ type Props = {
  * One file over the whole screen: score and problems, the file now, and the better version to edit.
  * Not a <dialog>: those sit above everything, the payment window included. The page behind is made inert instead.
  */
-export function SeoFileView({ card, report, edits, stored, onEditFile, busy, note, onRefresh, onClose }: Props) {
+export function SeoFileView({ card, report, edits, stored, onEditFile, extra, busy, note, onRefresh, onClose }: Props) {
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -152,6 +154,7 @@ export function SeoFileView({ card, report, edits, stored, onEditFile, busy, not
               </select>
             </div>
           )}
+          {extra}
           <p className={tools.note}>{page ? `Types on this page: ${page.types.join(", ") || "none"}.` : "What search engines and AI see right now."}</p>
           {current ? <div className={styles.code} tabIndex={0} role="region" aria-label={`${card.name} now`}><Lines text={current} /></div> : <p className={styles.none}>{none}</p>}
         </section>

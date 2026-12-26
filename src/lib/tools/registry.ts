@@ -294,7 +294,7 @@ export const TOOLS = [
     sample: "24 pages, 3 left out",
     seo: { title: "Free sitemap generator: create your sitemap.xml", description: "Enter your website to get a clean sitemap.xml. We leave out redirects, errors and noindex pages, and show what your current sitemap is missing. Free." },
     faq: [
-      ["How many pages does it find?", "It opens up to 25 pages and lists up to 500 links it sees on them. For a larger site, let your website builder or framework make the sitemap, so it stays up to date by itself."],
+      ["How many pages does it find?", "It opens up to 60 pages and lists up to 500 links it sees on them. For a larger site, let your website builder or framework make the sitemap, so it stays up to date by itself."],
       ["Why is a page missing?", "We only find pages that are linked in the HTML. Add others under “Type my pages”. Pages that redirect, show an error, are blocked in robots.txt or ask not to be indexed are left out on purpose, as are links with a “?”."],
       ["Where does sitemap.xml go?", "At the root of your domain: https://example.com/sitemap.xml. Then add its address to your robots.txt and submit it in Google Search Console."],
       ["How many pages can one sitemap hold?", "Up to 50,000 addresses. For more pages, split them into several sitemaps."],

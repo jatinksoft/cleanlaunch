@@ -144,7 +144,12 @@ export type VisibilityReport = {
   locked?: Locked;
 };
 
-export type Reports = { battle: BattleReport; seo: SeoReport; pack: PackReport; aifiles: AiFilesReport; sitemap: SitemapReport; kit: KitReport; site: SiteReport; preview: PreviewReport; redirects: RedirectReport; email: EmailReport };
+type SpeedMetric = { label: string; value: string; status: CheckStatus };
+type SpeedFix = { title: string; detail: string };
+/** Google's PageSpeed Insights for one page. `real` = what Chrome users saw, when Google has enough of them. */
+export type SpeedReport = { url: string; score: number; seo?: number; real?: { wholeSite: boolean; metrics: SpeedMetric[] }; lab: SpeedMetric[]; fixes: SpeedFix[]; seoFixes: SpeedFix[] };
+
+export type Reports = { speed: SpeedReport; battle: BattleReport; seo: SeoReport; pack: PackReport; aifiles: AiFilesReport; sitemap: SitemapReport; kit: KitReport; site: SiteReport; preview: PreviewReport; redirects: RedirectReport; email: EmailReport };
 export type CheckName = keyof Reports;
 export type CheckResponse<K extends CheckName> = { ok: true; report: Reports[K] } | { ok: false; error: string; /** Which address the problem is about, when two were sent. */ field?: "you" | "rival" };
 

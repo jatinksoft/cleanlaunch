@@ -9,7 +9,8 @@ type ServerKey =
   | "EMAIL_FROM"
   | "ADMIN_EMAIL"
   | "SEND_EMAIL_HOOK_SECRET"
-  | "CRON_SECRET";
+  | "CRON_SECRET"
+  | "PAGESPEED_API_KEY";
 
 /** Read a server-only secret lazily, so builds work without keys and a missing key fails loudly at use. */
 export function serverEnv(key: ServerKey): string {

@@ -5,6 +5,7 @@ import { JsonLd } from "@/components/json-ld";
 import { SeoBoard } from "@/components/tools/seo-board";
 import board from "@/components/tools/seo-board.module.css";
 import { env } from "@/lib/env";
+import { hasServerEnv } from "@/lib/server-env";
 import { LiftOff } from "../tools/tool-list";
 import { Console } from "./console";
 import styles from "../tools/tools-page.module.css";
@@ -21,7 +22,7 @@ export const metadata: Metadata = {
 
 const FAQ = [
   ["Do you change anything on my website?", "No. We only read your public pages and files. You copy or download the better version and publish it yourself."],
-  ["How many pages do you check?", "The page you enter in full, and up to 25 pages in all for broken links, repeated titles and missing text. We follow your links first, then your sitemap."],
+  ["How many pages do you check?", "The page you enter in full, and up to 60 pages in all for broken links, repeated titles and missing text. We follow your links first, then your sitemap."],
   ["Will this put me first on Google?", "Nobody can promise that. These files make sure search engines and AI assistants can reach and understand your site. Your content and the sites that link to you matter more."],
   ["Do I need llms.txt, llms-full.txt and facts.json?", "No, they are optional, and Google doesn't use them. They cost little to publish, so we make them for you, but your score doesn't drop without them."],
   ["Where are my edits saved?", "In this browser only, for the last five websites. Clearing your browser data deletes them, so download the file when you are done."],
@@ -38,7 +39,7 @@ export default function SeoPage() {
           { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: FAQ.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
         ]}
       />
-      <SeoBoard>
+      <SeoBoard googleSpeed={hasServerEnv("PAGESPEED_API_KEY")}>
         <DaySky />
         <div className={styles.scene}>
           <div>

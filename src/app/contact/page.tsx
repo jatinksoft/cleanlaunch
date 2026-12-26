@@ -3,11 +3,14 @@ import { pageOpenGraph } from "@/lib/seo";
 import Link from "next/link";
 import { Icon } from "@/components/icon";
 import { InfoPage } from "@/components/info-page";
+import { PageLd } from "@/components/json-ld";
 import styles from "@/components/info-page.module.css";
+
+const description = "Get in touch with the Launchevo team about your launch, a payment, partnerships or your account.";
 
 export const metadata: Metadata = {
   title: "Contact",
-  description: "Get in touch with the Launchevo team about your launch, a payment, partnerships or your account.",
+  description,
   alternates: { canonical: "/contact" },
   openGraph: pageOpenGraph("/contact"),
 };
@@ -25,6 +28,7 @@ export default function ContactPage() {
         ? <>Write to <a href={`mailto:${SUPPORT}`}><strong>{SUPPORT}</strong></a>. A real person reads every message, usually within one working day.</>
         : <>Reply to any email you have received from us. A real person reads every message, usually within one working day.</>}
     >
+      <PageLd type="ContactPage" path="/contact" name="Contact Launchevo" description={description} />
       <div className={styles.cards}>
         <div className={styles.card}>
           <span className={styles.cardIcon}><Icon name="rocket" size={20} /></span>

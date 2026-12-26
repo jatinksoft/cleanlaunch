@@ -6,6 +6,7 @@ import { Bone } from "@/components/skeleton";
 import { weightOf, type SeoCard, type SeoReport } from "@/lib/tools/checks";
 import { SEO_CARDS } from "@/lib/tools/seo-cards";
 import { loadEdits, saveEdits, type Edits } from "@/lib/tools/seo-edits";
+import { GoogleSpeed } from "./google-speed";
 import { pillStatus, Ring, SeoFileView, word } from "./seo-file-view";
 import { fetchCheck, useCheck } from "./use-check";
 import tools from "./tools.module.css";
@@ -16,7 +17,7 @@ const ICONS: Record<string, IconName> = { index: "searchResult", pages: "layers"
 const GROUPS = [["site", "Your whole site", "search, links and speed"], ["file", "AI visibility files", "at the root of your site"], ["page", "Page optimization", "on the page you enter"]] as const;
 
 /** `children` is the banner's picture and heading, drawn on the server. The address bar sits in the same banner. */
-export function SeoBoard({ children }: { children: React.ReactNode }) {
+export function SeoBoard({ googleSpeed, children }: { googleSpeed: boolean; children: React.ReactNode }) {
   const id = useId();
   // Uncontrolled: React would wipe what someone typed before the page finished loading.
   const input = useRef<HTMLInputElement>(null);
@@ -57,11 +58,11 @@ export function SeoBoard({ children }: { children: React.ReactNode }) {
 
       {loading && (
         <div className={`panel ${tools.loading}`} role="status" aria-label="Checking">
-          <p className={tools.note}>Opening up to 25 of your pages and every file. This can take up to 20 seconds.</p>
+          <p className={tools.note}>Opening up to 60 of your pages and every file. This can take up to 20 seconds.</p>
           {["40%", "85%", "70%", "78%"].map((w) => <Bone key={w} w={w} h={16} />)}
         </div>
       )}
-      {state.status === "done" ? <Board key={state.report.checked} first={state.report} /> : !loading && <Overview />}
+      {state.status === "done" ? <Board key={state.report.checked} first={state.report} googleSpeed={googleSpeed} /> : !loading && <Overview />}
     </>
   );
 }
@@ -78,7 +79,9 @@ const Overview = () => GROUPS.map(([kind, title, where]) => (
   </section>
 ));
 
-function Board({ first }: { first: SeoReport }) {
+function Board({ first, googleSpeed }: { first: SeoReport; googleSpeed: boolean }) {
+  // Kept here, so closing the card doesn't throw away a test that took a minute.
+  const speed = useCheck("speed");
   const [report, setReport] = useState(first);
   const [openId, setOpenId] = useState<string | null>(null);
   const [refresh, setRefresh] = useState<{ busy: boolean; note?: string; failed?: boolean }>({ busy: false });
@@ -159,6 +162,7 @@ function Board({ first }: { first: SeoReport }) {
       {open && (
         <SeoFileView
           key={open.id} card={open} report={report} edits={edits} stored={stored} onEditFile={edit}
+          extra={open.id === "speed" && <GoogleSpeed url={report.checked} ready={googleSpeed} check={speed} />}
           busy={refresh.busy} note={note} onRefresh={runAgain} onClose={() => setOpenId(null)}
         />
       )}

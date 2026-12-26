@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getLaunchesPage } from "@/lib/products";
 import { AppShell } from "@/components/app-shell";
 import { Icon } from "@/components/icon";
+import { PageLd } from "@/components/json-ld";
 import { ProductLogo } from "@/components/product-logo";
 import { UpvoteButton } from "@/components/upvote-button";
 import { EmptyState, ProductCard, ProductList } from "@/components/product-card";
@@ -24,6 +25,7 @@ type View = "cards" | "list";
 export default function ExplorePage({ searchParams }: PageProps<"/explore">) {
   return (
     <AppShell>
+      <PageLd type="CollectionPage" path="/explore" name="Explore" description="Browse new startup launches as cards or a list." />
       <div className="page-head">
         <h1>Explore</h1>
         <p>Fresh launches from makers around the world. Switch between cards and a list.</p>
