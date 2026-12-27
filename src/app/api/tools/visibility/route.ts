@@ -33,7 +33,7 @@ export async function POST(request: Request) {
     return fail(400, "We couldn't read that. Reload the page and try again.");
   }
   try {
-    const { report } = await gate("ai-visibility-checker", input.host, visibilityReport(input), lockVisibility);
+    const report = await gate("ai-visibility-checker", input.host, visibilityReport(input), lockVisibility);
     return send({ ok: true, report });
   } catch (err) {
     console.error("[tools] visibility", err);

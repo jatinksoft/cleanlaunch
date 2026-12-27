@@ -92,7 +92,7 @@ function Board({ first, googleSpeed }: { first: SeoReport; googleSpeed: boolean 
   const opener = useRef<HTMLElement | null>(null);
   const open = report.cards.find((c) => c.id === openId);
   const ready = report.cards.filter((c) => c.ready).length;
-  const google = <GoogleSpeed url={report.checked} ready={googleSpeed} check={speed} />;
+  const google = <GoogleSpeed url={report.checked} ready={googleSpeed && !report.locked?.login} check={speed} />;
 
   // Closing a file puts the keyboard back on the button that opened it.
   useEffect(() => {
@@ -106,8 +106,7 @@ function Board({ first, googleSpeed }: { first: SeoReport; googleSpeed: boolean 
 
   async function runAgain() {
     setRefresh({ busy: true });
-    // `at` skips the shared one-minute copy, so a fix you just published shows up.
-    const res = await fetchCheck("seo", { q: report.checked, at: String(Date.now()) });
+    const res = await fetchCheck("seo", { q: report.checked });
     if (res.ok) setReport(res.report);
     setRefresh(res.ok ? { busy: false, note: "Checked just now." } : { busy: false, note: res.error, failed: true });
   }
@@ -126,7 +125,7 @@ function Board({ first, googleSpeed }: { first: SeoReport; googleSpeed: boolean 
       <SeoReportView report={report} busy={refresh.busy} note={!open && note} onRefresh={runAgain} onOpen={openCard} speed={google} />
       <section className={styles.group} aria-labelledby="seo-files">
         <header><h2 id="seo-files">Your files and better versions</h2><p>open one to edit, copy or download</p></header>
-        {ready > 0 && <p className={tools.note}>{ready} better {ready === 1 ? "version is" : "versions are"} ready to copy.</p>}
+        {ready > 0 && <p className={tools.note}>{ready} better {ready === 1 ? "version is" : "versions are"} ready{report.locked ? (report.locked.login ? ". Log in to open them" : ". Unlock them to copy") : " to copy"}.</p>}
         <dl className={styles.tally}>
           {(["good", "improve", "missing", "unread"] as const).map((s) => <div key={s} data-status={s}><dt>{s === "unread" ? "Optional or not read" : s === "improve" ? "Can be better" : s}</dt><dd>{report.cards.filter((c) => pillStatus(c) === s).length}</dd></div>)}
         </dl>

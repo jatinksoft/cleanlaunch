@@ -48,7 +48,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         <Link href="/forgot-password">Forgot password?</Link>
       </p>
       <p className={styles.footer}>
-        New to Launchevo? <Link href="/signup">Create an account</Link>
+        New to Launchevo? <Link href={typeof sp.next === "string" ? `/signup?next=${encodeURIComponent(next)}` : "/signup"}>Create an account</Link>
       </p>
     </>
   );

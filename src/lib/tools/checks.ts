@@ -6,7 +6,7 @@ export type CheckList = { label: string; total: number; rows: string[] };
 export type CheckItem = { id: string; group: string; label: string; status: CheckStatus; detail: string; fix?: string; lists?: CheckList[] };
 
 /** Set by the server when this visitor sees only the free part. `hidden` = how many results were left out. */
-export type Locked = { price: number; hidden: number; counts?: Record<CheckStatus, number> };
+export type Locked = { price: number; /** Free: opens with an account. Without it, the tool is paid. */ login?: true; hidden: number; counts?: Record<CheckStatus, number> };
 
 export type SiteReport = { url: string; score: number; items: CheckItem[]; locked?: Locked };
 export type PreviewReport = {

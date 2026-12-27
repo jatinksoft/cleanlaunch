@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { env } from "@/lib/env";
+import { safeRedirect } from "@/lib/safe-redirect";
 import { utmOnly } from "@/lib/signup-source";
 
 /** Routes that require a signed-in user. Real authorization still happens in pages + RLS. */
@@ -46,10 +47,7 @@ export async function updateSession(request: NextRequest) {
   if (!isAuthed && PROTECTED_PREFIXES.some((p) => pathname.startsWith(p))) return toLogin(request);
 
   if (isAuthed && AUTH_PAGES.includes(pathname)) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/dashboard";
-    url.search = "";
-    return NextResponse.redirect(url);
+    return NextResponse.redirect(new URL(safeRedirect(request.nextUrl.searchParams.get("next")), request.nextUrl));
   }
 
   return response;

@@ -6,12 +6,13 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { publicDb } from "@/lib/supabase/public";
 import type { BattleReport } from "@/lib/tools/checks";
-import { hideFixes, lockBattle } from "@/lib/tools/locks";
+import { hideFixes, lockBattle, type LockedFor } from "@/lib/tools/locks";
 import { isLocked, isPaidTool, type PaidTool } from "@/lib/tools/paid";
 
 /**
- * Paid SEO tools: which ones are paid, who has access, and the lock itself. One payment (an "SEO pass") opens
- * every paid tool for one website. The browser never decides anything here: it gets what it may see.
+ * The lock on the SEO tools: which ones are paid and who has access. A free tool shows its full report to anyone
+ * who is logged in. One payment (an "SEO pass") opens every paid tool for one website. The browser never decides
+ * anything here: it gets what it may see.
  */
 
 export type KitOffer = { tools: PaidTool[]; price: number; /** False until migration 0043 has run. */ ready: boolean };
@@ -36,29 +37,26 @@ export async function ownsKit(userId: string, host: string): Promise<boolean> {
   return data.length > 0;
 }
 
-/** `shared` = the same answer for everyone, so a shared cache may keep it. */
-type Gated<R> = { report: R; shared: boolean };
-
-async function hasAccess(host: string) {
+/** Undefined when the report is open for this visitor. */
+async function lockFor(paid: boolean, price: number, host: string): Promise<LockedFor | undefined> {
   const user = await getUser();
-  return !!user && (await ownsKit(user.id, host));
+  if (!paid) return user ? undefined : { price: 0, login: true };
+  return user && (await ownsKit(user.id, host)) ? undefined : { price };
 }
 
 /** Pass a finished report through the lock of its tool. `host` must come from what we loaded, never from the visitor. */
-export async function gate<R>(tool: PaidTool, host: string, report: R, lock: (report: R, price: number) => R): Promise<Gated<R>> {
+export async function gate<R>(tool: PaidTool, host: string, report: R, lock: (report: R, how: LockedFor) => R): Promise<R> {
   const offer = await getKitOffer();
-  if (!isLocked(offer.tools, tool)) return { report, shared: true };
-  return { report: (await hasAccess(host)) ? report : lock(report, offer.price), shared: false };
+  const how = await lockFor(isLocked(offer.tools, tool), offer.price, host);
+  return how ? lock(report, how) : report;
 }
 
 /** The battle shows results of the AI SEO kit, so it also answers to that tool's lock. Access is about your own website. */
-export async function gateBattle(report: BattleReport): Promise<Gated<BattleReport>> {
+export async function gateBattle(report: BattleReport): Promise<BattleReport> {
   const offer = await getKitOffer();
-  const battle = isLocked(offer.tools, "ai-website-battle");
-  const fixes = isLocked(offer.tools, "ai-seo-kit");
-  if (!battle && !fixes) return { report, shared: true };
-  if (await hasAccess(report.you.host)) return { report, shared: false };
-  return { report: battle ? lockBattle(report, offer.price) : hideFixes(report), shared: false };
+  const how = await lockFor(isLocked(offer.tools, "ai-website-battle"), offer.price, report.you.host);
+  if (how) return lockBattle(report, how);
+  return (await lockFor(isLocked(offer.tools, "ai-seo-kit"), offer.price, report.you.host)) ? hideFixes(report) : report;
 }
 
 type PaidOrder = { user_id: string | null; host: string; page_url: string; amount_cents: number; currency: string; needs_attention: boolean };

@@ -5,6 +5,7 @@ import { notifyUser } from "@/lib/notify";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getUser } from "@/lib/auth";
+import { takeReturnTo } from "@/lib/return-to";
 import { createClient } from "@/lib/supabase/server";
 import { onboardingSchema } from "@/lib/validation/profile";
 import type { ActionState } from "@/app/products/actions";
@@ -51,5 +52,6 @@ export async function completeOnboarding(_prev: OnboardingState, formData: FormD
   });
 
   revalidatePath("/", "layout");
-  return { redirectTo: parsed.data.persona === "explorer" ? "/?welcome=1" : "/dashboard?welcome=1" };
+  const back = await takeReturnTo();
+  return { redirectTo: back || (parsed.data.persona === "explorer" ? "/?welcome=1" : "/dashboard?welcome=1") };
 }

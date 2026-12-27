@@ -26,7 +26,7 @@ export function KitForm({ tools, price: cents }: { tools: PaidTool[]; price: num
             <label key={slug} style={{ display: "flex", gap: "var(--space-2)", alignItems: "flex-start" }}>
               <input type="checkbox" name="tools" value={slug} checked={paid.includes(slug) || implied} disabled={implied} onChange={(e) => setPaid(e.target.checked ? [...paid, slug] : paid.filter((p) => p !== slug))} />
               <span>
-                <strong>{t.name}</strong>: {paid.includes(slug) || implied ? "paid" : "free"}<br />
+                <strong>{t.name}</strong>: {paid.includes(slug) || implied ? "paid" : "free, full report after login"}<br />
                 <small className="muted">{implied ? "Locked too, because it contains the results of a tool you locked." : `When paid, visitors see the ${t.free}. Locked: ${t.locked}.`}</small>
               </span>
             </label>

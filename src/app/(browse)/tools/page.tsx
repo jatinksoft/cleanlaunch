@@ -31,7 +31,7 @@ export default function ToolsPage() {
         <div className={styles.scene}>
           <div>
             <h1>Is your site ready to launch?</h1>
-            <p>Get a score and a fix for every gap. Free, no account.</p>
+            <p>Get your score now. Log in, also free, for every fix.</p>
           </div>
           <Launchpad />
         </div>

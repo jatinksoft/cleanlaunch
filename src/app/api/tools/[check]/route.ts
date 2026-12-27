@@ -11,26 +11,26 @@ const fail = (status: number, error: string, field?: string) => Response.json({ 
 
 type Check = keyof typeof CHECKS | "battle";
 
-/** Run a check and pass it through its tool's lock. Reports of tools that are always free go out as they are. */
+/** Run a check and pass it through its tool's lock. `shared` = the same answer for everyone, so a shared cache may keep it. */
 async function run(check: Check, input: string, rival: string): Promise<{ report: unknown; shared: boolean }> {
   switch (check) {
     case "battle":
-      return gateBattle(await checkBattle(input, rival));
+      return { report: await gateBattle(await checkBattle(input, rival)), shared: false };
     case "pack": {
       const report = await CHECKS.pack(input);
-      return gate("seo-growth-kit", report.host, report, lockPack);
+      return { report: await gate("seo-growth-kit", report.host, report, lockPack), shared: false };
     }
     case "seo": {
       const report = await CHECKS.seo(input);
-      return gate("seo-growth-kit", report.host, report, lockSeo);
+      return { report: await gate("seo-growth-kit", report.host, report, lockSeo), shared: false };
     }
     case "kit": {
       const report = await CHECKS.kit(input);
-      return gate("ai-seo-kit", report.host, report, lockKit);
+      return { report: await gate("ai-seo-kit", report.host, report, lockKit), shared: false };
     }
     case "site": {
       const report = await CHECKS.site(input);
-      return gate("website-checker", new URL(report.url).hostname.replace(/^www\./, ""), report, lockSite);
+      return { report: await gate("website-checker", new URL(report.url).hostname.replace(/^www\./, ""), report, lockSite), shared: false };
     }
     default:
       return { report: await CHECKS[check](input), shared: true };
@@ -39,7 +39,7 @@ async function run(check: Check, input: string, rival: string): Promise<{ report
 
 /**
  * GET /api/tools/<battle|seo|pack|aifiles|sitemap|kit|site|preview|redirects|email>?q=example.com (battle: &rival=other.com) → report.
- * Public data. The CDN keeps an answer that is the same for everyone for a minute, so a popular or repeated check never
+ * The CDN keeps an answer that is the same for everyone for a minute, so a popular or repeated check never
  * reaches the function; short enough that a fix shows up on the next try.
  */
 export async function GET(request: NextRequest, { params }: RouteContext<"/api/tools/[check]">) {
@@ -61,7 +61,7 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/t
 
   try {
     const { report, shared } = await run(check as Check, input, rival);
-    // Once a tool is paid the answer depends on who asks, so no shared cache may keep it.
+    // A locked tool answers differently per visitor, so no shared cache may keep it.
     return Response.json({ ok: true, report }, { headers: { "Cache-Control": shared ? "public, max-age=0, s-maxage=60" : "private, no-store" } });
   } catch (err) {
     if (err instanceof CheckError) return fail(422, err.message, err.field);

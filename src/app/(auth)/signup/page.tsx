@@ -3,11 +3,16 @@ import Link from "next/link";
 import { AuthForm } from "@/components/auth-form";
 import { OAuthButtons } from "@/components/oauth-buttons";
 import { signup } from "../actions";
+import { safeRedirect } from "@/lib/safe-redirect";
 import styles from "../auth.module.css";
 
-export const metadata: Metadata = { title: "Create account" };
+// Reads the page to return to: rendered per request.
+export const instant = false;
 
-export default function SignupPage() {
+export const metadata: Metadata = { title: "Create account", alternates: { canonical: "/signup" } };
+
+export default async function SignupPage({ searchParams }: PageProps<"/signup">) {
+  const next = safeRedirect((await searchParams).next, "");
   return (
     <>
       <div className={styles.head}>
@@ -15,11 +20,12 @@ export default function SignupPage() {
         <p className="muted">Join makers and early adopters. It&apos;s free.</p>
       </div>
 
-      <OAuthButtons next="/welcome" />
+      <OAuthButtons next={next || "/welcome"} />
       <div className={styles.divider}>or sign up with email</div>
 
       <AuthForm
         action={signup}
+        hidden={{ next }}
         submitLabel="Create account"
         pendingLabel="Creating account…"
         fields={[
@@ -39,7 +45,7 @@ export default function SignupPage() {
         By creating an account you agree to our <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.
       </p>
       <p className={styles.footer}>
-        Already have an account? <Link href="/login">Log in</Link>
+        Already have an account? <Link href={next ? `/login?next=${encodeURIComponent(next)}` : "/login"}>Log in</Link>
       </p>
     </>
   );

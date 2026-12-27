@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
 import { safeRedirect } from "@/lib/safe-redirect";
+import { rememberReturnTo } from "@/lib/return-to";
 import { rememberPendingEmail, readPendingEmail } from "@/lib/pending-email";
 import { forgotSchema, loginSchema, resetSchema, signupSchema } from "@/lib/validation/auth";
 import { notifyUser } from "@/lib/notify";
@@ -84,6 +85,7 @@ export async function signup(_prev: FormState, formData: FormData): Promise<Form
 
   // Same flow whether or not the email already exists (no user enumeration).
   await rememberPendingEmail(email);
+  await rememberReturnTo(formData.get("next"));
   redirect("/check-email");
 }
 
@@ -146,7 +148,7 @@ export async function signInWithOAuth(formData: FormData) {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider,
-    options: { redirectTo: `${env.NEXT_PUBLIC_SITE_URL}/auth/callback?next=${safeRedirect(formData.get("next"))}` },
+    options: { redirectTo: `${env.NEXT_PUBLIC_SITE_URL}/auth/callback?next=${encodeURIComponent(safeRedirect(formData.get("next")))}` },
   });
   if (error || !data.url) redirect("/login?error=oauth");
   redirect(data.url);

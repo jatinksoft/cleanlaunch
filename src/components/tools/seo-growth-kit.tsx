@@ -57,7 +57,7 @@ function Growth({ report }: { report: PackReport }) {
               <li key={p.label} data-status={p.status}><Icon name={p.status === "fail" ? "xCircle" : "alert"} size={20} /><div className="ugc"><strong>{p.label}</strong><p className="muted">{p.detail}</p><p>{p.fix}</p></div></li>
             ))}
           </ul>
-          {pointCount > SHOWN && <p className={styles.battleNext}>{pointCount - SHOWN} more are in fix-list.txt below{report.locked ? ", after you unlock it" : ""}.</p>}
+          {pointCount > SHOWN && <p className={styles.battleNext}>{pointCount - SHOWN} more are in fix-list.txt below{report.locked ? (report.locked.login ? ", after you log in" : ", after you unlock it") : ""}.</p>}
         </section>
       )}
       {report.locked ? (
