@@ -4,17 +4,17 @@ import { decodeEntities, metaMap, readBlocks, scanHtml, type Attrs, type PageTex
 import { MAX_PAGE_BYTES, safeFetch, type Hop, type SafeResponse } from "@/lib/safe-fetch";
 import { fetchImageDataUrl, siteInfoFromHtml } from "@/lib/site-info";
 import { scoreOf, toDomain, toWebUrl, type AiFilesReport, type BattleReport, type CheckItem, type CheckName, type CheckStatus, type EmailReport, type KitReport, type PackReport, type PreviewReport, type RedirectReport, type Reports, type SeoReport, type SiteReport, type SitemapReport } from "./checks";
-import { aiFileItems, buildLlmsFull, llmsLinks, RETRY, sitemapLine, UNREAD } from "./ai-files";
+import { aiFileItems, buildLlmsFull, llmsLinks, noSitemap, RETRY, sitemapLines, UNREAD } from "./ai-files";
 import { compareKits } from "./battle";
-import { analyseKit, bareHost, faqFromJsonLd, findFaq, keyPages, mentionsPrice } from "./kit";
+import { analyseKit, bareHost, faqFromJsonLd, findFaq, keyPages, mentionsPrice, sameSite } from "./kit";
 import { imageSize } from "./image-size";
 import { isNoindex } from "./robots";
 import { openPoints, packFiles, packScore } from "./pack";
 import { seoBoard } from "./seo-board";
 import { contentItems, descriptionItems, indexItems, outline, pageItems, robotsItems, schemaHas, schemaItems, sitemapItems, speedFacts, speedItems, tagItems, titleItems, type Crawl, type PageAudit, type Probe } from "./seo-audit";
-import { detailItems, detailLists, oldPictures, pictureUrls } from "./seo-details";
+import { detailItems, detailLists, loadedPictures, oldPictures } from "./seo-details";
 import { LEGAL, schemaPages, schemaPagesItem } from "./seo-schema-pages";
-import { isPrivatePath, MAX_SITEMAP_PAGES, pageKey, sitemapLinks, sitemapUrls } from "./sitemap";
+import { isArchivePath, isPrivatePath, isWholeSitemap, MAX_SITEMAP_PAGES, pageKey, sitemapLinks, sitemapUrls } from "./sitemap";
 import { fitsLength } from "./title";
 
 /** A problem we can explain to the visitor. Anything else is logged and shown as a generic message. */
@@ -88,6 +88,23 @@ async function fetchRootFile(path: string, base: URL): Promise<string | null | u
   } catch {
     return undefined;
   }
+}
+
+const MAX_NAMED_SITEMAPS = 20;
+
+/** The sitemap at /sitemap.xml, or the first one named in robots.txt that opens. Null only when we are sure there is none. */
+const findSitemap = (robots: string | null | undefined, root: string | null | undefined, base: URL) => shared(`sitemap ${base.origin}`, () => openSitemap(robots, root, base));
+
+async function openSitemap(robots: string | null | undefined, root: string | null | undefined, base: URL): Promise<string | null | undefined> {
+  if (typeof root === "string") return root;
+  const named = sitemapLines(robots).filter((u) => URL.canParse(u, base));
+  const first = named.length ? await rootFile(named[0], base) : null;
+  if (typeof first === "string") return first;
+  // Usually there is one, so the others wait until it turns out to be missing.
+  const rest = await Promise.all(named.slice(1, MAX_NAMED_SITEMAPS).map((u) => rootFile(u, base)));
+  const found = rest.find((text) => typeof text === "string");
+  if (found) return found;
+  return robots === undefined || root === undefined || first === undefined || rest.includes(undefined) || named.length > MAX_NAMED_SITEMAPS ? undefined : null;
 }
 
 const MAX_CHILD_SITEMAPS = 6;
@@ -165,7 +182,8 @@ async function checkSite(input: string): Promise<SiteReport> {
   const url = res.url;
 
   const ogImage = meta.get("og:image") ?? meta.get("twitter:image");
-  const [robots, sitemap, llms, imageItem] = await Promise.all([rootFile("/robots.txt", url), rootFile("/sitemap.xml", url), rootFile("/llms.txt", url), shareImageItem("Sharing", resolveUrl(ogImage, url))]);
+  const files = Promise.all([rootFile("/robots.txt", url), rootFile("/sitemap.xml", url)]).then(async ([robots, root]) => ({ robots, sitemap: await findSitemap(robots, root, url) }));
+  const [{ robots, sitemap }, llms, imageItem] = await Promise.all([files, rootFile("/llms.txt", url), shareImageItem("Sharing", resolveUrl(ogImage, url))]);
 
   const SEARCH = "Search";
   const SHARE = "Sharing";
@@ -175,7 +193,7 @@ async function checkSite(input: string): Promise<SiteReport> {
 
   const directives = robotsDirectives(meta, res);
   const hidden = isNoindex(directives);
-  items.push(item(SEARCH, "indexable", "Visible to search engines", hidden ? "fail" : "pass", hidden ? "The page asks search engines not to list it (noindex)." : "Nothing blocks the page from being listed.", "Remove the noindex robots tag or X-Robots-Tag header before you launch."));
+  items.push(item(SEARCH, "indexable", "Visible to search engines", hidden ? "fail" : "pass", hidden ? "The page asks search engines not to list it (noindex)." : "No noindex rule asks search engines to leave it out.", "Remove the noindex robots tag or X-Robots-Tag header before you launch."));
   items.push(titleItem(SEARCH, page.title), descriptionItem(SEARCH, meta.get("description") ?? ""));
 
   const h1 = page.tags("h1").length;
@@ -183,7 +201,10 @@ async function checkSite(input: string): Promise<SiteReport> {
 
   const canonical = resolveUrl(relLinks(page, "canonical")[0]?.href, url);
   const elsewhere = canonical && bareHost(canonical.hostname) !== bareHost(url.hostname);
-  items.push(item(SEARCH, "canonical", "Canonical link", elsewhere ? "fail" : canonical ? "pass" : "warn", elsewhere ? `It names another website: ${canonical.toString().slice(0, 200)}` : canonical ? canonical.toString() : "No canonical link found.", elsewhere ? "Point it to this page's own address. As it is, search engines may list the other website instead." : "Add <link rel=\"canonical\"> so duplicate URLs count as one page."));
+  // Naming your own shop.acme.com can be a choice, so it is no mistake for sure.
+  const sibling = elsewhere && sameSite(canonical.hostname, url.hostname);
+  if (sibling) items.push(item(SEARCH, "canonical", "Canonical link", "warn", `It names ${canonical.toString().slice(0, 200)}, so Google lists that address and not this one.`, "Fine if that is what you want. If not, point it to this page's own address."));
+  else items.push(item(SEARCH, "canonical", "Canonical link", elsewhere ? "fail" : canonical ? "pass" : "warn", elsewhere ? `It names another website: ${canonical.toString().slice(0, 200)}` : canonical ? canonical.toString() : "No canonical link found.", elsewhere ? "Point it to this page's own address. As it is, search engines may list the other website instead." : "Add <link rel=\"canonical\"> so duplicate URLs count as one page."));
 
   const images = pictures(page);
   // alt="" marks decoration; it does not describe anything, so it is counted apart (bug #23).
@@ -194,7 +215,7 @@ async function checkSite(input: string): Promise<SiteReport> {
   items.push(item(SEARCH, "alt", "Image descriptions", altStatus, images.length ? `${described} of ${images.length} images are described${emptyAlt ? `, ${emptyAlt} marked decorative (alt="")` : ""}${noAlt ? `, ${noAlt} have no alt` : ""}.` : "No images in the page's HTML.", "Describe each meaningful image in its alt text. Use alt=\"\" only for decoration."));
 
   items.push(item(SEARCH, "robots", "robots.txt", typeof robots === "string" ? "pass" : "warn", robots === undefined ? UNREAD : robots === null ? "Not found." : "Found.", robots === undefined ? RETRY : "Add a robots.txt file that links to your sitemap."));
-  const hasSitemap = /^\s*sitemap\s*:/im.test(robots ?? "") || /<(urlset|sitemapindex)\b/i.test(sitemap ?? "");
+  const isIndex = /<sitemapindex\b/i.test(sitemap ?? "");
   // Found is not enough: the addresses inside must be clean and must load (bug #22).
   const locs = [...(sitemap ?? "").matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map((m) => m[1]);
   const doubleSlash = locs.filter((l) => l.replace(/^https?:\/\//i, "").includes("//")).length;
@@ -207,8 +228,11 @@ async function checkSite(input: string): Promise<SiteReport> {
       return (err as Error).message === "too_many_redirects"; // slow or refusing us is no mistake in the sitemap
     }
   }))).filter(Boolean).length;
-  const sitemapProblem = doubleSlash ? `${doubleSlash} of ${locs.length} addresses contain "//".` : sampleBad ? `${sampleBad} of the first ${sample.length} addresses don't load directly (error or redirect).` : "";
-  items.push(item(SEARCH, "sitemap", "Sitemap", !hasSitemap || sitemapProblem ? "warn" : "pass", !hasSitemap ? (robots === undefined || sitemap === undefined ? UNREAD : "No sitemap in robots.txt or at /sitemap.xml.") : sitemapProblem || (locs.length ? `Found, ${locs.length} addresses; the first ones load.` : "Found."), sitemapProblem ? "List each page once with its exact final address: no double slashes, no redirects." : "Publish a sitemap.xml so new pages are found sooner."));
+  const sitemapProblem = doubleSlash ? `${doubleSlash} of ${locs.length} addresses contain "//".` : sampleBad ? `${sampleBad} of the first ${sample.length} ${isIndex ? "sitemaps it lists" : "addresses"} ${sampleBad === 1 ? "doesn't" : "don't"} load directly (error or redirect).` : "";
+  // A long file is only partly here, so its number is a minimum.
+  const total = `${isWholeSitemap(sitemap ?? "") ? "" : "over "}${locs.length} ${isIndex ? "sitemap" : locs.length === 1 ? "address" : "addresse"}${locs.length === 1 ? "" : "s"}`;
+  const sitemapFound = !locs.length ? "Found." : `${isIndex ? `Found. It is a list of ${total}` : `Found, ${total}`}; ${locs.length === 1 ? "it loads" : "the first ones load"}.`;
+  items.push(item(SEARCH, "sitemap", "Sitemap", typeof sitemap !== "string" || sitemapProblem ? "warn" : "pass", sitemap === undefined ? UNREAD : sitemap === null ? noSitemap(robots) : sitemapProblem || sitemapFound, sitemap === undefined ? RETRY : sitemapProblem ? `List each ${isIndex ? "sitemap" : "page"} once with its exact final address: no double slashes, no redirects.` : "Publish a sitemap.xml so new pages are found sooner."));
 
   const ogTitle = meta.get("og:title");
   const ogText = meta.get("og:description");
@@ -308,10 +332,12 @@ async function checkKit(input: string): Promise<KitReport> {
     image: resolveUrl(meta.get("og:image") ?? meta.get("twitter:image"), url)?.toString(),
     home,
     extra: [pricing, faqPage].filter((p) => p !== null),
+    pricing,
     faq,
     unanswered: visible.unanswered,
     pages,
-    robots: robots ?? null,
+    robots,
+    company: schemaHas(page.jsonLd).company,
     llms: llms === undefined ? undefined : llms !== null,
     schemaTypes: structuredTypes(page.jsonLd),
   });
@@ -320,11 +346,27 @@ async function checkKit(input: string): Promise<KitReport> {
   return { ...report, items, present, score: scoreOf(items) };
 }
 
-/** The sitemap from /sitemap.xml or robots.txt. Null only when we are sure there is none. */
-function findSitemap(robots: string | null | undefined, root: string | null | undefined, declared: string | undefined, listed: string | null | undefined) {
-  if (typeof root === "string") return root;
-  if (declared) return listed; // named in robots.txt: whatever we found out about that file
-  return robots === undefined ? undefined : root;
+/** A dead page must not end up in a file we make, nor count as the way to get help. */
+function withoutDead(kit: KitReport, dead: Set<string>): KitReport {
+  const gone = kit.pages.filter((p) => dead.has(pageKey(p.url)));
+  if (!gone.length) return kit;
+  const items = kit.items.map((i) => (i.id === "help" && i.status === "pass" && gone.some((p) => i.detail.includes(new URL(p.url).pathname)) ? { ...i, status: "warn" as const, detail: "The page you link to for this doesn't open.", fix: "Correct the link, or show an email address." } : i));
+  return { ...kit, items, score: scoreOf(items), pages: kit.pages.filter((p) => !gone.includes(p)) };
+}
+
+/** The kit on its own: no crawl has opened its key pages, so ask for them here. */
+async function checkKitPages(input: string): Promise<KitReport> {
+  const kit = await checkKit(input);
+  const dead = new Set<string>();
+  await Promise.all(kit.pages.map(async ({ url }) => {
+    try {
+      const { status } = await safeFetch(url, { allowHttp: true, maxBytes: 1, timeoutMs: 4000 });
+      if (status === 404 || status === 410) dead.add(pageKey(url));
+    } catch {
+      // Slow or refusing us: it may be fine for visitors.
+    }
+  }));
+  return withoutDead(kit, dead);
 }
 
 /* ---------- AI website battle ---------- */
@@ -353,11 +395,10 @@ async function checkAiFiles(input: string): Promise<AiFilesReport> {
   const home = readBlocks(html);
   const links = llmsLinks(llms ?? "", url);
   const sample = links.slice(0, LLMS_LINKS);
-  const declared = typeof rootSitemap === "string" ? undefined : sitemapLine(robots);
   // Only a clear "not found" counts: sites often answer 403 or 405 to a checker, or are slow, while the page is fine.
   const isMissing = (link: string) => safeFetch(link, { allowHttp: true, maxBytes: 1, timeoutMs: 4000 }).then((r) => r.status === 404 || r.status === 410, () => false);
-  const [listedSitemap, missing, extra] = await Promise.all([
-    declared && URL.canParse(declared, url) ? rootFile(declared, url) : undefined,
+  const [sitemap, missing, extra] = await Promise.all([
+    findSitemap(robots, rootSitemap, url),
     Promise.all(sample.map(isMissing)),
     llmsFull === null ? Promise.all(keyPages(home, url).slice(0, FULL_PAGES).map(async (p) => ({ ...p, page: await readExtra(p.url) }))) : [],
   ]);
@@ -365,7 +406,7 @@ async function checkAiFiles(input: string): Promise<AiFilesReport> {
   const items = aiFileItems({
     path: url.pathname + url.search,
     robots,
-    sitemap: findSitemap(robots, rootSitemap, declared, listedSitemap),
+    sitemap,
     llms,
     llmsFull: llmsFull === undefined ? undefined : llmsFull !== null,
     links,
@@ -402,7 +443,6 @@ async function crawlSite(input: string): Promise<{ report: SitemapReport; crawl:
   const { res, page, meta } = await loadPage(input);
   const base = res.url;
   const [robots, rootSitemap] = await Promise.all([rootFile("/robots.txt", base), rootFile("/sitemap.xml", base)]);
-  const declared = typeof rootSitemap === "string" ? undefined : sitemapLine(robots);
 
   const seen = new Set<string>();
   const pages = new Map<string, { url: string; opened: boolean }>();
@@ -495,11 +535,7 @@ async function crawlSite(input: string): Promise<{ report: SitemapReport; crawl:
   } else pages.set(pageKey(first), { url: first, opened: true });
   enqueue(home, base);
 
-  const listedSitemap = declared && URL.canParse(declared, base) ? rootFile(declared, base) : undefined;
-  const listed = Promise.resolve(listedSitemap).then(async (file) => {
-    const xml = findSitemap(robots, rootSitemap, declared, file);
-    return { xml, known: typeof xml === "string" ? await allSitemapUrls(xml, base) : null };
-  });
+  const listed = findSitemap(robots, rootSitemap, base).then(async (xml) => ({ xml, known: typeof xml === "string" ? await allSitemapUrls(xml, base) : null }));
   // A new page starts as soon as one ends, so a slow page holds up nobody else.
   const active = new Set<Promise<void>>();
   let opened = 0;
@@ -528,10 +564,10 @@ async function crawlSite(input: string): Promise<{ report: SitemapReport; crawl:
   }
   for (const url of queue) pages.set(pageKey(url), { url, opened: false });
 
-  const list = [...pages.values()].sort((a, b) => a.url.localeCompare(b.url));
+  const list = [...pages.values()].filter((p) => !isArchivePath(new URL(p.url).pathname)).sort((a, b) => a.url.localeCompare(b.url));
   const { xml, known } = await listed;
   const keys = new Set(known?.map(pageKey));
-  const severalSitemaps = new Set((robots ?? "").match(/^[ \t]*sitemap[ \t]*:[ \t]*\S+/gim)?.map((l) => l.replace(/^[^:]*:\s*/, ""))).size > 1;
+  const severalSitemaps = sitemapLines(robots).length > 1;
   const report: SitemapReport = {
     url: base.toString(),
     pages: list,
@@ -551,7 +587,8 @@ async function growthChecks(input: string) {
     return undefined;
   });
   const [kit, site, aifiles, crawled] = await Promise.all([checkKit(input), optional(checkSite(input)), optional(checkAiFiles(input)), optional(crawlSite(input))]);
-  return { kit, site, aifiles, sitemap: crawled?.report, crawl: crawled?.crawl };
+  const dead = new Set(crawled?.crawl.problems.filter((p) => p.kind === "broken").map((p) => pageKey(p.url)));
+  return { kit: withoutDead(kit, dead), site, aifiles, sitemap: crawled?.report, crawl: crawled?.crawl };
 }
 
 async function checkPack(input: string): Promise<PackReport> {
@@ -623,8 +660,7 @@ function wwwTwin(host: string) {
 async function checkSeo(input: string): Promise<SeoReport> {
   const files = loadPage(input).then(async ({ res: { url } }) => {
     const [robots, llms, llmsFull, facts, root] = await Promise.all(["/robots.txt", "/llms.txt", "/llms-full.txt", "/facts.json", "/sitemap.xml"].map((path) => rootFile(path, url)));
-    const declared = typeof root === "string" ? undefined : sitemapLine(robots);
-    return { robots, llms, llmsFull, facts, sitemap: findSitemap(robots, root, declared, declared && URL.canParse(declared, url) ? await rootFile(declared, url) : undefined) };
+    return { robots, llms, llmsFull, facts, sitemap: await findSitemap(robots, root, url) };
   });
   const probes = loadPage(input).then(async ({ res: { url } }) => {
     const twin = wwwTwin(url.host);
@@ -638,6 +674,7 @@ async function checkSeo(input: string): Promise<SeoReport> {
   const html = res.body.toString("utf8");
   const home = readBlocks(html);
   const images = pictures(page);
+  const spare = page.tags("noscript img");
   const styles = relLinks(page, "stylesheet");
   const speed = { url: res.url, headers: res.headers, bytes: res.body.length, whole: isWhole(res), viewport: meta.get("viewport") ?? "", images, scripts: page.tags("script"), styles, iframes: page.tags("iframe") };
   const assets = [...speed.scripts.map((s: Attrs) => s.src), ...styles.map((s) => s.href)].flatMap((h) => { const u = resolveUrl(h, res.url); return u?.host === res.url.host && !/^\/(cdn-cgi|checkouts|cdn\/shop)\//.test(u.pathname) ? [u.pathname + u.search] : []; });
@@ -646,7 +683,7 @@ async function checkSeo(input: string): Promise<SeoReport> {
   const headEnd = html.search(/<\/head/i);
   const details = {
     url: res.url, html, whole: isWhole(res), elements: page.elements, headScripts: headEnd > 0 ? scanHtml(html.slice(0, headEnd), ["script"]).tags("script") : [], headers: res.headers,
-    title: page.title, english: parts.kit.english, home, images, scripts: speed.scripts, styles, metas: page.tags("meta"), crawl, oldImages,
+    title: page.title, english: parts.kit.english, home, images, spare, scripts: speed.scripts, styles, metas: page.tags("meta"), crawl, oldImages,
   };
   const more = detailItems(details);
   const lists = detailLists(details);
@@ -690,7 +727,7 @@ async function checkSeo(input: string): Promise<SeoReport> {
     cards: board.cards.map((c) => ({ ...c, items: c.items.map((i) => (lists[i.id]?.length ? { ...i, lists: lists[i.id] } : i)) })),
     facts: {
       at: new Date().toISOString(), ms: res.hops[res.hops.length - 1].ms, kb: Math.round(res.body.length / 1024), secure: res.url.protocol === "https:",
-      files: new Set([...speed.scripts.map((s) => s.src), ...styles.map((s) => s.href)].filter(Boolean)).size + pictureUrls(images).length, title: page.title.trim().slice(0, 300), description: (meta.get("description") ?? "").slice(0, 500),
+      files: new Set([...speed.scripts.map((s) => s.src), ...styles.map((s) => s.href)].filter(Boolean)).size + loadedPictures(images, spare).length, title: page.title.trim().slice(0, 300), description: (meta.get("description") ?? "").slice(0, 500),
       sitemapPages: typeof xml === "string" && xml.length < 500_000 && !/<sitemapindex\b/i.test(xml) ? (xml.match(/<loc\b/gi) ?? []).length : undefined,
     },
   };
@@ -854,7 +891,7 @@ export const CHECKS: { [K in Exclude<CheckName, "battle" | "speed">]: (input: st
   seo: checkSeo,
   aifiles: checkAiFiles,
   sitemap: checkSitemap,
-  kit: checkKit,
+  kit: checkKitPages,
   site: checkSite,
   preview: checkPreview,
   redirects: checkRedirects,

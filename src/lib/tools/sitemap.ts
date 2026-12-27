@@ -6,10 +6,13 @@ export const MAX_SITEMAP_PAGES = 500;
 
 const bare = (host: string) => host.toLowerCase().replace(/^www\./, "");
 const FILE = /\.(?!html?$|php$|aspx?$)[a-z0-9]{2,5}$/i;
-const PRIVATE = /^\/(admin|wp-admin|wp-login\.php|wp-json|api|cdn-cgi|account|dashboard|settings|cart|checkout|log-?in|log-?out|sign-?(in|up|out)|register|auth|search)(\/|$)/i;
+const PRIVATE = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(admin|wp-admin|wp-login\.php|wp-json|api|cdn-cgi|account|dashboard|settings|my-account|orders|wishlist|cart|checkout|log-?in|log-?out|sign-?(in|up|out)|register|auth|search)(\/|$)/i;
 
 /** Sign-in, cart and similar pages: no place in a sitemap, and sending visitors there is normal. */
 export const isPrivatePath = (path: string) => PRIVATE.test(path);
+
+/** /blog/page/2/ and /2026/09/17/ only list what other pages say: a sitemap can do without them. */
+export const isArchivePath = (path: string) => /\/(page\/\d+|(19|20)\d{2}(\/\d{2}){1,2})\/?$/i.test(path);
 
 /** The same page with and without a slash at the end is one page. */
 export const pageKey = (url: string) => {
@@ -36,9 +39,12 @@ export function sitemapLinks(hrefs: string[], base: URL, robots: string | null):
   return [...found.values()];
 }
 
+/** Did we read the file to its end? WordPress plugins sign theirs with a comment. */
+export const isWholeSitemap = (xml: string) => /<\/(urlset|sitemapindex)>\s*(<!--[^>]{0,300}-->\s*){0,5}$/i.test(xml.slice(-2000));
+
 /** Addresses in an existing sitemap. Null for an index of sitemaps, a file we only read in part, or one we can't make sense of. */
 export function sitemapUrls(xml: string): string[] | null {
-  if (!/<\/urlset>\s*$/i.test(xml.trimEnd())) return null;
+  if (!isWholeSitemap(xml) || /<sitemapindex\b/i.test(xml)) return null;
   const plain = xml.replace(/<!\[CDATA\[|\]\]>/g, "");
   const urls = [...plain.matchAll(/<loc>\s*([^<\s]{1,2000})\s*<\/loc>/gi)].map((m) => m[1].replaceAll("&amp;", "&")).filter((u) => URL.canParse(u));
   return urls.length || !/<loc\b/i.test(plain) ? urls : null;

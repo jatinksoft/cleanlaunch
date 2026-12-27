@@ -13,18 +13,22 @@ export const sellsSoftware = (k: KitReport) => {
   return /\b(software|apps?|saas|platform|api|plugin|extension|(web|online) tool)\b/i.test(says) && !/\b(agency|agencies|studio|consult(ing|ancy|ants?)|development company|newspaper|magazine)\b/i.test(says) && (k.pages.some((p) => p.title === "Pricing") || surePrice(k.price));
 };
 
-/** An icon file is no logo for Google, which needs an image of at least 112 pixels. */
-export const usableLogo = (logo: string | undefined) => (logo && !/\.ico(\?|$)/i.test(logo) ? logo : undefined);
+/** An icon file is no logo for Google, which needs an image of at least 112 pixels. Many addresses name the size. */
+export function usableLogo(logo: string | undefined): string | undefined {
+  const size = /[^0-9](\d{2,4})x\d{2,4}(?!\d)|[?&]w(?:idth)?=(\d{2,4})(?!\d)/i.exec(logo ?? "");
+  return logo && !/\.ico(\?|$)/i.test(logo) && !(size && Number(size[1] ?? size[2]) < 112) ? logo : undefined;
+}
 
 /** The files made from a kit report. The AI SEO kit passes edited text, the SEO growth kit the page's own. */
 export function kitFiles(report: KitReport, { title, description, faq, software, company, website }: { title: string; description: string; faq: QA[]; software: boolean; company?: boolean; website?: boolean }) {
   const answered = faq.filter((f) => f.q.trim() && f.a.trim());
   return {
     answered: answered.length,
-    tags: buildMetaTags({ title, description, url: report.url, siteName: report.name, image: report.image ?? "" }),
+    // A title that is far too long is no headline for a share card either.
+    tags: buildMetaTags({ title, shareTitle: title.length > 90 ? report.name : title, description, url: report.url, siteName: report.name, image: report.image ?? "" }),
     schema: buildSiteSchema({ company, website, name: report.name, description, url: report.url, logo: usableLogo(report.logo), image: report.image, email: report.email, socials: Object.values(report.socials), software }),
     faq: answered.length ? `${buildFaqHtml(answered)}\n\n${buildFaqSchema(answered)}` : "",
-    llms: buildLlmsTxt({ name: report.name, summary: description, details: answered.map((f) => `**${f.q.trim()}** ${f.a.trim()}`).join("\n\n"), links: [{ title: "Home", url: report.url, note: "" }, ...report.pages] }),
+    llms: buildLlmsTxt({ name: report.name, summary: description, details: answered.map((f) => `**${f.q.trim()}** ${f.a.trim()}`).join("\n\n"), links: [{ title: "Home", url: report.url, note: "" }, ...report.pages.filter((p) => p.url !== report.url)] }),
   };
 }
 

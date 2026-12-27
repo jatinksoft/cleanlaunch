@@ -1,6 +1,6 @@
 import type { Attrs, PageText } from "@/lib/html-scan";
 import type { CheckItem, CheckStatus, KitReport } from "./checks";
-import { mainBlocks } from "./kit";
+import { mainBlocks, sameSite } from "./kit";
 import { parseRobots, robotsVerdict } from "./robots";
 import { isCompanyType, isLocalType } from "./schema-types";
 import { pageKey, sitemapUrls } from "./sitemap";
@@ -49,17 +49,27 @@ const COMPANY = new Set(["Organization", "LocalBusiness", "SoftwareApplication",
 const kindOf = (t: string) => SAME_AS[t] ?? (isLocalType(t) ? "LocalBusiness" : isCompanyType(t) ? "Organization" : t);
 const PLACEHOLDER = /\b(lorem ipsum|your (company|business|website|name|product) (name|here)|example\.(com|org)|todo:|localhost|127\.0\.0\.1)/i;
 
+const nodesOf = (data: unknown) => [data].flat().filter(isNode).flatMap((r) => [r, ...[r["@graph"] ?? []].flat()]).filter(isNode);
+const ABOUT_SITE = /^(WebSite|WebPage|CollectionPage|AboutPage|ContactPage)$/;
+/** The company named inside a block about the website itself: {"@type":"WebSite","publisher":{…}}. */
+const companiesInside = (nodes: Node[]) =>
+  nodes.filter((n) => typesOf(n).some((t) => ABOUT_SITE.test(t))).flatMap((n) => ["publisher", "about", "mainEntity", "copyrightHolder"].flatMap((k) => [n[k]].flat())).filter(isNode).filter((n) => isCompany(n) && has(n, "name") && has(n, "url|logo|sameAs"));
+
 function readSchema(blocks: string[]) {
   const top: Node[] = [];
   const all: Node[] = [];
   const broken: number[] = [];
+  /** Offers that only name a service, as in an agency's catalog: Google asks for a price only on something you can buy. */
+  const unpriced = new Set<Node>();
   let foreign = 0;
-  const walk = (v: unknown, depth: number) => {
+  const walk = (v: unknown, depth: number, sold = false) => {
     if (depth > 8 || all.length > 2000) return;
-    if (Array.isArray(v)) return v.forEach((x) => walk(x, depth + 1));
+    if (Array.isArray(v)) return v.forEach((x) => walk(x, depth + 1, sold));
     if (!isNode(v)) return;
     if (typesOf(v).length) all.push(v);
-    for (const key of Object.keys(v)) if (typeof v[key] === "object") walk(v[key], depth + 1);
+    if (!sold && typesOf(v).includes("Offer")) unpriced.add(v);
+    const sells = typesOf(v).some((t) => ["Product", "SoftwareApplication"].includes(kindOf(t)));
+    for (const key of Object.keys(v)) if (typeof v[key] === "object") walk(v[key], depth + 1, sells && key === "offers");
   };
   blocks.forEach((text, i) => {
     let data: unknown;
@@ -70,10 +80,10 @@ function readSchema(blocks: string[]) {
     }
     const roots = [data].flat().filter(isNode);
     if (roots.some((r) => !/schema\.org/i.test(JSON.stringify(r["@context"] ?? "")))) foreign++;
-    top.push(...roots.flatMap((r) => [r, ...[r["@graph"] ?? []].flat()]).filter(isNode).filter((n) => typesOf(n).length));
+    top.push(...nodesOf(data).filter((n) => typesOf(n).length));
     walk(data, 0);
   });
-  return { top, all, broken, foreign };
+  return { top, inside: companiesInside(top), all, unpriced, broken, foreign };
 }
 
 const isCompany = (n: Node) => typesOf(n).some((t) => ["Organization", "LocalBusiness"].includes(kindOf(t)));
@@ -82,10 +92,10 @@ const profile = (s: string) => s.toLowerCase().replace(/^https?:\/\/([a-z]{2,3}\
 
 /** What the page's JSON-LD describes already, so we never add a second description of it. */
 export function schemaHas(blocks: string[]) {
-  const { top, broken } = readSchema(blocks);
+  const { top, inside, broken } = readSchema(blocks);
   // A company block with a typing mistake needs a repair, not a second block next to it.
   const damaged = broken.some((n) => [...blocks[n - 1].matchAll(/"@type"\s*:\s*"(\w{1,40})"/g)].some((m) => isCompanyType(m[1])));
-  return { company: damaged || top.some(isCompany), website: top.some((n) => typesOf(n).includes("WebSite")), types: [...new Set(top.flatMap(typesOf))] };
+  return { company: damaged || inside.length > 0 || top.some(isCompany), website: top.some((n) => typesOf(n).includes("WebSite")), types: [...new Set(top.flatMap(typesOf))] };
 }
 
 /** The site's own company block with facts it lacks and the page states. Everything in it stays as it is. */
@@ -97,7 +107,8 @@ export function completeCompany(blocks: string[], facts: { logo?: string; descri
     } catch {
       continue;
     }
-    const org = [data].flat().filter(isNode).flatMap((r) => [r, ...[r["@graph"] ?? []].flat()]).filter(isNode).find(isCompany);
+    const nodes = nodesOf(data);
+    const org = nodes.find(isCompany) ?? companiesInside(nodes)[0];
     if (!org) continue;
     const added: string[] = [];
     const fill = (key: string, value: unknown) => { if (value && !has(org, key)) { org[key] = value; added.push(key); } };
@@ -122,32 +133,34 @@ export function schemaItems({ blocks, microdata, host, siteName, socials, text }
       ? [item("schema", "Structured data", "pass", `Found as microdata in your HTML: ${some(microdata)}. We check details only in JSON-LD, the format Google recommends.`)]
       : [item("schema", "Structured data", "warn", "None found.", "Add the block we made. It describes your company and product.")];
   }
-  const { top, all, broken, foreign } = readSchema(blocks);
+  const { top, inside, all, unpriced, broken, foreign } = readSchema(blocks);
+  const own = [...top, ...inside];
   const types = [...new Set(top.flatMap(typesOf))];
-  const main = top.filter((n) => typesOf(n).some((t) => COMPANY.has(kindOf(t))));
+  const main = own.filter((n) => typesOf(n).some((t) => COMPANY.has(kindOf(t))));
   const gaps = (nodes: Node[], rules: Record<string, string[]>) => {
     const found = new Map<string, Set<string>>();
-    for (const n of nodes) for (const t of typesOf(n)) {
-      if (!Object.hasOwn(rules, kindOf(t))) continue;
+    for (const n of nodes) for (const [at, t] of typesOf(n).entries()) {
+      // ["NewsMediaOrganization", "Organization"] is one company, not two.
+      if (!Object.hasOwn(rules, kindOf(t)) || typesOf(n).findIndex((x) => kindOf(x) === kindOf(t)) !== at) continue;
       for (const key of rules[kindOf(t)]) if (!has(n, key)) found.set(t, (found.get(t) ?? new Set()).add(key.replace("|", " or ")));
     }
     return [...found].map(([t, keys]) => `${clip(t, 40)}: ${[...keys].join(", ")}`);
   };
   // {"@type":"Organization","@id":"…"} only points at the full block elsewhere.
-  const full = all.filter((n) => Object.keys(n).some((k) => !k.startsWith("@")));
+  const full = all.filter((n) => !unpriced.has(n) && Object.keys(n).some((k) => !k.startsWith("@")));
   // A business named inside another block ("provider": a dentist) may stay short: its address belongs in its own block.
   const nested = full.filter((n) => !top.includes(n));
   const needed = [...gaps(full.filter((n) => top.includes(n)), NEEDED), ...gaps(nested, { ...NEEDED, LocalBusiness: ["name"] })];
-  const useful = gaps(top.filter((n) => full.includes(n)), USEFUL);
+  const useful = gaps(own.filter((n) => full.includes(n)), USEFUL);
 
   const links = full.flatMap((n) => ["url", "logo", "image"].flatMap((k) => [n[k]].flat().map((v) => ({ type: typesOf(n)[0], key: k, value: isNode(v) ? v.url : v }))).filter((l): l is { type: string; key: string; value: string } => typeof l.value === "string"));
   const relative = links.filter((l) => l.value && !/^(\/\/|[a-z][a-z0-9+.-]*:)/i.test(l.value));
-  const org = top.find((n) => typesOf(n).some((t) => kindOf(t) === "Organization" || kindOf(t) === "LocalBusiness"));
+  const org = own.find(isCompany);
   const orgUrl = typeof org?.url === "string" && URL.canParse(org.url) ? new URL(org.url) : undefined;
-  const wrongHost = orgUrl && bare(orgUrl.hostname) !== bare(host);
+  const wrongHost = orgUrl && !sameSite(orgUrl.hostname, host);
   const placeholder = !/^example\./.test(bare(host)) && PLACEHOLDER.exec(blocks.join("\n"))?.[0];
 
-  const sameAs = new Set(top.flatMap((n) => [n.sameAs].flat()).filter((v): v is string => typeof v === "string").map(profile));
+  const sameAs = new Set(own.flatMap((n) => [n.sameAs].flat()).filter((v): v is string => typeof v === "string").map(profile));
   const unlinked = socials.filter((s) => !sameAs.has(profile(s)));
   const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
   const orgName = typeof org?.name === "string" ? org.name : undefined;
@@ -230,9 +243,13 @@ export function pageItems({ pages, found, problems }: Crawl): Item[] {
   const noH1 = listed.filter((p) => !p.h1 && p.whole).map((p) => path(p.url));
   const empty = listed.filter((p) => p.words < 50 && p.whole).map((p) => path(p.url));
   const n = listed.length;
-  return [
+  const links = [
     item("pagesBroken", "Working links", broken.length ? "fail" : "pass", broken.length ? broken.slice(0, 5).map((p) => `${path(p.url)} (${p.note}${p.from ? `, linked from ${path(p.from)}` : ", listed in your sitemap"})`).join("; ") + (broken.length > 5 ? ` and ${broken.length - 5} more` : "") + "." : `No broken page among the ${pages.length} we opened${found > pages.length ? ` of ${found} we found` : ""}.`, "Correct the link, or redirect the old address to the right page."),
     item("pagesMoved", "Links go straight there", moved.length ? "warn" : "pass", moved.length ? `${some(moved.map((p) => `${path(p.url)} from ${path(p.from!)}`), 4)} take a redirect first.` : "No link inside your site takes a detour.", "Link to the final address."),
+  ];
+  if (n <= 1 && !untitled.length) return [...links, item("pagesOnly", "Compared with your other pages", "pass", "We found no other page on this address, so there is nothing to compare.")];
+  return [
+    ...links,
     item("pagesTitles", "Every page has its own title", untitled.length ? "fail" : titles.length ? "warn" : "pass", untitled.length ? `No title on ${some(untitled)}.` : titles.length ? titles.slice(0, 3).map(([t, urls]) => `“${clip(t, 60)}” is on ${some(urls.map(path), 4)}`).join("; ") + "." : `${count(n, "different title")}.`, "Give each page a title that says what is only on that page."),
     item("pagesDescriptions", "Every page has its own description", bareText.length || texts.length ? "warn" : "pass", bareText.length ? `None on ${some(bareText)}.` : texts.length ? texts.slice(0, 3).map(([, urls]) => `The same one is on ${some(urls.map(path), 4)}`).join("; ") + "." : "All different.", "Write one or two sentences for each page."),
     item("pagesH1", "Main heading on every page", noH1.length ? "warn" : "pass", noH1.length ? `No H1 on ${some(noH1)}.` : "Every page we opened has one.", "Add one H1 that names the page's topic."),
@@ -277,7 +294,7 @@ export function titleItems(title: string, names: string[], url: string, crawl: C
   const again = [...new Set(words.filter((w) => words.filter((x) => x === w).length > 2))];
   const twin = crawl?.pages.filter((p) => p.listed && p.title === title && pageKey(p.url) !== pageKey(url)).map((p) => path(p.url)) ?? [];
   return [
-    item("titleWidth", "Fits in search results", fitsWidth(title) ? "pass" : "warn", `About ${width} of ${MAX_TITLE_PX} pixels on a computer.`, "Put the important words first and shorten the rest."),
+    item("titleWidth", "Fits in search results", fitsWidth(title) ? "pass" : "warn", width > MAX_TITLE_PX && fitsWidth(title) ? `About ${width} pixels. Google shows about ${MAX_TITLE_PX} on a computer, so the last letters may be cut.` : `About ${width} of ${MAX_TITLE_PX} pixels on a computer.`, "Put the important words first and shorten the rest."),
     item("titleName", "Your name in it", named ? "pass" : "warn", named ? "People can see whose page it is." : `“${names[0]}” isn't in the title.`, "End the title with your brand name."),
     again.length ? item("titleRepeat", "No stuffing", "warn", `“${again[0]}” appears three times or more.`, "Use each word once. Google may rewrite titles that repeat themselves.") : undefined,
     allCaps(title) ? item("titleCaps", "Normal capitals", "warn", "The whole title is in capitals.", "Use normal capitals. They are easier to read and Google may change them.") : undefined,
@@ -356,7 +373,7 @@ export function contentItems(home: PageText, images: Attrs[], url: URL): Item[] 
   for (const l of home.links) {
     if (!URL.canParse(l.href, url)) continue;
     const u = new URL(l.href, url);
-    if (/^https?:$/.test(u.protocol) && bare(u.host) === bare(url.host) && pageKey(u.toString()) !== pageKey(url.toString())) inside.add(pageKey(u.toString()));
+    if (/^https?:$/.test(u.protocol) && sameSite(u.host, url.host) && pageKey(u.toString()) !== pageKey(url.toString())) inside.add(pageKey(u.toString()));
     // Phone and mail links, and menu buttons that open on this page, need no description of a page.
     if (/^https?:$/.test(u.protocol) && pageKey(u.toString()) !== pageKey(url.toString()) && VAGUE.test(l.text.trim())) vague.push(`“${l.text.trim()}” to ${path(u.toString())}`);
   }
@@ -382,7 +399,7 @@ export function speedItems({ url, headers, bytes, whole, viewport, images, scrip
   // Sized by CSS or by a framework is fine too, so only plain images count, and only as a hint.
   const unsized = images.filter((i) => !(i.width && i.height) && !/aspect-ratio|height\s*:/i.test(i.style ?? "") && i.src && !i.src.startsWith("data:"));
   const zoomOff = /user-scalable\s*=\s*(no|0)|maximum-scale\s*=\s*1(\.0*)?\s*(,|$)/i.test(viewport);
-  const outside = scripts.filter((s) => s.src).length;
+  const outside = new Set(scripts.map((s) => s.src).filter(Boolean)).size;
   return [
     bytes > 2048 ? item("compressed", "Compressed", encoding ? "pass" : "warn", encoding ? `Sent with ${clip(encoding, 20)}.` : "The page is sent without compression.", "Turn on Brotli or gzip on your server or CDN.") : undefined,
     item("htmlSize", "Page size", kb <= 300 ? "pass" : "warn", !whole ? "Over 2 MB of HTML. Google reads only the first 2 MB of a page." : `${kb} KB of HTML, before images and scripts.`, "Move large data and inline images out of the HTML."),

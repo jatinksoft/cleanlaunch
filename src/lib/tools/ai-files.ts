@@ -16,7 +16,9 @@ export function llmsLinks(text: string, base: URL): string[] {
 export const UNREAD = "We couldn't read it just now: the site was slow or refused us.";
 export const RETRY = "Open the file in your browser. If it loads there, run this check again.";
 
-export const sitemapLine = (robots: string | null | undefined) => /^[ \t]*sitemap[ \t]*:[ \t]*(\S{1,500})/im.exec(robots ?? "")?.[1];
+export const sitemapLines = (robots: string | null | undefined) => [...new Set([...(robots ?? "").matchAll(/^[ \t]*sitemap[ \t]*:[ \t]*(\S{1,500})/gim)].map((m) => m[1]))];
+export const sitemapLine = (robots: string | null | undefined): string | undefined => sitemapLines(robots)[0];
+export const noSitemap = (robots: string | null | undefined) => (sitemapLine(robots) ? "robots.txt names a sitemap, but it doesn't open." : "No sitemap in robots.txt or at /sitemap.xml.");
 
 type Input = { path: string; robots: string | null | undefined; sitemap: string | null | undefined; llms: string | null | undefined; llmsFull: boolean | undefined; links: string[]; badLinks: number; checkedLinks: number; schemaTypes: string[] };
 
@@ -32,7 +34,7 @@ export function aiFileItems(f: Input): CheckItem[] {
   else add(FILES, "robots", "robots.txt", f.robots !== null ? "pass" : "warn", f.robots !== null ? "Found." : "Not found, so every crawler may read everything.", "Add a robots.txt that says what crawlers may read and links your sitemap.");
   const listed = (f.sitemap?.match(/<loc>/gi) ?? []).length;
   if (f.sitemap === undefined) unread("sitemap", "Sitemap");
-  else add(FILES, "sitemap", "Sitemap", f.sitemap !== null ? "pass" : "warn", f.sitemap === null ? "None in robots.txt or at /sitemap.xml." : listed ? `Found, with ${listed} addresses in the part we read.` : "Found.", "Publish a sitemap.xml with your public pages.");
+  else add(FILES, "sitemap", "Sitemap", f.sitemap !== null ? "pass" : "warn", f.sitemap === null ? noSitemap(f.robots) : /<sitemapindex\b/i.test(f.sitemap) ? "Found. It is a list of several sitemaps." : listed ? `Found, with ${listed} addresses in the part we read.` : "Found.", "Publish a sitemap.xml with your public pages.");
 
   const titled = /^\uFEFF?\s*# \S/.test(f.llms ?? "");
   const llmsProblem = f.llms == null ? "" : !titled ? "It doesn't start with a “# Name” heading." : !f.links.length ? "It links to no pages." : f.badLinks ? `${f.badLinks} of the first ${f.checkedLinks} links lead to a missing page.` : "";
@@ -42,11 +44,13 @@ export function aiFileItems(f: Input): CheckItem[] {
   else add(FILES, "llmsFull", "llms-full.txt", f.llmsFull ? "pass" : "warn", f.llmsFull ? "Found." : "Not found. It is optional: your main pages as one plain text file.", "Use the file we made from your pages below.");
 
   const ACCESS = "Who may read this page";
+  // A robots.txt we couldn't read may say anything.
+  const known = f.robots !== undefined;
   const search = blocked(AI_SEARCH_BOTS);
-  add(ACCESS, "bots", "AI search and assistants", search.length ? "fail" : "pass", search.length ? `robots.txt blocks ${search.join(", ")}.` : "Allowed, so they can quote and link to you.", "Allow these crawlers if you want to appear in AI answers.");
+  if (known) add(ACCESS, "bots", "AI search and assistants", search.length ? "fail" : "pass", search.length ? `robots.txt blocks ${search.join(", ")}.` : "Allowed, so they can quote and link to you.", "Allow these crawlers if you want to appear in AI answers.");
   const training = blocked(AI_TRAINING_BOTS);
   // A choice, not a mistake: it never costs points.
-  add(ACCESS, "training", "AI training", "pass", training.length ? `You block ${training.join(", ")}. That is your choice and doesn't stop AI search.` : "Allowed. You can block it and still appear in AI search.", "");
+  if (known) add(ACCESS, "training", "AI training", "pass", training.length ? `You block ${training.join(", ")}. That is your choice and doesn't stop AI search.` : "Allowed. You can block it and still appear in AI search.", "");
 
   add("Facts for machines", "schema", "Structured data", f.schemaTypes.length ? "pass" : "warn", f.schemaTypes.length ? `Found ${f.schemaTypes.slice(0, 4).join(", ")}.` : "None found on this page.", "Add Organization and product data as JSON-LD.");
   return items;

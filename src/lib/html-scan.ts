@@ -6,7 +6,7 @@
 export type Attrs = Record<string, string>;
 export type ScannedHtml = {
   title: string;
-  /** Attributes of every occurrence of the requested tags, in document order. */
+  /** Attributes of every occurrence of the requested tags, in document order. "noscript img" = those kept for visitors without JavaScript. */
   tags: (name: string) => Attrs[];
   /** Raw contents of <script type="application/ld+json"> blocks. */
   jsonLd: string[];
@@ -19,6 +19,11 @@ const ATTR = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
 /** Their content is text, not markup. */
 const RAW_TEXT: Record<string, RegExp> = { script: /<\/script/gi, style: /<\/style/gi, title: /<\/title/gi, textarea: /<\/textarea/gi };
 
+/** Inside <noscript> these are only a stand-in for what the page's scripts load. */
+const STAND_IN = new Set(["img", "iframe", "meta"]);
+/** Some sites put their real text in <noscript>. A line that asks for JavaScript is much shorter. */
+const holdsText = (inside: string) => readBlocks(inside).blocks.reduce((n, b) => n + b.text.length, 0) >= 300;
+
 export function scanHtml(html: string, wanted: readonly string[]): ScannedHtml {
   const want = new Set(wanted);
   const found = new Map<string, Attrs[]>();
@@ -26,6 +31,10 @@ export function scanHtml(html: string, wanted: readonly string[]): ScannedHtml {
   let title: string | undefined;
   let elements = 0;
   let svgDepth = 0; // an inline <svg> may carry its own <title>
+  let inert = 0; // inside <template>: not on the page until a script copies it
+  let templateEnds = true;
+  let noscript: "" | "text" | "note" = "";
+  let noscriptEnds = true;
 
   let i = 0;
   while ((i = html.indexOf("<", i)) !== -1) {
@@ -36,6 +45,8 @@ export function scanHtml(html: string, wanted: readonly string[]): ScannedHtml {
       continue;
     }
     if (html.startsWith("</svg", i)) svgDepth = Math.max(0, svgDepth - 1);
+    else if (html.startsWith("</template", i)) inert = Math.max(0, inert - 1);
+    else if (html.startsWith("</noscript", i)) noscript = "";
     NAME.lastIndex = i + 1;
     const name = NAME.exec(html)?.[0].toLowerCase();
     if (!name) {
@@ -46,15 +57,27 @@ export function scanHtml(html: string, wanted: readonly string[]): ScannedHtml {
     const end = tagEnd(html, start);
     if (end === -1) break;
     i = end + 1;
-    elements += 1;
+    if (name === "template") {
+      if (!inert) templateEnds &&= html.indexOf("</template", i) !== -1;
+      // A shadow root is shown right away.
+      if (inert || (templateEnds && !/shadowrootmode/i.test(html.slice(start, end)))) inert += 1;
+      continue;
+    }
+    if (name === "noscript" && !inert && !noscript && noscriptEnds) {
+      const until = html.indexOf("</noscript", i);
+      noscriptEnds = until !== -1;
+      if (noscriptEnds) noscript = holdsText(html.slice(i, until)) ? "text" : "note";
+    }
+    if (!inert) elements += 1;
 
     const raw = RAW_TEXT[name];
-    const isWanted = want.has(name);
+    const isWanted = want.has(name) && !inert && !(noscript === "note" && name === "h1");
     const attrs = isWanted || name === "script" ? readAttrs(html.slice(start, end)) : undefined;
     if (isWanted && attrs) {
-      const list = found.get(name);
+      const key = noscript && STAND_IN.has(name) ? `noscript ${name}` : name;
+      const list = found.get(key);
       if (list) list.push(attrs);
-      else found.set(name, [attrs]);
+      else found.set(key, [attrs]);
     }
     if (name === "svg" && html[end - 1] !== "/") svgDepth += 1;
     if (!raw) continue;
@@ -62,8 +85,8 @@ export function scanHtml(html: string, wanted: readonly string[]): ScannedHtml {
     raw.lastIndex = i;
     const close = raw.exec(html);
     if (!close) break;
-    if (name === "title" && title === undefined && svgDepth === 0) title = decodeEntities(html.slice(i, close.index));
-    if (name === "script" && attrs?.type?.toLowerCase().split(";")[0].trim() === "application/ld+json") jsonLd.push(html.slice(i, close.index));
+    if (name === "title" && title === undefined && svgDepth === 0 && !inert) title = decodeEntities(html.slice(i, close.index));
+    if (name === "script" && !inert && attrs?.type?.toLowerCase().split(";")[0].trim() === "application/ld+json") jsonLd.push(html.slice(i, close.index));
     i = close.index;
   }
 
@@ -92,21 +115,32 @@ function readAttrs(source: string): Attrs {
   return attrs;
 }
 
-const NAMED: Record<string, string> = {
-  lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”", mdash: "—", ndash: "–", hellip: "…", copy: "©", reg: "®", trade: "™", bull: "•", middot: "·", euro: "€", pound: "£",
-};
+/** &nbsp; to &yuml;: the names of the characters 160 to 255, in order. */
+const LATIN = ("nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr deg plusmn sup2 sup3 acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest " +
+  "Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig " +
+  "agrave aacute acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc uuml yacute thorn yuml").split(" ");
+const NAMED = new Map<string, string>([
+  ...LATIN.map((n, i): [string, string] => [n, String.fromCharCode(160 + i)]),
+  ...Object.entries({
+    quot: '"', apos: "'", lt: "<", gt: ">", lsquo: "‘", rsquo: "’", sbquo: "‚", ldquo: "“", rdquo: "”", bdquo: "„", lsaquo: "‹", rsaquo: "›", mdash: "—", ndash: "–",
+    hellip: "…", trade: "™", bull: "•", euro: "€", larr: "←", rarr: "→", uarr: "↑", darr: "↓", check: "✓", star: "☆", starf: "★", hearts: "♥", minus: "−", infin: "∞",
+    ensp: " ", emsp: " ", thinsp: " ", zwnj: "\u200c", zwj: "\u200d", oelig: "œ", OElig: "Œ", scaron: "š", Scaron: "Š",
+  }),
+]);
+/** Old Windows pages number their quotes and dashes 128 to 159; browsers read those as these characters. */
+const WINDOWS = "€\x81‚ƒ„…†‡ˆ‰Š‹Œ\x8dŽ\x8f\x90‘’“”•–—˜™š›œ\x9džŸ";
 
 export const decodeEntities = (s: string) =>
   s
-    .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ")
-    .replace(/&([lr]squo|[lr]dquo|[mn]dash|hellip|copy|reg|trade|bull|middot|euro|pound);/g, (_, n: string) => NAMED[n])
+    .replace(/&([a-z][a-z0-9]{1,7});/gi, (all, n: string) => NAMED.get(n) ?? all)
     .replace(/&#(\d{1,7});/g, (_, n) => codePoint(Number(n)))
     .replace(/&#x([0-9a-f]{1,6});/gi, (_, n) => codePoint(parseInt(n, 16)))
     .replace(/&amp;/g, "&") // last, so "&amp;lt;" stays the text "&lt;"
+    .replace(/\u00ad/g, "") // a hyphen that shows only at the end of a line
     .replace(/\s+/g, " ")
     .trim();
 
-const codePoint = (n: number) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : "");
+const codePoint = (n: number) => (n >= 128 && n < 160 ? WINDOWS[n - 128] : n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : "");
 
 /** First non-empty value per <meta name|property|itemprop>. */
 export function metaMap(page: ScannedHtml): Map<string, string> {
@@ -122,7 +156,7 @@ export function metaMap(page: ScannedHtml): Map<string, string> {
 
 /** One run of visible text. `tag` is the heading or toggle it sits in, "li", or "p" for everything else. */
 export type TextBlock = { tag: string; text: string; /** Inside <nav> or <footer>. */ chrome: boolean };
-export type PageText = { blocks: TextBlock[]; links: { href: string; text: string }[] };
+export type PageText = { blocks: TextBlock[]; links: { href: string; text: string }[]; /** Text was found in <noscript>. */ noscript?: true };
 
 const SKIPPED: Record<string, RegExp> = {
   ...RAW_TEXT, noscript: /<\/noscript/gi, svg: /<\/svg/gi, template: /<\/template/gi, iframe: /<\/iframe/gi, select: /<\/select/gi,
@@ -147,6 +181,8 @@ export function readBlocks(html: string): PageText {
   let titled = "";
   let chrome = 0;
   let link: { href: string; parts: string[] } | null = null;
+  let noscript: true | undefined;
+  let shownUntil = 0; // the end of the <noscript> we are reading
 
   const add = (text: string) => {
     if (!text) return;
@@ -191,10 +227,16 @@ export function readBlocks(html: string): PageText {
     i = end + 1;
 
     const skip = closing ? undefined : SKIPPED[name];
-    if (skip && html[end - 1] !== "/" && !unclosed.has(name)) {
+    // A shadow root is shown right away, and so is a <noscript> inside the one we are reading.
+    const shown = name === "template" ? /shadowrootmode/i.test(html.slice(start, end)) : name === "noscript" && i < shownUntil;
+    if (skip && !shown && html[end - 1] !== "/" && !unclosed.has(name)) {
       skip.lastIndex = i;
       const close = skip.exec(html);
-      if (close) i = close.index;
+      if (close && name === "noscript" && holdsText(html.slice(i, close.index))) {
+        noscript = true;
+        shownUntil = close.index;
+        flush("p");
+      } else if (close) i = close.index;
       else if (RAW_TEXT[name]) break; // the page was cut inside a script: the rest is code, not text
       else unclosed.add(name);
       continue;
@@ -221,5 +263,5 @@ export function readBlocks(html: string): PageText {
     }
   }
   flush("p");
-  return { blocks, links };
+  return { blocks, links, noscript };
 }

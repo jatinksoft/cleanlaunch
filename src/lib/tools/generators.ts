@@ -5,7 +5,7 @@ import type { QA } from "./checks";
 const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
 export const escapeAttr = (s: string) => oneLine(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-export type MetaInput = { title: string; description: string; url: string; siteName: string; image: string };
+export type MetaInput = { title: string; /** For og:title, when the page title does not suit it. */ shareTitle?: string; description: string; url: string; siteName: string; image: string };
 
 export function buildMetaTags(m: MetaInput): string {
   const tag = (attr: "name" | "property", key: string, value: string) => (value.trim() ? `<meta ${attr}="${key}" content="${escapeAttr(value)}">` : "");
@@ -15,7 +15,7 @@ export function buildMetaTags(m: MetaInput): string {
     m.url.trim() && `<link rel="canonical" href="${escapeAttr(m.url)}">`,
     tag("property", "og:type", "website"),
     tag("property", "og:site_name", m.siteName),
-    tag("property", "og:title", m.title),
+    tag("property", "og:title", m.shareTitle ?? m.title),
     tag("property", "og:description", m.description),
     tag("property", "og:url", m.url),
     tag("property", "og:image", m.image),

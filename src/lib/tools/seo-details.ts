@@ -1,6 +1,6 @@
 import { decodeEntities, type Attrs, type PageText } from "@/lib/html-scan";
 import type { CheckItem, CheckList, CheckStatus } from "./checks";
-import { mainBlocks } from "./kit";
+import { lower, mainBlocks, sameSite } from "./kit";
 import type { Crawl } from "./seo-audit";
 import { analyseText } from "./text";
 
@@ -26,6 +26,8 @@ export type DetailInput = {
   english: boolean;
   home: PageText;
   images: Attrs[];
+  /** Copies in <noscript>, for images that a script loads. */
+  spare: Attrs[];
   scripts: Attrs[];
   styles: Attrs[];
   metas: Attrs[];
@@ -34,12 +36,15 @@ export type DetailInput = {
   oldImages?: string[];
 };
 
-const srcOf = (t: Attrs) => decodeEntities(t.src || t["data-src"] || "").trim();
+/** The real address: pages that load images late put a tiny placeholder in src. */
+const srcOf = (t: Attrs) => decodeEntities([t.src, t["data-src"], t["data-lazy-src"], t["data-original"]].find((s) => s && !s.startsWith("data:")) ?? t.src ?? "").trim();
 const unique = (list: string[]) => [...new Set(list.filter(Boolean))];
 /** Words that say nothing about the topic: numbers, currencies, parts of addresses, buttons and the cookie notice. */
 const NOISE = /^(\d.*|usd|eur|gbp|inr|cad|aud|sgd|aed|rs|www|com|org|net|http|https|cookies?|menu|cart|checkout|login|log|sign|account|search|skip|content|close|open|toggle|click|here|read|learn|view|see|add|notify|call|email|submit|home|page|next|previous|back|sale|price|sold|quick)$/;
 
 export const pictureUrls = (images: Attrs[]) => unique(images.map(srcOf)).filter((s) => !s.startsWith("data:"));
+/** Every picture the page loads. When a script fills some in, their real addresses are in <noscript>. */
+export const loadedPictures = (images: Attrs[], spare: Attrs[]) => pictureUrls(images.some((i) => !srcOf(i) || srcOf(i).startsWith("data:")) ? [...images, ...spare] : images);
 /** Pictures with an old file name. Many hosts send WebP under these names, so ask the server before calling them old. */
 export const oldPictures = (html: string, images: Attrs[]) => (/<source\b[^>]{0,400}image\/(webp|avif)/i.test(html) ? [] : pictureUrls(images).filter((s) => /\.(jpe?g|png|bmp)([?#]|$)/i.test(s)));
 
@@ -47,7 +52,7 @@ export function detailItems(d: DetailInput): { index: CheckItem[]; content: Chec
   const header = (name: string) => String(d.headers[name] ?? "");
   const files = unique(d.scripts.map(srcOf));
   const sheets = unique(d.styles.map((s) => decodeEntities(s.href ?? "")));
-  const pictures = pictureUrls(d.images);
+  const pictures = loadedPictures(d.images, d.spare);
   const all = files.length + sheets.length + pictures.length;
 
   const waiting = d.headScripts.filter((s) => s.src && s.async === undefined && s.defer === undefined && !/module/i.test(s.type ?? "") && s.nomodule === undefined).map(srcOf);
@@ -66,8 +71,7 @@ export function detailItems(d: DetailInput): { index: CheckItem[]; content: Chec
   const words = analyseText(blocks.map((b) => b.text).join("\n"));
   const reading = analyseText(blocks.filter((b) => b.tag === "p" && /[.!?]$/.test(b.text)).map((b) => b.text).join("\n"));
   const top = words.topWords.filter((t) => !NOISE.test(t.word));
-  const low = d.title.toLowerCase();
-  const inTitle = top.slice(0, 5).filter((t) => low.includes(t.word));
+  const inTitle = top.slice(0, 5).filter((t) => lower(d.title).includes(lower(t.word)));
 
   return {
     index: [
@@ -102,7 +106,7 @@ export function detailLists({ url, home, images, crawl }: DetailInput): Record<s
     if (!/^https?:$/.test(u.protocol)) continue;
     const own = u.host.replace(/^www\./, "") === url.host.replace(/^www\./, "");
     const key = own ? u.pathname + u.search : u.host + (u.pathname === "/" ? "" : u.pathname);
-    const map = own ? inside : outside;
+    const map = sameSite(u.host, url.host) ? inside : outside;
     if (!map.has(key)) map.set(key, l.text.trim());
   }
   const links = (map: Map<string, string>) => [...map].map(([to, text]) => `${clip(text, 80) || "(icon or picture)"} → ${to}`);

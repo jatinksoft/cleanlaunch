@@ -76,6 +76,17 @@ function isJson(text: string | null): boolean {
   }
 }
 
+/** Profiles whose name looks nothing like the brand: a template may link to someone else's. */
+function unsureProfiles(kit: KitReport): string | undefined {
+  const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const names = [plain(kit.name), plain(kit.host.split(".")[0])].filter((n) => n.length >= 3);
+  const odd = Object.values(kit.socials).filter((url) => {
+    const handle = plain(url.split("/").at(-1) ?? "");
+    return !/\/channel\//.test(url) && !names.some((n) => handle.includes(n) || n.includes(handle) || handle.includes(n.slice(0, 5)));
+  });
+  return odd.length ? `Check that ${odd.length === 1 ? "this profile is" : "these profiles are"} yours: ${odd.join(", ")}. Your page links to ${odd.length === 1 ? "it" : "them"}.` : undefined;
+}
+
 const about = (id: SeoCardId) => SEO_CARDS.find((c) => c.id === id)!;
 
 type Draft = Omit<SeoCard, "status" | "score" | "ready" | "items" | "current" | "added" | "passed" | "total"> & { items: (CheckItem | undefined)[]; current: RootFile; missing: boolean; /** `made` is the current file with lines added. */ extends?: boolean };
@@ -137,7 +148,9 @@ export function seoBoard({ kit, site, aifiles, sitemap, files, path, title, desc
     const key = tagKey(l);
     if (key === "title" || key === "description") return [];
     if (key === "twitter:card" && !present.has(key)) return failed("ogImageSize") ? [l.replace("summary_large_image", "summary")] : [l];
-    const wrong = (key === "canonical" && failed("canonical")) || (key === "og:url" && failed("ogUrl")) || (key === "og:image" && failed("ogImageFull"));
+    // Their canonical link names their own shop.acme.com: a second address next to it would contradict it.
+    if (key === "og:url" && present.has("canonical") && of(site, "canonical")[0]?.status === "warn") return [];
+    const wrong = (key === "canonical" && of(site, "canonical")[0]?.status === "fail") || (key === "og:url" && failed("ogUrl")) || (key === "og:image" && failed("ogImageFull"));
     if (present.has(key) && !wrong) return [];
     if (present.has(key)) replaced.push(key);
     return [l];
@@ -152,6 +165,7 @@ export function seoBoard({ kit, site, aifiles, sitemap, files, path, title, desc
   // Their own llms.txt says more than we can: we only add the links it lacks.
   const linkedLlms = llms && !llmsLinked && whole(llms) && /^\uFEFF?\s*# \S/.test(llms) ? `${llms.trimEnd()}\n\n${made.llms.slice(made.llms.indexOf("## Key pages"))}` : undefined;
   const schemaItems = extra.schema ?? of(kit, "schema");
+  const unsure = unsureProfiles(kit);
   const cards = [
     finish({
       ...about("index"), where: "In your hosting settings and the <head> of this page.",
@@ -180,7 +194,7 @@ export function seoBoard({ kit, site, aifiles, sitemap, files, path, title, desc
       current: llmsFull, missing: llmsFull === null, items: of(aifiles, "llmsFull"), made: llmsFull === null ? aifiles?.llmsFull : undefined,
     }),
     finish({
-      ...about("facts"), optional: true, where: "Root of your site.",
+      ...about("facts"), optional: true, where: "Root of your site.", note: unsure,
       current: facts, missing: facts === null,
       items: [facts === undefined ? undefined : own("facts", "facts.json", isJson(facts), facts === null ? "Not found. It is optional: we know of no AI company that says it reads this file. Schema comes first." : isJson(facts) ? "Found, and it is valid JSON." : "Found, but it isn't valid JSON.", "Publish the file we made, or skip it.")],
       made: facts === null ? buildFacts(kit) : undefined,
@@ -206,7 +220,7 @@ export function seoBoard({ kit, site, aifiles, sitemap, files, path, title, desc
     }),
     finish({
       ...about("schema"), where: completed ? "In place of your own company block." : schema ? "Inside the <head>, next to the blocks you have." : "Inside the <head>.",
-      note: completed ? `It is your block with ${completed.added.join(", ")} added. Everything else is unchanged.` : undefined,
+      note: completed ? `It is your block with ${completed.added.join(", ")} added. Everything else is unchanged.${unsure && completed.added.includes("sameAs") ? ` ${unsure}` : ""}` : has.company || microdata ? undefined : unsure,
       current: schema, missing: !schema && !microdata, items: [...schemaItems, schemaPagesItem], made: completed ? jsonLdTag(completed.block) : has.company || microdata ? undefined : made.schema, pages: schemaPages,
     }),
     finish({
