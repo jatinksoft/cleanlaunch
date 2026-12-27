@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { getAllApprovedSlugs } from "@/lib/products";
+import { getDirectories } from "@/lib/directories-data";
 import { getCategoriesWithCounts } from "@/lib/home";
 import { TOOLS } from "@/lib/tools/registry";
 import { createClient } from "@/lib/supabase/server";
@@ -21,7 +22,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       { url: `${base}/privacy`, changeFrequency: "yearly", priority: 0.2 },
     ];
   }
-  const [products, makers, categories] = await Promise.all([getAllApprovedSlugs().catch(() => []), getMakerUsernames(), getCategoriesWithCounts().catch(() => [])]);
+  const [products, makers, categories, directories] = await Promise.all([getAllApprovedSlugs().catch(() => []), getMakerUsernames(), getCategoriesWithCounts().catch(() => []), getDirectories().catch(() => [])]);
   return [
     { url: `${base}/`, changeFrequency: "daily", priority: 1 },
     { url: `${base}/week`, changeFrequency: "hourly", priority: 0.9 },
@@ -37,6 +38,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/terms`, changeFrequency: "yearly", priority: 0.2 },
     { url: `${base}/privacy`, changeFrequency: "yearly", priority: 0.2 },
     { url: `${base}/directories/autosubmit`, changeFrequency: "monthly", priority: 0.5 },
+    ...directories.map((d) => ({ url: `${base}/directories/${d.slug}`, changeFrequency: "monthly" as const, priority: 0.5 })),
     ...TOOLS.map((t) => ({ url: `${base}/tools/${t.slug}`, changeFrequency: "monthly" as const, priority: 0.6 })),
     // Only categories with live products: an empty listing page is thin content.
     ...categories.filter((c) => c.count > 0).map((c) => ({ url: `${base}/launches/${c.slug}`, changeFrequency: "daily" as const, priority: 0.7 })),

@@ -1,7 +1,7 @@
 import "server-only";
 import { Resolver } from "node:dns/promises";
 import { decodeEntities, metaMap, readBlocks, scanHtml, type Attrs, type PageText, type ScannedHtml } from "@/lib/html-scan";
-import { safeFetch, type Hop, type SafeResponse } from "@/lib/safe-fetch";
+import { MAX_PAGE_BYTES, safeFetch, type Hop, type SafeResponse } from "@/lib/safe-fetch";
 import { fetchImageDataUrl, siteInfoFromHtml } from "@/lib/site-info";
 import { scoreOf, toDomain, toWebUrl, type AiFilesReport, type BattleReport, type CheckItem, type CheckName, type CheckStatus, type EmailReport, type KitReport, type PackReport, type PreviewReport, type RedirectReport, type Reports, type SeoReport, type SiteReport, type SitemapReport } from "./checks";
 import { aiFileItems, buildLlmsFull, llmsLinks, RETRY, sitemapLine, UNREAD } from "./ai-files";
@@ -11,9 +11,9 @@ import { imageSize } from "./image-size";
 import { isNoindex } from "./robots";
 import { openPoints, packFiles, packScore } from "./pack";
 import { seoBoard } from "./seo-board";
-import { contentItems, descriptionItems, indexItems, outline, pageItems, robotsItems, schemaItems, sitemapItems, speedFacts, speedItems, tagItems, titleItems, type Crawl, type PageAudit, type Probe } from "./seo-audit";
+import { contentItems, descriptionItems, indexItems, outline, pageItems, robotsItems, schemaHas, schemaItems, sitemapItems, speedFacts, speedItems, tagItems, titleItems, type Crawl, type PageAudit, type Probe } from "./seo-audit";
 import { detailItems, detailLists, oldPictures, pictureUrls } from "./seo-details";
-import { schemaPages, schemaPagesItem } from "./seo-schema-pages";
+import { LEGAL, schemaPages, schemaPagesItem } from "./seo-schema-pages";
 import { isPrivatePath, MAX_SITEMAP_PAGES, pageKey, sitemapLinks, sitemapUrls } from "./sitemap";
 import { fitsLength } from "./title";
 
@@ -104,6 +104,14 @@ async function allSitemapUrls(xml: string, base: URL): Promise<string[] | null> 
 /** Everything that asks search engines to hold back: robots tags and the X-Robots-Tag header. */
 const robotsDirectives = (meta: Map<string, string>, res: SafeResponse) => `${meta.get("robots") ?? ""},${meta.get("googlebot") ?? ""},${res.headers["x-robots-tag"] ?? ""}`.toLowerCase();
 
+const isWhole = (res: SafeResponse) => res.body.length < MAX_PAGE_BYTES;
+/** "We didn't find it" means nothing when the page was longer than we read. */
+const LOOKS_AT_ALL = new Set(["h1", "text", "definition", "who", "price", "does", "start", "compare", "proof", "help", "faq", "headings", "insideLinks"]);
+const onlySure = (items: CheckItem[], res: SafeResponse) => (isWhole(res) ? items : items.filter((i) => i.status === "pass" || !LOOKS_AT_ALL.has(i.id)));
+
+/** Without the invisible 1 × 1 images that only count visitors. */
+const pictures = (page: ScannedHtml) => page.tags("img").filter((i) => !(/^[01](px)?$/.test(i.width ?? "") && /^[01](px)?$/.test(i.height ?? "")));
+
 const relLinks = (page: ScannedHtml, rel: string) => page.tags("link").filter((l) => (l.rel ?? "").toLowerCase().split(/\s+/).includes(rel));
 const resolveUrl = (href: string | undefined, base: URL) => (href && URL.canParse(href, base) ? new URL(href, base) : undefined);
 
@@ -177,7 +185,7 @@ async function checkSite(input: string): Promise<SiteReport> {
   const elsewhere = canonical && bareHost(canonical.hostname) !== bareHost(url.hostname);
   items.push(item(SEARCH, "canonical", "Canonical link", elsewhere ? "fail" : canonical ? "pass" : "warn", elsewhere ? `It names another website: ${canonical.toString().slice(0, 200)}` : canonical ? canonical.toString() : "No canonical link found.", elsewhere ? "Point it to this page's own address. As it is, search engines may list the other website instead." : "Add <link rel=\"canonical\"> so duplicate URLs count as one page."));
 
-  const images = page.tags("img");
+  const images = pictures(page);
   // alt="" marks decoration; it does not describe anything, so it is counted apart (bug #23).
   const noAlt = images.filter((i) => i.alt === undefined).length;
   const emptyAlt = images.filter((i) => i.alt !== undefined && !String(i.alt).trim()).length;
@@ -229,7 +237,8 @@ async function checkSite(input: string): Promise<SiteReport> {
   items.push(item(AI, "schema", "Structured data", types.length ? "pass" : "warn", types.length ? `Found ${types.slice(0, 4).join(", ")}.` : "No readable JSON-LD found.", "Add Organization or SoftwareApplication data so machines know what you offer."));
   items.push(item(AI, "llms", "llms.txt", typeof llms === "string" ? "pass" : "warn", llms === undefined ? UNREAD : llms === null ? "Not found. This is a new, optional convention." : "Found.", llms === undefined ? RETRY : "Publish a short llms.txt guide to your key pages."));
 
-  return { url: url.toString(), score: scoreOf(items), items };
+  const sure = onlySure(items, res);
+  return { url: url.toString(), score: scoreOf(sure), items: sure };
 }
 
 /** schema.org written into the tags instead of JSON-LD. */
@@ -306,8 +315,9 @@ async function checkKit(input: string): Promise<KitReport> {
     llms: llms === undefined ? undefined : llms !== null,
     schemaTypes: structuredTypes(page.jsonLd),
   });
-  const present = { tags: [...meta.keys(), page.title && "title", relLinks(page, "canonical").length && "canonical"].filter((t) => typeof t === "string" && !!t).map(String), types: structuredTypes(page.jsonLd) };
-  return { ...report, present, score: scoreOf(report.items) };
+  const present = { tags: [...meta.keys(), page.title && "title", relLinks(page, "canonical").length && "canonical"].filter((t) => typeof t === "string" && !!t).map(String), types: structuredTypes(page.jsonLd), company: schemaHas(page.jsonLd).company };
+  const items = onlySure(report.items, res);
+  return { ...report, items, present, score: scoreOf(items) };
 }
 
 /** The sitemap from /sitemap.xml or robots.txt. Null only when we are sure there is none. */
@@ -402,12 +412,13 @@ async function crawlSite(input: string): Promise<{ report: SitemapReport; crawl:
   const problems: Crawl["problems"] = [];
   const linkedFrom = new Map<string, string>();
   const flag = (url: string, kind: Crawl["problems"][number]["kind"], note: string) => problems.push({ url, kind, note, from: linkedFrom.get(url) });
-  const audit = (url: string, html: string, scan: ScannedHtml, m: Map<string, string>, text: PageText, listed: boolean) => {
+  const audit = (url: string, whole: boolean, html: string, scan: ScannedHtml, m: Map<string, string>, text: PageText, listed: boolean) => {
     // A list of posts carries many dates: one alone is the page's own.
     const times = [...new Set([...html.matchAll(/<time\b[^>]{0,200}?datetime=["']([^"']{10,40})/gi)].map((t) => t[1]))];
-    audits.push({ url, title: scan.title, description: m.get("description") ?? "", h1: scan.tags("h1").length, words: text.blocks.reduce((n, b) => n + b.text.split(/\s+/).filter(Boolean).length, 0), listed,
+    // A copy, or each short text would keep its whole page in memory.
+    audits.push(JSON.parse(JSON.stringify({ url, whole, title: scan.title, description: m.get("description") ?? "", h1: scan.tags("h1").length, words: text.blocks.reduce((n, b) => n + b.text.split(/\s+/).filter(Boolean).length, 0), listed,
       heading: text.blocks.find((b) => b.tag === "h1")?.text.slice(0, 200) ?? "", types: [...new Set([...structuredTypes(scan.jsonLd), ...microdataTypes(html)])], schema: scan.jsonLd.map(prettyJson).join("\n\n").slice(0, 6000),
-      image: resolveUrl(m.get("og:image"), new URL(url))?.toString(), published: m.get("article:published_time") ?? (times.length === 1 ? times[0] : undefined), modified: m.get("article:modified_time"), author: /^https?:/i.test(m.get("author") ?? "") ? undefined : m.get("author")?.slice(0, 100) });
+      image: resolveUrl(m.get("og:image"), new URL(url))?.toString(), published: m.get("article:published_time") ?? (times.length === 1 ? times[0] : undefined), modified: m.get("article:modified_time"), author: /^https?:/i.test(m.get("author") ?? "") ? undefined : m.get("author")?.slice(0, 100) } satisfies PageAudit)) as PageAudit);
   };
   const enqueue = (text: PageText, from: URL) => {
     // Links are resolved against the page they are on, then moved to the site's own address.
@@ -464,7 +475,7 @@ async function crawlSite(input: string): Promise<{ report: SitemapReport; crawl:
     const m = metaMap(scan);
     const text = readBlocks(html);
     const wrong = problem(r, scan, m);
-    audit(url, html, scan, m, text, !wrong);
+    audit(url, isWhole(r), html, scan, m, text, !wrong);
     if (wrong) {
       flag(url, wrong.kind, wrong.note);
       skipped.push({ url, reason: wrong.reason });
@@ -477,7 +488,7 @@ async function crawlSite(input: string): Promise<{ report: SitemapReport; crawl:
   const homeHtml = res.body.toString("utf8");
   const home = readBlocks(homeHtml);
   const wrong = problem(res, page, meta);
-  audit(first, homeHtml, page, meta, home, !wrong);
+  audit(first, isWhole(res), homeHtml, page, meta, home, !wrong);
   if (wrong) {
     flag(first, wrong.kind, wrong.note);
     skipped.push({ url: first, reason: wrong.reason });
@@ -525,8 +536,8 @@ async function crawlSite(input: string): Promise<{ report: SitemapReport; crawl:
     url: base.toString(),
     pages: list,
     skipped,
-    existing: xml === null ? undefined : { unread: xml === undefined || undefined, count: known?.length ?? 0, // With several sitemaps in robots.txt we read one: the others may name these pages.
-      missing: known && !severalSitemaps ? list.filter((p) => !keys.has(pageKey(p.url))).map((p) => p.url) : undefined },
+    existing: xml === null ? undefined : { unread: xml === undefined || undefined, count: known?.length ?? 0, // With several sitemaps in robots.txt we read one: the others may name these pages. Nobody misses a legal page, and Google finds the home page by itself.
+      missing: known && !severalSitemaps ? list.filter((p) => !keys.has(pageKey(p.url)) && new URL(p.url).pathname !== "/" && !LEGAL.test(new URL(p.url).pathname)).map((p) => p.url) : undefined },
   };
   return { report, crawl: { pages: audits, found: list.length + skipped.length, problems } };
 }
@@ -565,9 +576,6 @@ async function checkPack(input: string): Promise<PackReport> {
 }
 
 /* ---------- SEO dashboard ---------- */
-
-/** safeFetch reads this much of a page and no more. */
-const MAX_PAGE_BYTES = 600 * 1024;
 
 /**
  * Which pictures really arrive in an old format. A host may send WebP for "photo.jpg", so ask for one picture
@@ -623,21 +631,21 @@ async function checkSeo(input: string): Promise<SeoReport> {
     const [http, other, lost] = await Promise.all([probe(`http://${url.host}/`), twin ? probe(`${url.protocol}//${twin}/`) : undefined, probe(`${url.origin}/no-such-page-${url.host.length}x7q`, true)]);
     return { http, twin: twin ? { host: twin, probe: other } : undefined, lost };
   });
-  const formats = loadPage(input).then(({ res, page }) => sentAsOld(res.body.toString("utf8"), page.tags("img"), res.url));
+  const formats = loadPage(input).then(({ res, page }) => sentAsOld(res.body.toString("utf8"), pictures(page), res.url));
   const [{ page, meta, res }, { crawl, ...parts }, found, answers, oldImages] = await Promise.all([loadPage(input), growthChecks(input), files, probes, formats]);
   const canonicals = relLinks(page, "canonical").flatMap((l) => resolveUrl(l.href, res.url)?.toString() ?? []);
   const canonical = relLinks(page, "canonical")[0]?.href;
   const html = res.body.toString("utf8");
   const home = readBlocks(html);
-  const images = page.tags("img");
+  const images = pictures(page);
   const styles = relLinks(page, "stylesheet");
-  const speed = { url: res.url, headers: res.headers, bytes: res.body.length, viewport: meta.get("viewport") ?? "", images, scripts: page.tags("script"), styles, iframes: page.tags("iframe") };
-  const assets = [...speed.scripts.map((s: Attrs) => s.src), ...styles.map((s) => s.href)].flatMap((h) => { const u = resolveUrl(h, res.url); return u?.host === res.url.host && !u.pathname.startsWith("/cdn-cgi/") ? [u.pathname + u.search] : []; });
+  const speed = { url: res.url, headers: res.headers, bytes: res.body.length, whole: isWhole(res), viewport: meta.get("viewport") ?? "", images, scripts: page.tags("script"), styles, iframes: page.tags("iframe") };
+  const assets = [...speed.scripts.map((s: Attrs) => s.src), ...styles.map((s) => s.href)].flatMap((h) => { const u = resolveUrl(h, res.url); return u?.host === res.url.host && !/^\/(cdn-cgi|checkouts|cdn\/shop)\//.test(u.pathname) ? [u.pathname + u.search] : []; });
   const microdata = microdataTypes(html);
   const otherPages = schemaPages(crawl?.pages ?? [], res.url.toString(), { name: parts.kit.name, url: parts.kit.url, logo: parts.kit.logo });
   const headEnd = html.search(/<\/head/i);
   const details = {
-    url: res.url, html, whole: res.body.length < MAX_PAGE_BYTES, elements: page.elements, headScripts: headEnd > 0 ? scanHtml(html.slice(0, headEnd), ["script"]).tags("script") : [], headers: res.headers,
+    url: res.url, html, whole: isWhole(res), elements: page.elements, headScripts: headEnd > 0 ? scanHtml(html.slice(0, headEnd), ["script"]).tags("script") : [], headers: res.headers,
     title: page.title, english: parts.kit.english, home, images, scripts: speed.scripts, styles, metas: page.tags("meta"), crawl, oldImages,
   };
   const more = detailItems(details);
@@ -651,7 +659,7 @@ async function checkSeo(input: string): Promise<SeoReport> {
       index: indexItems({ url: res.url, canonicals, ...answers, hreflang: relLinks(page, "alternate").filter((l) => l.hreflang) }).concat(more.index),
       pages: crawl ? pageItems(crawl) : [],
       speed: [...speedItems(speed), ...more.speed],
-      content: [...contentItems(home, images, res.url), ...more.content],
+      content: onlySure([...contentItems(home, images, res.url), ...more.content].filter((i) => !!i), res),
       robots: typeof found.robots === "string" ? robotsItems(found.robots, res.url.pathname + res.url.search, assets) : [],
       sitemap: typeof xml === "string" ? sitemapItems(xml, res.url, crawl, Date.now()) : [],
       title: titleItems(page.title, names, res.url.toString(), crawl),

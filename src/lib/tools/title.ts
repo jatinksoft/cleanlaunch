@@ -16,6 +16,12 @@ const fits = (title: string) => fitsLength(title) && fitsWidth(title);
 const bare = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 export const hasName = (title: string, names: string[]) => names.some((n) => bare(n) && bare(title).includes(bare(n)));
 
+/** Written in capitals only. Scripts without capitals never are. */
+export function allCaps(s: string): boolean {
+  const letters = s.replace(/[^\p{L}]/gu, "");
+  return letters.length > 12 && letters === letters.toUpperCase() && letters !== letters.toLowerCase();
+}
+
 const SEPARATOR = /(\s+[|\-–—·•]\s+)/;
 
 /**
@@ -46,7 +52,7 @@ export function draftTitle(current: string, names: string[], host: string, line:
   if (short) return short;
   const options = line ? [...(hasName(line, names) ? [line] : []), ...names.map((n) => `${n}: ${line}`)] : [];
   // Without a title, a line that lacks the brand still beats a bare name.
-  return options.find(fits) ?? (current || (line && fits(line) ? line : names[0]));
+  return options.find((t) => fits(t) && !allCaps(t)) ?? (current || (line && fits(line) && !allCaps(line) ? line : names[0]));
 }
 
 /** The parts of the old title that the shorter one drops. Empty when the new one isn't a shorter version of it. */

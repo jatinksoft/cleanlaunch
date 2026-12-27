@@ -41,7 +41,7 @@ export type KitReport = {
   /** The page itself calls them features or services. Otherwise they are only its headings. */
   featuresNamed?: boolean;
   /** Tags and schema types the page has already: files that go next to them must not repeat them. */
-  present?: { tags: string[]; types: string[] };
+  present?: { tags: string[]; types: string[]; /** A company block is there, even one with a typing mistake. */ company?: boolean };
   /** Starting points the maker edits: the page's own text where it is good enough. */
   title: string;
   description: string;

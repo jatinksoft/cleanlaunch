@@ -1,6 +1,7 @@
 import type { AiFilesReport, CheckItem, KitReport, QA, SiteReport, SitemapReport } from "./checks";
 import { buildFaqHtml, buildFaqSchema, buildLlmsTxt, buildMetaTags, buildRobotsTxt, buildSiteSchema } from "./generators";
 import { surePrice } from "./kit";
+import { isCompanyType } from "./schema-types";
 import { buildSitemap } from "./sitemap";
 
 /**
@@ -58,7 +59,7 @@ export const packScore = ({ site, kit, aifiles }: PackInput) => {
 export function packFiles(input: PackInput): PackFile[] {
   const { kit, aifiles, sitemap } = input;
   const has = kit.present ?? { tags: [], types: [] };
-  const company = has.types.some((t) => /^(Organization|Corporation|OnlineBusiness|OnlineStore|LocalBusiness|ProfessionalService|NewsMediaOrganization)$/.test(t));
+  const company = has.company || has.types.some(isCompanyType);
   const made = kitFiles(kit, { title: kit.title, description: kit.description, faq: kit.faq, software: sellsSoftware(kit) && !has.types.some((t) => /Application$/.test(t)), website: !has.types.includes("WebSite") });
   // Only tags the page lacks, plus a better title or description: a second og:title next to theirs would do harm.
   const newTags = made.tags.split("\n").filter((l) => !has.tags.includes(tagKey(l)) || (l.startsWith("<title>") && kit.title !== kit.pageTitle) || (tagKey(l) === "description" && kit.description !== kit.metaDescription)).join("\n");

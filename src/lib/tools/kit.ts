@@ -2,7 +2,8 @@ import type { TextBlock, PageText } from "@/lib/html-scan";
 import type { CheckItem, CheckStatus, KitReport, QA } from "./checks";
 import { AI_SEARCH_BOTS } from "./generators";
 import { parseRobots, robotsVerdict, isNoindex } from "./robots";
-import { draftTitle } from "./title";
+import { isCompanyType, isLocalType } from "./schema-types";
+import { allCaps, draftTitle } from "./title";
 
 /**
  * The reading behind the AI SEO kit. Pure functions over text we already have: no network, no AI call.
@@ -33,7 +34,7 @@ export const mainBlocks = (page: PageText): TextBlock[] => {
   return main.length ? main : page.blocks;
 };
 
-const splitSentences = (s: string) => s.split(/(?<=[.!?])(?<!\brs\.)\s/i).map((x) => x.trim());
+const splitSentences = (s: string) => s.split(/(?<=[.!?])(?<!\b(?:rs|mr|mrs|ms|dr|st|jr|sr|prof|inc|ltd|vs|e\.g|i\.e)\.)\s/i).map((x) => x.trim());
 
 /** Cookie banners and "turn on JavaScript" notes are on the page, but say nothing about what is offered. */
 const NOTICE = /\b(we|this (web)?(site|page|app)) (also )?(uses?|displays?|requires?|needs?)\b.{0,60}\b(cookies?|javascript|fallback)\b|\b(enable|turn on|activate) javascript\b|\b(we|we['’]d|additional|essential|accept|manage|reject|set|hide)\b.{0,60}\bcookies\b|\bscripts? (did|do|could)( not|n['’]t)\b|\byour browser (is|does|doesn|isn)\b/i;
@@ -145,27 +146,32 @@ export function keyPages(page: PageText, base: URL): { kind: string; title: stri
 const MONEY = /([$€£₹]|\b(rs\.?|inr|usd|eur|gbp)) ?\d[\d,.]{0,10}(?![\d,.]*\s?(k|m|b|bn|million|billion|crore|lakh)\b)|\b\d[\d,.]{0,10}\s?([€£₹]|(usd|eur|gbp|inr|dollars|euros|rupees)\b)/i;
 const PRICE_CUE = /(\bper|\/|\ba|\bevery) ?(month|mo|year|yr|user|seat|member|week|day)\b|\b(monthly|yearly|annually|plans?|pric(e|es|ed|ing)|costs?|from|starts?|starting|pay|one[- ]time|lifetime|subscription)\b/i;
 /** Amounts that are about something else: savings, funding, results. */
-const NOT_PRICE = /\b(sav(e|es|ed|ing|ings)|rais(e|ed|ing)|donat\w{0,5}|funding|funded|earn(s|ed|ing)?|revenue|arr|mrr|worth|valued|refund(s|ed)?|bonus|prizes?|salary|salaries|fines?|loses?|lost|spent|made|order|total|cart|checkout|balance|paid)\b/i;
+const NOT_PRICE = /\b(original|regular|sale|unit|current) price\b|\b(sav(e|es|ed|ing|ings)|rais(e|ed|ing)|donat\w{0,5}|funding|funded|earn(s|ed|ing)?|revenue|arr|mrr|worth|valued|refund(s|ed)?|bonus|prizes?|salary|salaries|fines?|loses?|lost|spent|made|order|total|subtotal|deposit|cart|checkout|balance|paid)\b/i;
 /** "$9" alone is a price label; in a sentence the words around the amount must say it is a price. */
 const isPrice = (text: string) => MONEY.test(text) && !NOT_PRICE.test(text) && (PRICE_CUE.test(text) || text.length <= 25);
-const FREE = /\bfree (plan|forever|tier|to use|version)\b|\b(100%|completely|always) free\b|^[^\d:]{1,60}\b(is|are) free\b/i;
+const FREE = /\bfree (plan|forever|tier|to use|version)\b|\b(100%|completely|always) free\b|^[^\d:]{1,60}\b(is|are) free\b(?! (from|of)\b)/i;
 const WHO = "(teams?|founders?|makers?|developers?|designers?|marketers?|freelancers?|agencies|startups?|creators?|businesses|companies|students?|teachers?|engineers?|writers?|sellers?|parents|shops?|stores|professionals|entrepreneurs|people who|anyone who)";
 const AUDIENCE = new RegExp(`\\b(for|helps?) (?!example\\b)([\\w-]{1,30} ){0,3}${WHO}\\b`, "i");
-const START = /\bhow (it|\w{2,30}) works\b|\bget started (by|in|with)\b|\bstep (1|one)\b|\bin (\d{1,3}|one|two|three|a few) (easy |simple )?(steps?|minutes?)\b/i;
-const COMPARE = /\bvs\.?\s|\bversus\b|\balternatives? to\b|\bcompared (to|with)\b|\bunlike\b|\binstead of\b|\bwithout (the|having|any)\b/i;
-const PROOF = /\btrusted by\b|\btestimonials?\b|\bloved by\b|\bcase stud(y|ies)\b|\bwhat (our )?(customers|users|people) (say|are saying)\b|\b\d[\d,.]{0,10}[km]?\+? (happy )?(users|customers|teams|companies|developers|founders|makers|downloads|reviews)\b/i;
+/** "Clogged drains are common for homeowners" is about drains: for these words the business must speak about itself. */
+const CLIENTS = /\b(for|helps?) ([\w-]{1,30} ){0,3}(homeowners?|families|patients|couples|brides)\b/i;
+const START = /\b(book|schedule|request|get) (a|an|your) (free |quick |online )?([a-z]+ )?(appointment|consultation|estimate|quote|visit|table|demo)\b|\bhow (it|\w{2,30}) works\b|\bget started (by|in|with)\b|\bstep (1|one)\b|\bin (\d{1,3}|one|two|three|a few) (easy |simple )?(steps?|minutes?)\b/i;
+const COMPARE = /\balternatives?\b|\bcompared (to|with)\b|\bunlike\b|\binstead of\b|\bwithout (having|needing) to\b/i;
+const PROOF = /\b(feedback|reviews?) from (our )?(clients|customers|patients|guests)\b|\b(client|customer|patient|guest) (reviews|stories|testimonials)\b|\btrusted by\b|\btestimonials?\b|\bloved by\b|\bcase stud(y|ies)\b|\bwhat (our )?(customers|clients|patients|guests|users|people) (say|are saying)\b|\b\d[\d,.]{0,10}[km]?\+? (happy )?(users|customers|teams|companies|developers|founders|makers|downloads|reviews)\b/i;
 const VERBS = /^(is|are|helps?|lets?|gives?|makes?|turns?|allows?|enables?|automates?|creates?|builds?|sends?|finds?|connects?|brings?|combines?|provides?|offers?)\b/i;
-const GENERIC = /^(features?|pricing|plans|faqs?|frequently asked|testimonials?|about|contact|blog|products?|resources|company|legal|support|how it works|get(ting)? started|sign up|log ?in|start|try|join|ready|subscribe|newsletter|trusted by|loved by|what .* say|why |questions)/i;
+const GENERIC = /^(our |welcome|meet |visit |shop |new arrivals|let['’]s |features?|pricing|plans|faqs?|frequently asked|testimonials?|about|contact|blog|products?|resources|company|legal|support|how it works|get(ting)? started|sign up|log ?in|start|try|join|ready|subscribe|newsletter|trusted by|loved by|what .* say|why |questions)/i;
 
 /** A customer's quote ("Acme helps us…") or half a thought ("Plus, …") is not how a product describes itself. */
 const quotable = (s: string) => !/\b(us|me|my|I)\b|\bour (company|teams?|business|clients|staff)\b/.test(s) && !/^(plus|and|but|also|so|or)\b/i.test(s);
 
-/** Is the amount clearly a price? A bare "$125" may come from a picture of the product. */
-export const surePrice = (text: string | undefined) => !!text && (FREE.test(text) || (PRICE_CUE.test(text) && MONEY.test(text)));
+const PERIOD = /(\bper|\/|\ba|\bevery) ?(month|mo|year|yr|user|seat|member|week|day)\b|\b(monthly|yearly|one[- ]time|lifetime)\b/i;
+/** Is the amount clearly a price? A bare "$125" may come from a picture of the product, and "From $20,000" from one item in a shop. */
+export const surePrice = (text: string | undefined) => !!text && (FREE.test(text) || (PRICE_CUE.test(text) && MONEY.test(text) && (text.length > 22 || PERIOD.test(text))));
 
 /** "Acme helps freelancers…": the sentence an assistant can quote when asked what Acme is. */
 function definition(names: string[], sentences: string[]): string | undefined {
-  return sentences.find((s) => s.length >= 30 && quotable(s) && names.some((n) => s.toLowerCase().startsWith(`${n.toLowerCase()} `) && VERBS.test(s.slice(n.length + 1))));
+  const about = (verbs: RegExp) => (s: string) => s.length >= 30 && quotable(s) && names.some((n) => s.toLowerCase().startsWith(`${n.toLowerCase()} `) && verbs.test(s.slice(n.length + 1)));
+  // "Acme is a …" says it anywhere. "Acme provides …" says it at the top; further down it is about one detail.
+  return sentences.find(about(/^(is|are) (an?|the|your|one of)\b/i)) ?? sentences.slice(0, 6).find(about(VERBS));
 }
 
 /** "Plausible Analytics" on plausible.io is also just "Plausible". */
@@ -176,7 +182,7 @@ function shortName(name: string, host: string): string {
 
 /** Small headings under one that says "Features" or "Services": only there can we be sure what they are. */
 export function namedFeatures(blocks: TextBlock[]): string[] {
-  const at = blocks.findIndex((b) => /^h[1-3]$/.test(b.tag) && /^((our|key|main|core|all|top) )*(features?|services|capabilities)$|^what (we (do|offer)|you get)$/i.test(b.text.trim()));
+  const at = blocks.findIndex((b) => /^h[1-3]$/.test(b.tag) && /^((our|key|main|core|all|top) )*(features?|services|capabilities|practice areas|treatments)$|^what (we (do|offer)|you get)$/i.test(b.text.trim()));
   if (at < 0) return [];
   const level = blocks[at].tag;
   const end = blocks.findIndex((b, i) => i > at && /^h[1-6]$/.test(b.tag) && b.tag <= level);
@@ -200,19 +206,24 @@ function featureHeadings(blocks: TextBlock[]): string[] {
  * what the page says about itself; any other sentence may have nothing to do with it.
  */
 function draftDescription(current: string, sure: (string | undefined)[], loose: string[]): string {
-  const candidates = current ? sure : [...sure, ...loose];
+  const candidates = (current ? sure : [...sure, ...loose]).filter((c) => !c || !allCaps(c));
   if (current.length >= 70 && current.length <= 165) return current;
   let out = current;
   for (const c of candidates) {
     if (out.length >= (current ? 70 : 60)) break;
     if (!c || out.toLowerCase().includes(c.toLowerCase())) continue;
-    out = out ? `${/[.!?…]$/.test(out) ? out : `${out}.`} ${c}` : c;
+    // "Acme" + "Acme helps…" would say the name twice.
+    out = out && !c.toLowerCase().startsWith(out.toLowerCase().replace(/[.!?…]$/, "")) ? `${/[.!?…]$/.test(out) ? out : `${out}.`} ${c}` : c;
     if (!/[.!?…]$/.test(out)) out += ".";
   }
   // Too short to be worth suggesting: better none than one that fails our own check.
   if (out.length <= 160) return current || out.length >= 60 ? out : "";
   const whole = clipSentences(out, 160);
-  if (whole.length >= 70 && /[.!?…]$/.test(whole)) return whole;
+  // "Looking for the best?" without its answer is no ending.
+  const parts = splitSentences(whole);
+  while (parts.length > 1 && parts[parts.length - 1].endsWith("?")) parts.pop();
+  const ending = parts.join(" ");
+  if (ending.length >= 70 && /[.!?…]$/.test(ending)) return ending;
   // Half a sentence is no better version: keep theirs, and let the notes say what to do.
   return current;
 }
@@ -269,7 +280,10 @@ export function analyseKit(k: KitInput): Omit<KitReport, "score"> {
   };
 
   const what = definition(names, all);
-  const audience = quote(AUDIENCE);
+  const speaksOfItself = (s: string) => /\b(we|our)\b/i.test(s) || names.some((n) => s.toLowerCase().includes(n.toLowerCase()));
+  const audience = quote(AUDIENCE) ?? quote({ test: (s) => CLIENTS.test(s) && speaksOfItself(s) });
+  // "A vs B" may be any article: only with their own name in it is it about them.
+  const compared = quote({ test: (s) => COMPARE.test(s) && speaksOfItself(s) && !/\bfees?\b/i.test(s) }) ?? quote({ test: (s) => /\b(vs\.?|versus)\s/i.test(s) && names.some((n) => s.toLowerCase().includes(n.toLowerCase())) });
   const amount: Test = { test: isPrice };
   const price = quote(amount) ?? label(amount) ?? quote(FREE) ?? label(FREE);
   const named = namedFeatures(blocks);
@@ -301,18 +315,28 @@ export function analyseKit(k: KitInput): Omit<KitReport, "score"> {
   const td = Number(k.pageTitle.length >= 15 && k.pageTitle.length <= 65) + Number(k.metaDescription.length >= 70 && k.metaDescription.length <= 165);
   add(CLEAR, "meta", "Title and description", td === 2 ? "pass" : k.pageTitle && k.metaDescription ? "warn" : "fail", !k.pageTitle ? "The page has no title." : !k.metaDescription ? "The page has no description." : `${k.pageTitle.length} and ${k.metaDescription.length} characters.`, "Write a title of 15 to 65 characters and a description of 70 to 165.");
   add(CLEAR, "h1", "Main heading", h1 ? "pass" : "warn", h1 ? `“${clipWords(h1, 120)}”` : "No H1 heading in the HTML.", "Add one H1 that says what you do.");
-  const described = k.schemaTypes.some((t) => /^(Organization|Corporation|LocalBusiness|Product|SoftwareApplication|WebApplication|MobileApplication|SoftwareSourceCode)$/.test(t));
+  const described = k.schemaTypes.some((t) => isCompanyType(t) || /^(Product|SoftwareApplication|WebApplication|MobileApplication|SoftwareSourceCode)$/.test(t));
   add(CLEAR, "schema", "Structured data", described ? "pass" : "warn", described ? `Found ${k.schemaTypes.slice(0, 4).join(", ")}.` : k.schemaTypes.length ? `Found ${k.schemaTypes.slice(0, 4).join(", ")}, but nothing about your company or product.` : "None found.", "Add structured data that describes your company and product.");
   add(CLEAR, "llms", "llms.txt", k.llms === false ? "warn" : "pass", k.llms === undefined ? "We couldn't check it just now." : k.llms ? "Found." : "Not found. It is optional, and the big assistants don't promise to read it.", "Publish a short llms.txt with your key facts and pages.");
 
   /* Does the page answer what buyers ask? */
   const ASK = "Questions buyers ask AI";
+  // Nobody asks what a bakery costs or how to get started with a dentist.
+  const local = k.schemaTypes.some(isLocalType);
+  const asked = {
+    price: local ? `What does ${name} charge?` : `How much does ${name} cost?`,
+    start: local ? `How do I book or order from ${name}?` : `How do I get started with ${name}?`,
+    compare: local ? `Why choose ${name}?` : `How is ${name} different from the alternatives?`,
+  };
   const ask = (id: string, question: string, answer: string | undefined, fix: string) => add(ASK, id, question, answer ? "pass" : "warn", answer ? `The site says: “${answer}”` : "We found no clear answer.", fix);
   ask("who", `Who is ${name} for?`, audience, "Name your customer in plain words: “Made for freelance designers”.");
-  ask("price", `How much does ${name} cost?`, price, page("pricing") ? "Your pricing page shows no price in its HTML. Render the numbers on the server." : "Say the price, or that there is a free plan, as text on the page.");
-  ask("does", `What can ${name} do?`, features.length >= 3 ? features.slice(0, 3).join(" · ") : undefined, "Give each main feature its own short heading.");
-  ask("start", `How do I start with ${name}?`, quote(START) ?? label(START), "Add a short “How it works” section with the steps.");
-  ask("compare", `How is ${name} different from the alternatives?`, quote(COMPARE), "Say what you do differently, and name what people use today.");
+  ask("price", asked.price, price, page("pricing") ? "Your pricing page shows no price in its HTML. Render the numbers on the server." : local ? "Give a price or a price range as text on the page." : "Say the price, or that there is a free plan, as text on the page.");
+  ask("does", local ? `What does ${name} offer?` : `What can ${name} do?`, features.length >= 3 ? features.slice(0, 3).join(" · ") : undefined, `Give each main ${local ? "service or product" : "feature"} its own short heading.`);
+  // Not under a heading like "Services", so we can't be sure what these name.
+  const last = items[items.length - 1];
+  if (last.status === "pass" && named.length < 2) last.detail = `Your headings: “${features.slice(0, 3).join(" · ")}”. Make sure they name what you offer.`;
+  ask("start", asked.start, quote(START) ?? label(START), local ? "Say how: “Book a visit online” or “Call to order”." : "Add a short “How it works” section with the steps.");
+  ask("compare", asked.compare, compared, local ? "Say what you do differently from others nearby." : "Say what you do differently, and name what people use today.");
   ask("proof", `Do people trust ${name}?`, quote(PROOF), "Show real reviews, customer names or numbers. Only true ones.");
   ask("help", "How do I get help?", k.info.email ?? page("contact"), "Link a contact page or show an email address.");
   const faqStatus: CheckStatus = k.faq.length >= 3 ? "pass" : "warn";
@@ -322,9 +346,9 @@ export function analyseKit(k: KitInput): Omit<KitReport, "score"> {
   const common: (QA & { skip: boolean })[] = [
     { q: `What is ${name}?`, a: what ?? "", skip: covered(/^what (is|does)\b/i) },
     { q: `Who is ${name} for?`, a: audience && audience !== what ? audience : "", skip: covered(/\bwho\b/i) },
-    { q: `How much does ${name} cost?`, a: price && price.length >= 20 ? price : "", skip: covered(/\b(cost|price|pricing|free|pay)\b/i) },
-    { q: `How do I get started with ${name}?`, a: "", skip: covered(/\b(start|set ?up|install|works?)\b/i) },
-    { q: `How is ${name} different from the alternatives?`, a: "", skip: covered(/\b(different|better|compare|alternatives?|why)\b/i) },
+    { q: asked.price, a: price && price.length >= 20 ? price : "", skip: covered(/\b(cost|price|pricing|charge|fees?|free|pay)\b/i) },
+    { q: asked.start, a: "", skip: covered(/\b(start|set ?up|install|works?|book|order|appointment)\b/i) },
+    { q: asked.compare, a: "", skip: covered(/\b(different|better|compare|alternatives?|why)\b/i) },
   ];
   const faq = [...k.faq, ...common.filter((c) => !c.skip).map(({ q, a }) => ({ q, a }))].slice(0, MAX_FAQ);
 

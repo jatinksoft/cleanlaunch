@@ -73,7 +73,13 @@ export function siteInfoFromHtml(html: string, finalUrl: URL): SiteInfo {
   // "Digital agency in Pune | Acme" on acme.com: the part that matches the address is the name.
   const label = finalUrl.hostname.toLowerCase().replace(/^www\./, "").split(".")[0].replace(/[^a-z0-9]/g, "");
   const matching = label.length >= 3 ? titleParts.find((p) => p.length <= 40 && p.toLowerCase().replace(/[^a-z0-9]/g, "").includes(label)) : undefined;
-  const name = meta.get("og:site_name") || meta.get("application-name") || matching || titleParts[0] || undefined;
+  // "Acme Dental The Expert Advantage" on acmedental.com: the slogan behind the name is not part of it.
+  const siteName = (full: string | undefined) => {
+    const parts = full?.split(/\s+/) ?? [];
+    const at = parts.findIndex((_, i) => parts.slice(0, i + 1).join("").toLowerCase().replace(/[^a-z0-9]/g, "") === label) + 1;
+    return at && parts.length - at >= 3 ? parts.slice(0, at).join(" ") : full;
+  };
+  const name = siteName(meta.get("og:site_name")) || meta.get("application-name") || matching || titleParts[0] || undefined;
   const description = meta.get("description") || meta.get("og:description") || meta.get("twitter:description");
   // Tagline: the title's second half, else og:title, else the description's first sentence. Never just the name again.
   const same = (x?: string) => !x || x.replace(greeting, "").toLowerCase().replace(/\W/g, "") === (name ?? "").toLowerCase().replace(/\W/g, "");

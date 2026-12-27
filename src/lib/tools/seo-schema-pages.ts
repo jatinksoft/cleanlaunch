@@ -1,16 +1,17 @@
 import type { CheckItem, PageSchema } from "./checks";
 import { jsonLdTag } from "./generators";
 import type { PageAudit } from "./seo-audit";
+import { isCompanyType } from "./schema-types";
 import { pageKey } from "./sitemap";
 
 /** Schema for each page the crawl opened: what it says about itself, and the block it lacks. Pure. */
 
 /** These describe the whole site and are usually the same on every page. */
-const SITEWIDE = new Set(["Organization", "Corporation", "OnlineBusiness", "LocalBusiness", "WebSite", "ImageObject", "Person"]);
+const isSitewide = (t: string) => isCompanyType(t) || ["WebSite", "ImageObject", "Person"].includes(t);
 const ARTICLE = /^\/(?:[a-z]{2}\/)?(blog|news|articles?|posts?|guides?|insights)\/[^/]+/i;
 const LIST = /^\/(?:[a-z]{2}\/)?(blog|news|articles?|posts?|guides?|insights)\/?$/i;
 /** Nobody searches for these: fine without schema. */
-const LEGAL = /(privacy|terms|cookie|legal|refund|gdpr|disclaimer|imprint|polic(y|ies))/i;
+export const LEGAL = /(privacy|terms|cookie|legal|refund|gdpr|disclaimer|imprint|polic(y|ies))/i;
 const isArticle = (t: string) => /^(Article|BlogPosting|NewsArticle|TechArticle|Report|HowTo)$/.test(t);
 
 const kindOf = (path: string) => (LIST.test(path) ? "CollectionPage" : /\/about(-us)?\/?$/i.test(path) ? "AboutPage" : /\/contact(-us)?\/?$/i.test(path) ? "ContactPage" : "WebPage");
@@ -22,7 +23,7 @@ export function schemaPages(all: PageAudit[], checked: string, site: { name: str
   const byKey = new Map(all.map((p) => [pageKey(p.url), p]));
   return all.filter((p) => p.listed && p.title && pageKey(p.url) !== pageKey(checked)).sort((a, b) => a.url.localeCompare(b.url)).map((p) => {
     const path = new URL(p.url).pathname;
-    const own = p.types.filter((t) => !SITEWIDE.has(t));
+    const own = p.types.filter((t) => !isSitewide(t));
     const article = ARTICLE.test(path);
     const lacksArticle = article && !own.some(isArticle);
     const base = { url: p.url, types: p.types, current: p.schema };

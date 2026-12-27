@@ -53,6 +53,9 @@ function assertAllowed(url: URL, allowHttp: boolean) {
   if (isIP(host) && !isPublicIp(host)) throw new Error("private"); // literals never reach the DNS lookup
 }
 
+/** How much of a page we read. Website builders put over 500 KB of code before the text, and Google itself stops at 2 MB. */
+export const MAX_PAGE_BYTES = 2 * 1024 * 1024;
+
 export type Hop = { url: string; status: number; ms: number };
 export type SafeResponse = { url: URL; status: number; headers: IncomingHttpHeaders; body: Buffer; hops: Hop[] };
 export type SafeFetchOptions = {
@@ -69,7 +72,7 @@ export type SafeFetchOptions = {
 const isRedirect = (status: number) => [301, 302, 303, 307, 308].includes(status);
 
 export async function safeFetch(input: string | URL, options: SafeFetchOptions = {}): Promise<SafeResponse> {
-  const { accept = "*/*", maxBytes = 600 * 1024, timeoutMs = 6000, maxRedirects = 3, allowHttp = false, onHop } = options;
+  const { accept = "*/*", maxBytes = MAX_PAGE_BYTES, timeoutMs = 6000, maxRedirects = 3, allowHttp = false, onHop } = options;
   const signal = AbortSignal.timeout(timeoutMs);
   const hops: Hop[] = [];
   let url = new URL(input);

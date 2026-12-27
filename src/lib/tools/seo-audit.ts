@@ -2,8 +2,9 @@ import type { Attrs, PageText } from "@/lib/html-scan";
 import type { CheckItem, CheckStatus, KitReport } from "./checks";
 import { mainBlocks } from "./kit";
 import { parseRobots, robotsVerdict } from "./robots";
+import { isCompanyType, isLocalType } from "./schema-types";
 import { pageKey, sitemapUrls } from "./sitemap";
-import { fitsWidth, hasName, MAX_TITLE_PX, titleWidth } from "./title";
+import { allCaps, fitsWidth, hasName, MAX_TITLE_PX, titleWidth } from "./title";
 
 /**
  * The detailed checks behind the SEO dashboard. Pure: the caller loads everything.
@@ -41,11 +42,11 @@ const USEFUL: Record<string, string[]> = {
   Article: ["headline", "image", "datePublished", "author"],
 };
 const SAME_AS: Record<string, string> = {
-  Corporation: "Organization", OnlineBusiness: "Organization", OnlineStore: "Organization", WebApplication: "SoftwareApplication", MobileApplication: "SoftwareApplication", VideoGame: "SoftwareApplication",
-  BlogPosting: "Article", NewsArticle: "Article", TechArticle: "Article", Restaurant: "LocalBusiness", Store: "LocalBusiness", ProfessionalService: "LocalBusiness",
+  WebApplication: "SoftwareApplication", MobileApplication: "SoftwareApplication", VideoGame: "SoftwareApplication",
+  BlogPosting: "Article", NewsArticle: "Article", TechArticle: "Article",
 };
 const COMPANY = new Set(["Organization", "LocalBusiness", "SoftwareApplication", "Product"]);
-const kindOf = (t: string) => SAME_AS[t] ?? t;
+const kindOf = (t: string) => SAME_AS[t] ?? (isLocalType(t) ? "LocalBusiness" : isCompanyType(t) ? "Organization" : t);
 const PLACEHOLDER = /\b(lorem ipsum|your (company|business|website|name|product) (name|here)|example\.(com|org)|todo:|localhost|127\.0\.0\.1)/i;
 
 function readSchema(blocks: string[]) {
@@ -81,8 +82,10 @@ const profile = (s: string) => s.toLowerCase().replace(/^https?:\/\/([a-z]{2,3}\
 
 /** What the page's JSON-LD describes already, so we never add a second description of it. */
 export function schemaHas(blocks: string[]) {
-  const { top } = readSchema(blocks);
-  return { company: top.some(isCompany), website: top.some((n) => typesOf(n).includes("WebSite")), types: [...new Set(top.flatMap(typesOf))] };
+  const { top, broken } = readSchema(blocks);
+  // A company block with a typing mistake needs a repair, not a second block next to it.
+  const damaged = broken.some((n) => [...blocks[n - 1].matchAll(/"@type"\s*:\s*"(\w{1,40})"/g)].some((m) => isCompanyType(m[1])));
+  return { company: damaged || top.some(isCompany), website: top.some((n) => typesOf(n).includes("WebSite")), types: [...new Set(top.flatMap(typesOf))] };
 }
 
 /** The site's own company block with facts it lacks and the page states. Everything in it stays as it is. */
@@ -132,11 +135,13 @@ export function schemaItems({ blocks, microdata, host, siteName, socials, text }
   };
   // {"@type":"Organization","@id":"…"} only points at the full block elsewhere.
   const full = all.filter((n) => Object.keys(n).some((k) => !k.startsWith("@")));
-  const needed = gaps(full, NEEDED);
+  // A business named inside another block ("provider": a dentist) may stay short: its address belongs in its own block.
+  const nested = full.filter((n) => !top.includes(n));
+  const needed = [...gaps(full.filter((n) => top.includes(n)), NEEDED), ...gaps(nested, { ...NEEDED, LocalBusiness: ["name"] })];
   const useful = gaps(top.filter((n) => full.includes(n)), USEFUL);
 
   const links = full.flatMap((n) => ["url", "logo", "image"].flatMap((k) => [n[k]].flat().map((v) => ({ type: typesOf(n)[0], key: k, value: isNode(v) ? v.url : v }))).filter((l): l is { type: string; key: string; value: string } => typeof l.value === "string"));
-  const relative = links.filter((l) => !/^https?:\/\//i.test(l.value));
+  const relative = links.filter((l) => l.value && !/^(\/\/|[a-z][a-z0-9+.-]*:)/i.test(l.value));
   const org = top.find((n) => typesOf(n).some((t) => kindOf(t) === "Organization" || kindOf(t) === "LocalBusiness"));
   const orgUrl = typeof org?.url === "string" && URL.canParse(org.url) ? new URL(org.url) : undefined;
   const wrongHost = orgUrl && bare(orgUrl.hostname) !== bare(host);
@@ -151,12 +156,13 @@ export function schemaItems({ blocks, microdata, host, siteName, socials, text }
   const unseen = ratings.filter((r) => !text.includes(r) && !text.includes(r.replace(".", ",")) && !text.includes(String(Number(r))));
 
   return [
-    item("schemaValid", "Can be read", broken.length ? "fail" : "pass", broken.length ? `Block ${some(broken.map(String))} of ${blocks.length} isn't valid JSON, so search engines skip it.` : `${count(blocks.length, "block")}: ${some(types, 6) || "no types"}.`, "Look for a missing comma, quote or bracket, or use the block we made."),
+    item("schemaValid", "Can be read", broken.length ? "fail" : "pass", broken.length ? `Block ${some(broken.map(String))} of ${blocks.length} isn't valid JSON, so search engines skip it.` : `${count(blocks.length, "block")}: ${some(types, 6) || "no types"}.`, "Look for a missing or extra comma, quote or bracket in that block."),
     foreign ? item("schemaContext", "Written for schema.org", "fail", `${count(foreign, "block has", "blocks have")} no schema.org @context.`, 'Start each block with "@context": "https://schema.org".') : undefined,
-    item("schema", "Says who you are", main.length ? "pass" : "warn", main.length ? `Found ${some([...new Set(main.flatMap(typesOf))])}.` : "Nothing describes your company or product.", "Add an Organization, and a SoftwareApplication or Product for what you sell."),
+    // The block we can't read may be the one that says it.
+    broken.length && !main.length ? undefined : item("schema", "Says who you are", main.length ? "pass" : "warn", main.length ? `Found ${some([...new Set(main.flatMap(typesOf))])}.` : "Nothing describes your company or product.", "Add an Organization, or a LocalBusiness if people visit you."),
     item("schemaNeeded", "Nothing required is missing", needed.length ? "fail" : "pass", needed.length ? `Missing in ${some(needed)}.` : "Every block we know has its required fields.", "Add these fields, or remove the block. Google ignores it without them."),
     main.length || useful.length ? item("schemaUseful", "Complete", useful.length ? "warn" : "pass", useful.length ? `Could also have ${some(useful)}.` : "The useful fields are filled in.", "Add those that are true for you. Never invent a price, rating or profile.") : undefined,
-    item("schemaLinks", "Links inside it", wrongHost || relative.length ? "fail" : "pass", wrongHost ? `Your company's url is ${clip(orgUrl.toString())}, another website.` : relative.length ? `Not full addresses: ${some(relative.map((l) => `${l.type} ${l.key}`))}.` : "Full addresses on your own website.", "Use full https:// addresses that open on your website."),
+    item("schemaLinks", "Links inside it", wrongHost ? "fail" : relative.length ? "warn" : "pass", wrongHost ? `Your company's url is ${clip(orgUrl.toString())}, another website.` : relative.length ? `Not full addresses: ${some(relative.map((l) => `${l.type} ${l.key}`))}.` : "Full addresses on your own website.", "Use full https:// addresses that open on your website."),
     placeholder ? item("schemaSample", "Left-over sample text", "fail", `It still contains “${placeholder}”.`, "Replace it with your own details.") : undefined,
     otherName ? item("schemaName", "One name everywhere", "warn", `The schema says “${clip(orgName, 60)}”, your share tags say “${clip(siteName, 60)}”.`, "Use the same brand name in both, so Google shows the right one.") : undefined,
     org && socials.length ? item("schemaSocial", "Your profiles", unlinked.length ? "warn" : "pass", unlinked.length ? `Your page links to ${some(unlinked, 4)}, but sameAs doesn't.` : "Your social profiles are listed in sameAs.", "Add them to sameAs. It ties your profiles to your brand.") : undefined,
@@ -195,7 +201,7 @@ export function robotsItems(text: string, pagePath: string, assets: string[]): I
 
 /* ---------- the pages we opened ---------- */
 
-export type PageAudit = { url: string; title: string; description: string; h1: number; words: number; listed: boolean; /** Text of the first H1. */ heading: string; types: string[]; schema: string; image?: string; published?: string; modified?: string; author?: string };
+export type PageAudit = { url: string; title: string; description: string; h1: number; words: number; listed: boolean; /** Text of the first H1. */ heading: string; types: string[]; schema: string; /** False when the page was longer than we read: what we didn't see may still be there. */ whole: boolean; image?: string; published?: string; modified?: string; author?: string };
 export type Crawl = {
   pages: PageAudit[];
   /** Pages we found in all, opened or not. */
@@ -221,8 +227,8 @@ export function pageItems({ pages, found, problems }: Crawl): Item[] {
   const texts = repeated(listed, "description");
   const untitled = listed.filter((p) => !p.title).map((p) => path(p.url));
   const bareText = listed.filter((p) => !p.description).map((p) => path(p.url));
-  const noH1 = listed.filter((p) => !p.h1).map((p) => path(p.url));
-  const empty = listed.filter((p) => p.words < 50).map((p) => path(p.url));
+  const noH1 = listed.filter((p) => !p.h1 && p.whole).map((p) => path(p.url));
+  const empty = listed.filter((p) => p.words < 50 && p.whole).map((p) => path(p.url));
   const n = listed.length;
   return [
     item("pagesBroken", "Working links", broken.length ? "fail" : "pass", broken.length ? broken.slice(0, 5).map((p) => `${path(p.url)} (${p.note}${p.from ? `, linked from ${path(p.from)}` : ", listed in your sitemap"})`).join("; ") + (broken.length > 5 ? ` and ${broken.length - 5} more` : "") + "." : `No broken page among the ${pages.length} we opened${found > pages.length ? ` of ${found} we found` : ""}.`, "Correct the link, or redirect the old address to the right page."),
@@ -253,7 +259,7 @@ export function sitemapItems(xml: string, base: URL, crawl: Crawl | undefined, n
   return [
     item("sitemapHost", "Right address", other.length ? "fail" : "pass", other.length ? `${other.length} of ${urls.length} use another address, such as ${clip(new URL(other[0]).origin)} instead of ${base.origin}.` : "The same https and www as the page you entered.", "List only the final address: same https, same www or no www."),
     twice.length ? item("sitemapTwice", "No repeats", "warn", `${some([...new Set(twice)].map(path))} ${twice.length === 1 ? "is" : "are"} listed more than once.`, "List each page once.") : undefined,
-    crawl ? item("sitemapWrong", "Only pages Google may list", wrong.length ? "fail" : "pass", wrong.length ? `${wrong.slice(0, 5).map((p) => `${path(p.url)}: ${p.note}`).join("; ")}.` : "No problem among the pages we opened.", "Take these addresses out, or fix the pages.") : undefined,
+    crawl ? item("sitemapWrong", "Only pages Google may list", wrong.some((p) => p.kind !== "canonical") ? "fail" : wrong.length ? "warn" : "pass", wrong.length ? `${wrong.slice(0, 5).map((p) => `${path(p.url)}: ${p.note}`).join("; ")}.` : "No problem among the pages we opened.", "Take these addresses out, or fix the pages. If your website builder makes this file by itself, you can leave a page that only names another one.") : undefined,
     badDates.length ? item("sitemapDates", "Dates", "warn", `${count(badDates.length, "date is", "dates are")} invalid or in the future, such as ${clip(badDates[0], 30)}.`, "Use the day the page really changed, like 2026-01-31.")
       : same ? item("sitemapDates", "Dates", "pass", `All ${dates.length} pages show ${dates[0].slice(0, 10)}. Google uses these dates only if they match real changes.`)
       : dates.length ? item("sitemapDates", "Dates", "pass", "The dates are valid.") : undefined,
@@ -269,13 +275,12 @@ export function titleItems(title: string, names: string[], url: string, crawl: C
   const named = hasName(title, names);
   const words = low.match(/[\p{L}\p{N}]{4,}/gu) ?? [];
   const again = [...new Set(words.filter((w) => words.filter((x) => x === w).length > 2))];
-  const letters = title.replace(/[^\p{L}]/gu, "");
   const twin = crawl?.pages.filter((p) => p.listed && p.title === title && pageKey(p.url) !== pageKey(url)).map((p) => path(p.url)) ?? [];
   return [
     item("titleWidth", "Fits in search results", fitsWidth(title) ? "pass" : "warn", `About ${width} of ${MAX_TITLE_PX} pixels on a computer.`, "Put the important words first and shorten the rest."),
     item("titleName", "Your name in it", named ? "pass" : "warn", named ? "People can see whose page it is." : `“${names[0]}” isn't in the title.`, "End the title with your brand name."),
     again.length ? item("titleRepeat", "No stuffing", "warn", `“${again[0]}” appears three times or more.`, "Use each word once. Google may rewrite titles that repeat themselves.") : undefined,
-    letters.length > 12 && letters === letters.toUpperCase() && letters !== letters.toLowerCase() ? item("titleCaps", "Normal capitals", "warn", "The whole title is in capitals.", "Use normal capitals. They are easier to read and Google may change them.") : undefined,
+    allCaps(title) ? item("titleCaps", "Normal capitals", "warn", "The whole title is in capitals.", "Use normal capitals. They are easier to read and Google may change them.") : undefined,
     crawl ? item("titleOwn", "Only on this page", twin.length ? "warn" : "pass", twin.length ? `Also used on ${some(twin)}.` : "No other page we opened uses it.", "Give each page its own title.") : undefined,
   ];
 }
@@ -334,6 +339,9 @@ export function indexItems({ url, canonicals, http, twin, lost, hreflang }: Inde
 
 const VAGUE = /^(click here|here|read more|learn more|more|this|link|see more|find out more|details)$/i;
 
+/** The file name in an address. Some hosts add settings behind it: …/logo.png/:/rs=w:300. */
+const pictureName = (src: string) => (src.startsWith("data:") ? "" : src.replace(/^(https?:)?\/\/[^/]*/i, "").split(/[?#]/)[0].replace(/%20|%5B|%5D/gi, " ").split("/").reverse().find((p) => /\.[a-z]{3,4}$/i.test(p))) || "an image without a file name";
+
 export function contentItems(home: PageText, images: Attrs[], url: URL): Item[] {
   const blocks = mainBlocks(home);
   const heads = blocks.filter((b) => /^h[1-6]$/.test(b.tag));
@@ -342,18 +350,19 @@ export function contentItems(home: PageText, images: Attrs[], url: URL): Item[] 
     const level = Number(h.tag[1]), before = i ? Number(heads[i - 1].tag[1]) : level;
     if (level > before + 1) skips.push(`${h.tag.toUpperCase()} “${clip(h.text, 40)}” follows ${heads[i - 1].tag.toUpperCase()}`);
   });
-  const noAlt = images.filter((i) => i.alt === undefined).map((i) => clip((i.src ?? i["data-src"] ?? "").split(/[?#]/)[0].split("/").pop() || "an inline image", 50));
+  const noAlt = images.filter((i) => i.alt === undefined).map((i) => clip(pictureName(i.src || i["data-src"] || ""), 50));
   const inside = new Set<string>();
   const vague: string[] = [];
   for (const l of home.links) {
     if (!URL.canParse(l.href, url)) continue;
     const u = new URL(l.href, url);
     if (/^https?:$/.test(u.protocol) && bare(u.host) === bare(url.host) && pageKey(u.toString()) !== pageKey(url.toString())) inside.add(pageKey(u.toString()));
-    if (VAGUE.test(l.text.trim())) vague.push(`“${l.text.trim()}” to ${path(u.toString())}`);
+    // Phone and mail links, and menu buttons that open on this page, need no description of a page.
+    if (/^https?:$/.test(u.protocol) && pageKey(u.toString()) !== pageKey(url.toString()) && VAGUE.test(l.text.trim())) vague.push(`“${l.text.trim()}” to ${path(u.toString())}`);
   }
   return [
     item("headings", "Section headings", heads.filter((h) => h.tag === "h2").length ? (skips.length ? "warn" : "pass") : "warn", !heads.some((h) => h.tag === "h2") ? "No H2 headings, so the page reads as one block." : skips.length ? `Levels are skipped: ${some(skips, 3)}.` : `${count(heads.length, "heading")} in a clean order.`, "Use H2 for each section and H3 inside it, without jumping a level."),
-    noAlt.length ? item("altNames", "Images without a description", "warn", `${some(noAlt)}.`, "Say what each one shows in its alt text, or use alt=\"\" for decoration.") : undefined,
+    noAlt.length ? item("altNames", "Images without a description", "warn", `${some([...new Set(noAlt)])}.`, "Say what each one shows in its alt text, or use alt=\"\" for decoration.") : undefined,
     item("insideLinks", "Links to your other pages", inside.size >= 3 ? "pass" : "warn", inside.size ? `${count(inside.size, "page")} linked from here.` : "This page links to none of your other pages.", "Link to your main pages with normal links, so Google can find them."),
     vague.length ? item("linkText", "Link words", "warn", `${some(vague, 4)}.`, "Say where the link goes: “See pricing” instead of “Click here”.") : undefined,
   ];
@@ -364,9 +373,9 @@ export const outline = (home: PageText) => mainBlocks(home).filter((b) => /^h[1-
 
 /* ---------- speed and mobile ---------- */
 
-export type SpeedInput = { url: URL; headers: Record<string, string | string[] | undefined>; bytes: number; viewport: string; images: Attrs[]; scripts: Attrs[]; styles: Attrs[]; iframes: Attrs[] };
+export type SpeedInput = { url: URL; headers: Record<string, string | string[] | undefined>; bytes: number; /** False when the page was longer than we read. */ whole: boolean; viewport: string; images: Attrs[]; scripts: Attrs[]; styles: Attrs[]; iframes: Attrs[] };
 
-export function speedItems({ url, headers, bytes, viewport, images, scripts, styles, iframes }: SpeedInput): Item[] {
+export function speedItems({ url, headers, bytes, whole, viewport, images, scripts, styles, iframes }: SpeedInput): Item[] {
   const encoding = String(headers["content-encoding"] ?? "").trim();
   const kb = Math.round(bytes / 1024);
   const insecure = url.protocol === "https:" ? [...images, ...scripts, ...iframes].map((t) => t.src ?? "").concat(styles.map((s) => s.href ?? "")).filter((s) => /^http:\/\//i.test(s)) : [];
@@ -376,7 +385,7 @@ export function speedItems({ url, headers, bytes, viewport, images, scripts, sty
   const outside = scripts.filter((s) => s.src).length;
   return [
     bytes > 2048 ? item("compressed", "Compressed", encoding ? "pass" : "warn", encoding ? `Sent with ${clip(encoding, 20)}.` : "The page is sent without compression.", "Turn on Brotli or gzip on your server or CDN.") : undefined,
-    item("htmlSize", "Page size", kb <= 300 ? "pass" : "warn", kb >= 600 ? "Over 600 KB of HTML; we read only the first part." : `${kb} KB of HTML, before images and scripts.`, "Move large data and inline images out of the HTML."),
+    item("htmlSize", "Page size", kb <= 300 ? "pass" : "warn", !whole ? "Over 2 MB of HTML. Google reads only the first 2 MB of a page." : `${kb} KB of HTML, before images and scripts.`, "Move large data and inline images out of the HTML."),
     item("scripts", "Scripts", outside <= 30 ? "pass" : "warn", `${count(outside, "script file")} in the HTML.`, "Remove chat, tracking and widget scripts you don't need."),
     insecure.length ? item("insecure", "Insecure files", "fail", `${count(insecure.length, "file loads", "files load")} over http://, such as ${clip(insecure[0], 100)}. Browsers block or warn about them.`, "Load everything over https://.") : undefined,
     unsized.length ? item("imageSizes", "Images keep their place", "warn", `${unsized.length} of ${images.length} images have no width and height in the HTML, so the page may jump while loading.`, "Add width and height, or reserve the space with CSS.") : undefined,

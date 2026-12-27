@@ -36,8 +36,8 @@ export type DetailInput = {
 
 const srcOf = (t: Attrs) => decodeEntities(t.src || t["data-src"] || "").trim();
 const unique = (list: string[]) => [...new Set(list.filter(Boolean))];
-/** Words that say nothing about the topic: parts of addresses and the cookie notice. */
-const NOISE = /^(www|com|org|net|http|https|cookies?)$/;
+/** Words that say nothing about the topic: numbers, currencies, parts of addresses, buttons and the cookie notice. */
+const NOISE = /^(\d.*|usd|eur|gbp|inr|cad|aud|sgd|aed|rs|www|com|org|net|http|https|cookies?|menu|cart|checkout|login|log|sign|account|search|skip|content|close|open|toggle|click|here|read|learn|view|see|add|notify|call|email|submit|home|page|next|previous|back|sale|price|sold|quick)$/;
 
 export const pictureUrls = (images: Attrs[]) => unique(images.map(srcOf)).filter((s) => !s.startsWith("data:"));
 /** Pictures with an old file name. Many hosts send WebP under these names, so ask the server before calling them old. */
