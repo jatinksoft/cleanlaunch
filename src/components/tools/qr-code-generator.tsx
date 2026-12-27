@@ -2,6 +2,7 @@
 
 import { useDeferredValue, useEffect, useState } from "react";
 import { Icon } from "@/components/icon";
+import { Result } from "./result";
 import { TextField } from "./text-field";
 import styles from "./tools.module.css";
 
@@ -66,18 +67,20 @@ export default function QrCodeGenerator() {
         </div>
         <p className={styles.note}>Keep the code dark on a light background, or some phones cannot read it. Test it with your phone before you print.</p>
       </div>
-      {value && out && !failed ? (
-        <section className={`panel ${styles.previewPanel}`} aria-label="QR code">
-          {/* eslint-disable-next-line @next/next/no-img-element -- a data: URL made in the browser */}
-          <img src={out.png} alt={`QR code for ${value}`} width={256} height={256} style={{ width: 256, height: 256, borderRadius: "var(--radius-sm)", border: "1px solid var(--border)" }} />
-          <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", justifyContent: "center" }}>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => save(out.png, "qr-code.png")}><Icon name="upload" size={14} style={{ rotate: "180deg" }} />PNG</button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={downloadSvg}><Icon name="upload" size={14} style={{ rotate: "180deg" }} />SVG</button>
-          </div>
-        </section>
-      ) : (
-        <p className={`panel ${styles.empty}`}>{failed ? "That text is too long for a QR code. Shorten it and try again." : "Type a link to get your QR code."}</p>
-      )}
+      <Result>
+        {value && out && !failed ? (
+          <section className={`panel ${styles.previewPanel}`} aria-label="QR code">
+            {/* eslint-disable-next-line @next/next/no-img-element -- a data: URL made in the browser */}
+            <img src={out.png} alt={`QR code for ${value}`} width={256} height={256} style={{ width: 256, height: 256, borderRadius: "var(--radius-sm)", border: "1px solid var(--border)" }} />
+            <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", justifyContent: "center" }}>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => save(out.png, "qr-code.png")}><Icon name="upload" size={14} style={{ rotate: "180deg" }} />PNG</button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={downloadSvg}><Icon name="upload" size={14} style={{ rotate: "180deg" }} />SVG</button>
+            </div>
+          </section>
+        ) : (
+          <p className={`panel ${styles.empty}`}>{failed ? "That text is too long for a QR code. Shorten it and try again." : "Type a link to get your QR code."}</p>
+        )}
+      </Result>
     </>
   );
 }

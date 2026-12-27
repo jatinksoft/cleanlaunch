@@ -1,4 +1,4 @@
-.page { display: grid; gap: var(--space-12); padding-block: var(--space-12) var(--space-16); }
+.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); padding-block: var(--space-12) var(--space-16); }
 
 /* Hero: centered, under the same sky as the other heroes. Day = morning sky with sun and clouds (DaySky);
    night = the starry scene from /tools and /directories. Its own picture: a rocket climbing past the three prices. */

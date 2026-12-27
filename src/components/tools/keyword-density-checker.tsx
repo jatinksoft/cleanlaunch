@@ -1,6 +1,7 @@
 "use client";
 
 import { useDeferredValue, useMemo, useState } from "react";
+import { Result } from "./result";
 import { TextField } from "./text-field";
 import styles from "./tools.module.css";
 
@@ -55,24 +56,25 @@ export default function KeywordDensityChecker() {
           Ignore filler words like the, and, of
         </label>
       </div>
-
-      <section className={`panel ${styles.limits}`} aria-label="Keyword results">
-        <h2>{words.length ? `${words.length.toLocaleString("en")} words` : "Results"}</h2>
-        {targetWords.length > 0 && words.length > 0 && (
-          <p><strong>&ldquo;{target.trim()}&rdquo;</strong> appears {hits} {hits === 1 ? "time" : "times"} · {pct(hits, words.length)} of your words. There is no official ideal. If it feels forced when you read it aloud, use it less.</p>
-        )}
-        {!words.length ? (
-          <p className="muted">Paste some text to see your most repeated words and phrases.</p>
-        ) : list.length ? (
-          <ul>
-            {list.map(([phrase, count]) => (
-              <li key={phrase}><span>{phrase}</span><small>× {count} · {pct(count, words.length)}</small></li>
-            ))}
-          </ul>
-        ) : (
-          <p className="muted">Nothing repeats yet at this length.</p>
-        )}
-      </section>
+      <Result>
+        <section className={`panel ${styles.limits}`} aria-label="Keyword results">
+          <h2>{words.length ? `${words.length.toLocaleString("en")} words` : "Results"}</h2>
+          {targetWords.length > 0 && words.length > 0 && (
+            <p><strong>&ldquo;{target.trim()}&rdquo;</strong> appears {hits} {hits === 1 ? "time" : "times"} · {pct(hits, words.length)} of your words. There is no official ideal. If it feels forced when you read it aloud, use it less.</p>
+          )}
+          {!words.length ? (
+            <p className="muted">Paste some text to see your most repeated words and phrases.</p>
+          ) : list.length ? (
+            <ul>
+              {list.map(([phrase, count]) => (
+                <li key={phrase}><span>{phrase}</span><small>× {count} · {pct(count, words.length)}</small></li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">Nothing repeats yet at this length.</p>
+          )}
+        </section>
+      </Result>
     </>
   );
 }

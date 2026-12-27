@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icon";
+import { Result } from "./result";
 import { TextField } from "./text-field";
 import styles from "./tools.module.css";
 
@@ -81,11 +82,13 @@ export default function ShareImageMaker() {
         <div className={styles.two}>{colour("Background", "bg")}{colour("Text", "fg")}</div>
         {colour("Accent", "accent")}
       </div>
-      <section className={`panel ${styles.previewPanel}`} aria-label="Share image preview">
-        <canvas ref={ref} width={W} height={H} style={{ width: "100%", maxWidth: 600, height: "auto", aspectRatio: "1200 / 630", borderRadius: "var(--radius)", border: "1px solid var(--border)" }} role="img" aria-label="Preview of your share image" />
-        <button type="button" className="btn btn-primary" onClick={download}><Icon name="upload" size={16} style={{ rotate: "180deg" }} />Download PNG (1200 × 630)</button>
-        <p className={styles.note}>Upload it to your site and use its full https:// address as your share image.</p>
-      </section>
+      <Result>
+        <section className={`panel ${styles.previewPanel}`} aria-label="Share image preview">
+          <canvas ref={ref} width={W} height={H} style={{ width: "100%", maxWidth: 600, height: "auto", aspectRatio: "1200 / 630", borderRadius: "var(--radius)", border: "1px solid var(--border)" }} role="img" aria-label="Preview of your share image" />
+          <button type="button" className="btn btn-primary" onClick={download}><Icon name="upload" size={16} style={{ rotate: "180deg" }} />Download PNG (1200 × 630)</button>
+          <p className={styles.note}>Upload it to your site and use its full https:// address as your share image.</p>
+        </section>
+      </Result>
     </>
   );
 }

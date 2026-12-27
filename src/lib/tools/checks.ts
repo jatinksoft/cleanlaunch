@@ -1,7 +1,9 @@
 /** Shapes shared by the check API (server) and the tool UIs (client). No runtime dependencies. */
 
 export type CheckStatus = "pass" | "warn" | "fail";
-export type CheckItem = { id: string; group: string; label: string; status: CheckStatus; detail: string; fix?: string };
+/** Everything a check looked at. `total` counts the rows we left out too. */
+export type CheckList = { label: string; total: number; rows: string[] };
+export type CheckItem = { id: string; group: string; label: string; status: CheckStatus; detail: string; fix?: string; lists?: CheckList[] };
 
 /** Set by the server when this visitor sees only the free part. `hidden` = how many results were left out. */
 export type Locked = { price: number; hidden: number; counts?: Record<CheckStatus, number> };
@@ -36,9 +38,16 @@ export type KitReport = {
   audience?: string;
   price?: string;
   features: string[];
+  /** The page itself calls them features or services. Otherwise they are only its headings. */
+  featuresNamed?: boolean;
+  /** Tags and schema types the page has already: files that go next to them must not repeat them. */
+  present?: { tags: string[]; types: string[] };
   /** Starting points the maker edits: the page's own text where it is good enough. */
   title: string;
   description: string;
+  /** The ones on the page now. */
+  pageTitle?: string;
+  metaDescription?: string;
   tagline?: string;
   /** Questions found on the page, then common ones. An empty answer means the page has none. */
   faq: QA[];
@@ -91,6 +100,8 @@ export type SeoCard = {
   hint: string;
   /** Where the improved version goes. */
   where: string;
+  /** What we changed in the improved version, said next to it. */
+  note?: string;
   /** Good to have, but its absence is no mistake. */
   optional?: boolean;
   status: "good" | "improve" | "missing" | "unread";
@@ -110,7 +121,9 @@ export type SeoCard = {
   /** An improved version exists, even when `made` is held back. */
   ready: boolean;
 };
-export type SeoReport = { url: string; checked: string; host: string; score: number; cards: SeoCard[]; locked?: Locked };
+/** `at` = when we checked. `files` = scripts, styles and images named in the HTML. */
+export type SeoFacts = { at: string; ms: number; kb: number; secure: boolean; files: number; title: string; description: string; /** Missing when it can't be counted: an index of sitemaps, or a very long file. */ sitemapPages?: number };
+export type SeoReport = { url: string; checked: string; host: string; score: number; cards: SeoCard[]; /** For the top of the report. */ facts?: SeoFacts; locked?: Locked };
 
 type BattleSide = Pick<KitReport, "url" | "checked" | "host" | "score" | "english">;
 export type BattleRow = { id: string; group: string; label: string; you: CheckItem; rival: CheckItem };
@@ -130,11 +143,12 @@ export type BattleReport = {
 };
 
 export type Tally = { score: number; named: number; asked: number };
-export type Rival = { name: string; host?: string; you: boolean; count: number; first: number };
+/** `count` = answers that name it. `questions` = their numbers, from 0. */
+export type Rival = { name: string; host?: string; you: boolean; count: number; first: number; questions: number[] };
 export type VisibilityReport = {
   total: Tally;
-  /** `places` has one entry per question: null = not read, rank 0 = not named. */
-  engines: (Tally & { engine: string; at: number; before?: Tally & { at: number }; places: ({ rank: number; first: string } | null)[] })[];
+  /** `places` has one entry per question: null = not read, rank 0 = not named. `names` = the first others. */
+  engines: (Tally & { engine: string; at: number; before?: Tally & { at: number }; places: ({ rank: number; names: string[] } | null)[] })[];
   board: Rival[];
   sites: { host: string; url: string; count: number }[];
   /** Other addresses AI gave next to the product's name. */
@@ -153,7 +167,7 @@ export type Reports = { speed: SpeedReport; battle: BattleReport; seo: SeoReport
 export type CheckName = keyof Reports;
 export type CheckResponse<K extends CheckName> = { ok: true; report: Reports[K] } | { ok: false; error: string; /** Which address the problem is about, when two were sent. */ field?: "you" | "rival" };
 
-const WEIGHT: Record<string, number> = { https: 3, indexable: 3, title: 3, description: 2, h1: 2, viewport: 2, ogImage: 2, bots: 3, listed: 3, text: 3, definition: 2, meta: 2, pagesBroken: 3, robotsGoogle: 3, pagesTitles: 2, httpRedirect: 2, schemaNeeded: 2, schemaValid: 2, sitemapWrong: 2, sitemapHost: 2, insecure: 2, canonicalOnce: 2, ogImageAlt: 0.5, imageSizes: 0.5, zoom: 0.5, linkText: 0.5, scripts: 0.5 };
+const WEIGHT: Record<string, number> = { https: 3, indexable: 3, title: 3, description: 2, h1: 2, viewport: 2, ogImage: 2, bots: 3, listed: 3, text: 3, definition: 2, meta: 2, pagesBroken: 3, robotsGoogle: 3, pagesTitles: 2, httpRedirect: 2, schemaNeeded: 2, schemaValid: 2, sitemapWrong: 2, sitemapHost: 2, insecure: 2, canonicalOnce: 2, ogImageAlt: 0.5, imageSizes: 0.5, zoom: 0.5, linkText: 0.5, scripts: 0.5, keywords: 0.5, reading: 0.5, urlFriendly: 0.5, requests: 0.5, imageFormat: 0.5, domSize: 0.5, serverHeader: 0.5, protection: 0.5, charset: 0.5 };
 /** How much a check counts: 1 unless it is named above. */
 export const weightOf = (i: CheckItem) => WEIGHT[i.id] ?? 1;
 const CREDIT: Record<CheckStatus, number> = { pass: 1, warn: 0.5, fail: 0 };

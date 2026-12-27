@@ -1,4 +1,4 @@
-.wrap { display: grid; gap: var(--space-6); max-width: 820px; }
+.wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); max-width: 820px; }
 
 .card { display: grid; gap: var(--space-5, 1.25rem); padding: var(--space-6); }
 .cardHead { display: flex; gap: var(--space-3); align-items: flex-start; padding-bottom: var(--space-4); border-bottom: 1px solid var(--border); }

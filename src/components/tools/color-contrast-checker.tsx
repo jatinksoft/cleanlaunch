@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Icon } from "@/components/icon";
+import { Result } from "./result";
 import { TextField } from "./text-field";
 import styles from "./tools.module.css";
 
@@ -42,27 +43,29 @@ export default function ColorContrastChecker() {
         <div className={styles.two}>{field("Text colour", fg, setFg, "cc-fg")}{field("Background colour", bg, setBg, "cc-bg")}</div>
         {(!f || !b) && <p className={styles.error} role="alert"><Icon name="alert" size={16} />Use a hex colour such as #1f2937.</p>}
       </div>
-      {ratio !== null && f && b && (
-        <>
-          <section className="panel" aria-label="Preview" style={{ background: b, color: f, borderColor: "var(--border)" }}>
-            <p style={{ fontSize: "var(--text-2xl)", fontWeight: 800 }}>Launch day is here</p>
-            <p>Small text like this is where low contrast hurts most.</p>
-          </section>
-          <section className={`panel ${styles.limits}`} aria-label="Contrast results">
-            <h2>{ratio.toFixed(2)} : 1</h2>
-            <ul>
-              {checks.map(([label, min]) => (
-                <li key={label} data-status={ratio >= min ? "pass" : "fail"}>
-                  <Icon name={ratio >= min ? "checkCircle" : "xCircle"} size={18} label={ratio >= min ? "Passes" : "Fails"} />
-                  <span>{label}</span>
-                  <small>needs {min} : 1</small>
-                </li>
-              ))}
-            </ul>
-            <p className={styles.note}>Large text means 24 pixels, or 19 pixels in bold. These are the WCAG 2 rules most accessibility laws point to.</p>
-          </section>
-        </>
-      )}
+      <Result>
+        {ratio !== null && f && b && (
+          <>
+            <section className="panel" aria-label="Preview" style={{ background: b, color: f, borderColor: "var(--border)" }}>
+              <p style={{ fontSize: "var(--text-2xl)", fontWeight: 800 }}>Launch day is here</p>
+              <p>Small text like this is where low contrast hurts most.</p>
+            </section>
+            <section className={`panel ${styles.limits}`} aria-label="Contrast results">
+              <h2>{ratio.toFixed(2)} : 1</h2>
+              <ul>
+                {checks.map(([label, min]) => (
+                  <li key={label} data-status={ratio >= min ? "pass" : "fail"}>
+                    <Icon name={ratio >= min ? "checkCircle" : "xCircle"} size={18} label={ratio >= min ? "Passes" : "Fails"} />
+                    <span>{label}</span>
+                    <small>needs {min} : 1</small>
+                  </li>
+                ))}
+              </ul>
+              <p className={styles.note}>Large text means 24 pixels, or 19 pixels in bold. These are the WCAG 2 rules most accessibility laws point to.</p>
+            </section>
+          </>
+        )}
+      </Result>
     </>
   );
 }

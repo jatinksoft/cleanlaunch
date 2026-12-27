@@ -81,7 +81,7 @@ export default async function AdminOverview() {
       </section>
 
       <section className={styles.split}>
-        <div className="panel" style={{ display: "grid", gap: "var(--space-4)" }}>
+        <div className="panel" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "var(--space-4)" }}>
           <div className="section-title">
             <h2>Next up for review</h2>
             <Link href="/admin/review">All →</Link>

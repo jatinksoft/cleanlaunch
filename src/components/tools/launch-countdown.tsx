@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import { Output } from "./output";
+import { Result } from "./result";
 import { TextField } from "./text-field";
 import styles from "./tools.module.css";
 
@@ -35,20 +36,22 @@ export default function LaunchCountdown() {
           <small>In your own time zone.</small>
         </div>
       </div>
-      {valid && diff !== null ? (
-        <>
-          <section className={`panel ${styles.form}`} aria-label="Countdown">
-            <h2 style={{ fontSize: "var(--text-xl)", fontWeight: 800 }}>{diff <= 0 ? `${name} is live` : `Until ${name} launches`}</h2>
-            <dl className={styles.stats}>
-              {parts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd style={{ fontSize: "var(--text-2xl)" }}>{pad(value)}</dd></div>)}
-            </dl>
-            <p className={styles.note}>{target.toLocaleString("en", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}</p>
-          </section>
-          {diff > 0 && <Output title="Countdown post" text={`${parts[0][1]} ${parts[0][1] === 1 ? "day" : "days"} until ${name} launches. ${target.toLocaleDateString("en", { weekday: "long", day: "numeric", month: "long" })}. Follow along!`} />}
-        </>
-      ) : (
-        <p className={`panel ${styles.empty}`}>Pick a date and time to start the countdown.</p>
-      )}
+      <Result>
+        {valid && diff !== null ? (
+          <>
+            <section className={`panel ${styles.form}`} aria-label="Countdown">
+              <h2 style={{ fontSize: "var(--text-xl)", fontWeight: 800 }}>{diff <= 0 ? `${name} is live` : `Until ${name} launches`}</h2>
+              <dl className={styles.stats}>
+                {parts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd style={{ fontSize: "var(--text-2xl)" }}>{pad(value)}</dd></div>)}
+              </dl>
+              <p className={styles.note}>{target.toLocaleString("en", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}</p>
+            </section>
+            {diff > 0 && <Output title="Countdown post" text={`${parts[0][1]} ${parts[0][1] === 1 ? "day" : "days"} until ${name} launches. ${target.toLocaleDateString("en", { weekday: "long", day: "numeric", month: "long" })}. Follow along!`} />}
+          </>
+        ) : (
+          <p className={`panel ${styles.empty}`}>Pick a date and time to start the countdown.</p>
+        )}
+      </Result>
     </>
   );
 }

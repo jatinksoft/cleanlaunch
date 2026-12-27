@@ -80,20 +80,23 @@ export function tally(answers: Answer[], brand: Brand): Tally {
 
 /** Every product named, most often first. */
 export function leaderboard(answers: Answer[], brand: Brand): Rival[] {
-  const picks = answers.flatMap((a) => a.picks.map((p, i) => ({ ...p, first: i === 0 })));
+  const picks = answers.flatMap((a) => a.picks.map((p, i) => ({ ...p, first: i === 0, answer: a })));
   // One assistant may give the website and another only the name: count them as one product.
   const hosts = new Map(picks.flatMap((p) => (p.host ? [[plain(p.name), p.host] as const] : [])));
-  const board = new Map<string, Rival>();
+  const board = new Map<string, Rival & { last?: Answer }>();
   for (const p of picks) {
     const you = isBrand(p, brand);
     const host = p.host ?? hosts.get(plain(p.name));
     const key = you ? "\0you" : host ?? plain(p.name);
-    const row = board.get(key) ?? { name: you ? brand.name : p.name, host: you ? bare(brand.host) : host, you, count: 0, first: 0 };
-    row.count += 1;
+    const row = board.get(key) ?? { name: you ? brand.name : p.name, host: you ? bare(brand.host) : host, you, count: 0, first: 0, questions: [] };
+    // Named twice in one answer, once with and once without its website, is still one answer.
+    if (row.last !== p.answer) row.count += 1;
+    row.last = p.answer;
+    if (!row.questions.includes(p.answer.question)) row.questions.push(p.answer.question);
     row.first += p.first ? 1 : 0;
     board.set(key, row);
   }
-  return [...board.values()].sort((a, b) => b.count - a.count || b.first - a.first || a.name.localeCompare(b.name));
+  return [...board.values()].map(({ name, host, you, count, first, questions }) => ({ name, host, you, count, first, questions: questions.sort((a, b) => a - b) })).sort((a, b) => b.count - a.count || b.first - a.first || a.name.localeCompare(b.name));
 }
 
 /** Websites the answers were based on, most used first, without the product's own. */
@@ -128,7 +131,7 @@ export function visibilityReport({ name, host, questions, runs }: VisibilityRequ
       before: first ? { at: first.at, ...tally(read(first.raw), brand) } : undefined,
       places: Array.from({ length: questions }, (_, i) => {
         const a = answers.find((x) => x.question === i);
-        return a ? { rank: rankOf(a, brand), first: a.picks[0].name } : null;
+        return a ? { rank: rankOf(a, brand), names: a.picks.filter((p) => !isBrand(p, brand)).slice(0, 3).map((p) => p.name) } : null;
       }),
     };
   });

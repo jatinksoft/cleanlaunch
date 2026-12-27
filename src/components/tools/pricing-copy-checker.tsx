@@ -2,6 +2,7 @@
 
 import { useDeferredValue, useMemo, useState } from "react";
 import { Icon } from "@/components/icon";
+import { Result } from "./result";
 import { TextField } from "./text-field";
 import styles from "./tools.module.css";
 
@@ -28,21 +29,23 @@ export default function PricingCopyChecker() {
       <div className={`panel ${styles.form}`}>
         <TextField label="Your pricing page text" value={text} onChange={setText} rows={10} placeholder="Paste the text from your pricing page: plan names, prices, features, buttons and questions." hint="Up to 5,000 characters. It stays in your browser." />
       </div>
-      <section className={`panel ${styles.limits}`} aria-label="Pricing checklist">
-        <h2>{started ? `${passed} of ${CHECKS.length} covered` : "What a good pricing page covers"}</h2>
-        <ul>
-          {results.map((r) => (
-            <li key={r.id} data-status={!started ? undefined : r.ok ? "pass" : "fail"} style={{ alignItems: "flex-start" }}>
-              <Icon name={started && !r.ok ? "xCircle" : "checkCircle"} size={18} />
-              <span>
-                {r.label}
-                {started && !r.ok && <small style={{ display: "block" }}>{r.tip}</small>}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <p className={styles.note}>This is a quick scan for missing pieces. It cannot judge if your prices are right.</p>
-      </section>
+      <Result>
+        <section className={`panel ${styles.limits}`} aria-label="Pricing checklist">
+          <h2>{started ? `${passed} of ${CHECKS.length} covered` : "What a good pricing page covers"}</h2>
+          <ul>
+            {results.map((r) => (
+              <li key={r.id} data-status={!started ? undefined : r.ok ? "pass" : "fail"} style={{ alignItems: "flex-start" }}>
+                <Icon name={started && !r.ok ? "xCircle" : "checkCircle"} size={18} />
+                <span>
+                  {r.label}
+                  {started && !r.ok && <small style={{ display: "block" }}>{r.tip}</small>}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className={styles.note}>This is a quick scan for missing pieces. It cannot judge if your prices are right.</p>
+        </section>
+      </Result>
     </>
   );
 }

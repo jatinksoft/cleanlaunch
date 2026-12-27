@@ -3,6 +3,7 @@ import type { CheckItem, CheckStatus, KitReport } from "./checks";
 import { mainBlocks } from "./kit";
 import { parseRobots, robotsVerdict } from "./robots";
 import { pageKey, sitemapUrls } from "./sitemap";
+import { fitsWidth, hasName, MAX_TITLE_PX, titleWidth } from "./title";
 
 /**
  * The detailed checks behind the SEO dashboard. Pure: the caller loads everything.
@@ -74,6 +75,42 @@ function readSchema(blocks: string[]) {
   return { top, all, broken, foreign };
 }
 
+const isCompany = (n: Node) => typesOf(n).some((t) => ["Organization", "LocalBusiness"].includes(kindOf(t)));
+/** By network, not by address: one company page can have two addresses. */
+const profile = (s: string) => s.toLowerCase().replace(/^https?:\/\/([a-z]{2,3}\.)?(www\.)?/, "").replace(/^twitter\.com/, "x.com").split("/")[0];
+
+/** What the page's JSON-LD describes already, so we never add a second description of it. */
+export function schemaHas(blocks: string[]) {
+  const { top } = readSchema(blocks);
+  return { company: top.some(isCompany), website: top.some((n) => typesOf(n).includes("WebSite")), types: [...new Set(top.flatMap(typesOf))] };
+}
+
+/** The site's own company block with facts it lacks and the page states. Everything in it stays as it is. */
+export function completeCompany(blocks: string[], facts: { logo?: string; description: string; socials: string[] }): { block: Node; added: string[] } | undefined {
+  for (const text of blocks) {
+    let data: unknown;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      continue;
+    }
+    const org = [data].flat().filter(isNode).flatMap((r) => [r, ...[r["@graph"] ?? []].flat()]).filter(isNode).find(isCompany);
+    if (!org) continue;
+    const added: string[] = [];
+    const fill = (key: string, value: unknown) => { if (value && !has(org, key)) { org[key] = value; added.push(key); } };
+    fill("description", facts.description);
+    fill("logo", facts.logo);
+    const known = [org.sameAs ?? []].flat().filter((v): v is string => typeof v === "string");
+    const fresh = facts.socials.filter((s) => !known.some((k) => profile(k) === profile(s)));
+    if (fresh.length) {
+      org.sameAs = [...known, ...fresh];
+      added.push("sameAs");
+    }
+    return added.length ? { block: isNode(data) || Array.isArray(data) ? (data as Node) : org, added } : undefined;
+  }
+  return undefined;
+}
+
 export type SchemaInput = { blocks: string[]; /** schema.org written into the HTML tags instead. */ microdata: string[]; host: string; siteName?: string; socials: string[]; text: string };
 
 export function schemaItems({ blocks, microdata, host, siteName, socials, text }: SchemaInput): Item[] {
@@ -105,8 +142,6 @@ export function schemaItems({ blocks, microdata, host, siteName, socials, text }
   const wrongHost = orgUrl && bare(orgUrl.hostname) !== bare(host);
   const placeholder = !/^example\./.test(bare(host)) && PLACEHOLDER.exec(blocks.join("\n"))?.[0];
 
-  const profile = (s: string) => s.toLowerCase().replace(/^https?:\/\/([a-z]{2,3}\.)?(www\.)?/, "").replace(/^twitter\.com/, "x.com").split("/")[0];
-  // By network, not by address: one company page can have two addresses.
   const sameAs = new Set(top.flatMap((n) => [n.sameAs].flat()).filter((v): v is string => typeof v === "string").map(profile));
   const unlinked = socials.filter((s) => !sameAs.has(profile(s)));
   const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
@@ -208,14 +243,15 @@ export function sitemapItems(xml: string, base: URL, crawl: Crawl | undefined, n
   if (!urls?.length) return [];
   const seen = new Set<string>();
   const twice = urls.filter((u) => seen.has(u) || !seen.add(u));
-  const other = urls.filter((u) => new URL(u).origin !== base.origin);
+  // Only http or a www mix-up is surely wrong. Another domain or subdomain may be a language or section of the same company.
+  const other = urls.filter((u) => new URL(u).origin !== base.origin && bare(new URL(u).host) === bare(base.host));
   const keys = new Set(urls.map(pageKey));
   const wrong = crawl?.problems.filter((p) => keys.has(pageKey(p.url))) ?? [];
   const dates = [...xml.matchAll(/<lastmod>\s*([^<\s]{1,40})\s*<\/lastmod>/gi)].map((m) => m[1]);
   const badDates = dates.filter((d) => !/^\d{4}(-\d{2}(-\d{2})?)?/.test(d) || Number.isNaN(Date.parse(d)) || Date.parse(d) > now + 2 * 86_400_000);
   const same = dates.length > 5 && new Set(dates.map((d) => d.slice(0, 10))).size === 1;
   return [
-    item("sitemapHost", "Right address", other.length ? "fail" : "pass", other.length ? `${other.length} of ${urls.length} use another address, such as ${clip(new URL(other[0]).origin)} instead of ${base.origin}.` : `All ${urls.length} start with ${base.origin}.`, "List only the final address: same https, same www or no www."),
+    item("sitemapHost", "Right address", other.length ? "fail" : "pass", other.length ? `${other.length} of ${urls.length} use another address, such as ${clip(new URL(other[0]).origin)} instead of ${base.origin}.` : "The same https and www as the page you entered.", "List only the final address: same https, same www or no www."),
     twice.length ? item("sitemapTwice", "No repeats", "warn", `${some([...new Set(twice)].map(path))} ${twice.length === 1 ? "is" : "are"} listed more than once.`, "List each page once.") : undefined,
     crawl ? item("sitemapWrong", "Only pages Google may list", wrong.length ? "fail" : "pass", wrong.length ? `${wrong.slice(0, 5).map((p) => `${path(p.url)}: ${p.note}`).join("; ")}.` : "No problem among the pages we opened.", "Take these addresses out, or fix the pages.") : undefined,
     badDates.length ? item("sitemapDates", "Dates", "warn", `${count(badDates.length, "date is", "dates are")} invalid or in the future, such as ${clip(badDates[0], 30)}.`, "Use the day the page really changed, like 2026-01-31.")
@@ -226,27 +262,17 @@ export function sitemapItems(xml: string, base: URL, crawl: Crawl | undefined, n
 
 /* ---------- title and description ---------- */
 
-/** Rough width in pixels at the size Google uses on a computer (Arial, 20 px). */
-export function titleWidth(title: string): number {
-  let px = 0;
-  for (const c of title) px += /[ilj|'.,:;!ItfrI()[\] -]/.test(c) ? 6 : /[mwMW@%]/.test(c) ? 17 : /[A-Z&]/.test(c) ? 13.5 : c.codePointAt(0)! > 0x2e80 ? 20 : 11;
-  return Math.round(px);
-}
-const MAX_TITLE_PX = 600;
-/** Our width is an estimate: only warn when it is clearly over. */
-const SLACK_PX = 30;
-
 export function titleItems(title: string, names: string[], url: string, crawl: Crawl | undefined): Item[] {
   if (!title) return [];
   const width = titleWidth(title);
   const low = title.toLowerCase();
-  const named = names.some((n) => n && low.replace(/[^\p{L}\p{N}]/gu, "").includes(n.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")));
+  const named = hasName(title, names);
   const words = low.match(/[\p{L}\p{N}]{4,}/gu) ?? [];
   const again = [...new Set(words.filter((w) => words.filter((x) => x === w).length > 2))];
   const letters = title.replace(/[^\p{L}]/gu, "");
   const twin = crawl?.pages.filter((p) => p.listed && p.title === title && pageKey(p.url) !== pageKey(url)).map((p) => path(p.url)) ?? [];
   return [
-    item("titleWidth", "Fits in search results", width <= MAX_TITLE_PX + SLACK_PX ? "pass" : "warn", `About ${width} of ${MAX_TITLE_PX} pixels on a computer.`, "Put the important words first and shorten the rest."),
+    item("titleWidth", "Fits in search results", fitsWidth(title) ? "pass" : "warn", `About ${width} of ${MAX_TITLE_PX} pixels on a computer.`, "Put the important words first and shorten the rest."),
     item("titleName", "Your name in it", named ? "pass" : "warn", named ? "People can see whose page it is." : `“${names[0]}” isn't in the title.`, "End the title with your brand name."),
     again.length ? item("titleRepeat", "No stuffing", "warn", `“${again[0]}” appears three times or more.`, "Use each word once. Google may rewrite titles that repeat themselves.") : undefined,
     letters.length > 12 && letters === letters.toUpperCase() && letters !== letters.toLowerCase() ? item("titleCaps", "Normal capitals", "warn", "The whole title is in capitals.", "Use normal capitals. They are easier to read and Google may change them.") : undefined,
@@ -293,6 +319,8 @@ export function indexItems({ url, canonicals, http, twin, lost, hreflang }: Inde
   const twinAt = landed(twin?.probe);
   return [
     names.length > 1 ? item("canonicalOnce", "One canonical link", "fail", `The page names ${names.length} main addresses: ${some(names.map((n) => clip(n)), 3)}.`, "Keep one. With several, Google ignores them all.") : undefined,
+    // The page says "my address is A" while A sends everyone to B: Google gets two answers.
+    twin && twinAt?.host === url.host && names.length === 1 && new URL(names[0]).host === twin.host ? item("canonicalHost", "Canonical link opens directly", "warn", `It names ${twin.host}, but that address redirects to ${url.host}.`, `Use ${url.host} in the canonical link, og:url, schema and sitemap, or turn the redirect around.`) : undefined,
     http === "none" ? item("httpRedirect", "Old http:// links", "pass", "http:// is switched off, so only the secure address works.") : http ? item("httpRedirect", "Old http:// links", secure ? "pass" : "fail", secure ? "http:// sends visitors to https://." : "http:// opens without going to https://, so two versions exist.", "Redirect every http:// address to https:// with a 301.") : undefined,
     twin && twin.probe === "none" ? item("wwwTwin", "With and without www", "warn", `${twin.host} doesn't open, so people who type it see an error.`, `Point ${twin.host} at your site and redirect it to ${url.host}.`)
       : twin && twinAt ? item("wwwTwin", "With and without www", twinAt.host === url.host || names.length === 1 ? "pass" : "warn", twinAt.host === url.host ? `${twin.host} leads to ${url.host}.` : names.length === 1 ? `Both open, but your canonical link names ${new URL(names[0]).host}, so Google counts one. A redirect is cleaner.` : `${twin.host} and ${url.host} both open as separate sites.`, `Redirect ${twin.host} to ${url.host} with a 301.`) : undefined,

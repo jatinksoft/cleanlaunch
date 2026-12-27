@@ -5,7 +5,7 @@ import { Icon } from "@/components/icon";
 import styles from "./tools.module.css";
 
 /** Generated text with copy and, when it is a file, download. */
-export function Output({ title, text, fileName }: { title: string; text: string; fileName?: string }) {
+export function Output({ title, text, fileName, large }: { title: string; text: string; fileName?: string; /** For a short result that people read. */ large?: boolean }) {
   function download(name: string) {
     const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
     const a = document.createElement("a");
@@ -23,7 +23,7 @@ export function Output({ title, text, fileName }: { title: string; text: string;
           <CopyButton text={text} />
         </div>
       </header>
-      <pre tabIndex={0}><code>{text}</code></pre>
+      <pre tabIndex={0} data-large={large || undefined}><code>{text}</code></pre>
     </section>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Icon } from "@/components/icon";
+import { Result } from "./result";
 import { TextField } from "./text-field";
 import styles from "./tools.module.css";
 
@@ -33,23 +34,25 @@ export default function EmailSubjectTester() {
         <TextField label="Subject line" value={subject} onChange={setSubject} placeholder="We launch on Tuesday: here is how you can help" ideal={50} />
         <TextField label="Preview text (optional)" value={preview} onChange={setPreview} placeholder="Two minutes of your time would mean a lot." ideal={90} />
       </div>
-      <section className={`panel ${styles.serp}`} aria-label="Inbox preview">
-        <small>Phone inbox preview</small>
-        <strong>{s ? (s.length > 40 ? `${s.slice(0, 40).trimEnd()}…` : s) : "Your subject line"}</strong>
-        <p>{preview.trim() ? (preview.trim().length > 60 ? `${preview.trim().slice(0, 60).trimEnd()}…` : preview.trim()) : "Your preview text appears here."}</p>
-      </section>
-      <section className={`panel ${styles.limits}`} aria-label="Subject line checks">
-        <h2>{started ? `${passed} of ${checks.length} checks passed` : "Checks"}</h2>
-        <ul>
-          {checks.map((c) => (
-            <li key={c.label} data-status={started ? (c.ok ? "pass" : "fail") : undefined} style={{ alignItems: "flex-start" }}>
-              <Icon name={started && !c.ok ? "xCircle" : "checkCircle"} size={18} />
-              <span>{c.label}{started && !c.ok && <small style={{ display: "block" }}>{c.tip}</small>}</span>
-            </li>
-          ))}
-        </ul>
-        <p className={styles.note}>No tool can promise inbox placement. This catches the common mistakes. Check your sending domain with the email domain checker.</p>
-      </section>
+      <Result>
+        <section className={`panel ${styles.serp}`} aria-label="Inbox preview">
+          <small>Phone inbox preview</small>
+          <strong>{s ? (s.length > 40 ? `${s.slice(0, 40).trimEnd()}…` : s) : "Your subject line"}</strong>
+          <p>{preview.trim() ? (preview.trim().length > 60 ? `${preview.trim().slice(0, 60).trimEnd()}…` : preview.trim()) : "Your preview text appears here."}</p>
+        </section>
+        <section className={`panel ${styles.limits}`} aria-label="Subject line checks">
+          <h2>{started ? `${passed} of ${checks.length} checks passed` : "Checks"}</h2>
+          <ul>
+            {checks.map((c) => (
+              <li key={c.label} data-status={started ? (c.ok ? "pass" : "fail") : undefined} style={{ alignItems: "flex-start" }}>
+                <Icon name={started && !c.ok ? "xCircle" : "checkCircle"} size={18} />
+                <span>{c.label}{started && !c.ok && <small style={{ display: "block" }}>{c.tip}</small>}</span>
+              </li>
+            ))}
+          </ul>
+          <p className={styles.note}>No tool can promise inbox placement. This catches the common mistakes. Check your sending domain with the email domain checker.</p>
+        </section>
+      </Result>
     </>
   );
 }

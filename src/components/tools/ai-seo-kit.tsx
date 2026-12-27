@@ -8,7 +8,7 @@ import { Icon } from "@/components/icon";
 import type { KitReport, QA } from "@/lib/tools/checks";
 import { saveKitHandoff } from "@/lib/tools/kit-handoff";
 import { buildKitPrompt, parseKitReply, type KitReply } from "@/lib/tools/kit-prompt";
-import { kitFiles } from "@/lib/tools/pack";
+import { kitFiles, sellsSoftware } from "@/lib/tools/pack";
 import { CheckList, CheckSummary, CheckTool } from "./check-tool";
 import { LockedPanel } from "./locked-panel";
 import { Output } from "./output";
@@ -170,7 +170,7 @@ const FILES = [["tags", "Title and tags"], ["schema", "Structured data"], ["faq"
 
 function Files({ report, title, description, faq }: { report: KitReport; title: string; description: string; faq: QA[] }) {
   const [file, setFile] = useState<(typeof FILES)[number][0]>("tags");
-  const [software, setSoftware] = useState(true);
+  const [software, setSoftware] = useState(() => sellsSoftware(report));
   const made = kitFiles(report, { title, description, faq, software });
 
   return (
@@ -178,7 +178,7 @@ function Files({ report, title, description, faq }: { report: KitReport; title: 
       <div className="chip-row" role="group" aria-label="Choose a fix">
         {FILES.map(([key, label]) => <button key={key} type="button" className={`chip ${styles.chip}`} aria-pressed={file === key} onClick={() => setFile(key)}>{label}</button>)}
       </div>
-      {file === "tags" && <Output title="Inside your page's <head>" text={made.tags} />}
+      {file === "tags" && <Output title="Inside your page's <head>, in place of the same tags you have" text={made.tags} />}
       {file === "schema" && (
         <>
           <div className={`panel ${styles.switches}`}>

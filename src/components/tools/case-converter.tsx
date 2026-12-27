@@ -2,6 +2,7 @@
 
 import { CopyButton } from "@/components/copy-button";
 import { useState } from "react";
+import { Result } from "./result";
 import { TextField } from "./text-field";
 import styles from "./tools.module.css";
 
@@ -31,20 +32,22 @@ export default function CaseConverter() {
       <div className={`panel ${styles.form}`}>
         <TextField label="Your text" value={text} onChange={setText} rows={4} placeholder="Launch day checklist for new products" hint="It stays in your browser." />
       </div>
-      {rows.length ? (
-        <section className={`panel ${styles.limits}`} aria-label="Converted text">
-          <ul>
-            {rows.map(([label, value]) => (
-              <li key={label}>
-                <span style={{ overflowWrap: "anywhere" }}><small>{label}</small><br />{value}</span>
-                <CopyButton text={value} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : (
-        <p className={`panel ${styles.empty}`}>Type some text to see it in nine cases.</p>
-      )}
+      <Result>
+        {rows.length ? (
+          <section className={`panel ${styles.limits}`} aria-label="Converted text">
+            <ul>
+              {rows.map(([label, value]) => (
+                <li key={label}>
+                  <span style={{ overflowWrap: "anywhere" }}><small>{label}</small><br />{value}</span>
+                  <CopyButton text={value} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : (
+          <p className={`panel ${styles.empty}`}>Type some text to see it in nine cases.</p>
+        )}
+      </Result>
     </>
   );
 }

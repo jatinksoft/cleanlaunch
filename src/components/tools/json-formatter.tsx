@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Icon } from "@/components/icon";
 import { Output } from "./output";
+import { Result } from "./result";
 import { TextField } from "./text-field";
 import styles from "./tools.module.css";
 
@@ -31,14 +32,16 @@ export default function JsonFormatter() {
         </div>
         {result && !result.ok && <p className={styles.error} role="alert"><Icon name="alert" size={16} />{result.error}</p>}
       </div>
-      {result?.ok ? (
-        <>
-          <Output title="Formatted JSON" fileName="formatted.json" text={result.pretty} />
-          <Output title={`Minified (${result.min.length.toLocaleString("en")} characters)`} text={result.min} />
-        </>
-      ) : (
-        !result && <p className={`panel ${styles.empty}`}>Paste some JSON to format and check it.</p>
-      )}
+      <Result>
+        {result?.ok ? (
+          <>
+            <Output title="Formatted JSON" fileName="formatted.json" text={result.pretty} />
+            <Output title={`Minified (${result.min.length.toLocaleString("en")} characters)`} text={result.min} />
+          </>
+        ) : (
+          !result && <p className={`panel ${styles.empty}`}>Paste some JSON to format and check it.</p>
+        )}
+      </Result>
     </>
   );
 }

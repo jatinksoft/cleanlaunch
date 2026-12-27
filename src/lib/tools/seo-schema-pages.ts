@@ -35,7 +35,7 @@ export function schemaPages(all: PageAudit[], checked: string, site: { name: str
     const crumbs = [{ name: "Home", item: home }, ...[...parents, p].map((x) => ({ name: short(x), item: x.url }))];
     const graph = [
       lacksArticle
-        ? { "@type": "BlogPosting", headline: p.heading || p.title, description: p.description || undefined, url: p.url, mainEntityOfPage: p.url, image: p.image, datePublished: date(p.published), dateModified: date(p.modified), author: p.author ? { "@type": "Person", name: p.author } : undefined, publisher }
+        ? { "@type": /^\/(?:[a-z]{2}\/)?(blog|posts?)\//i.test(path) ? "BlogPosting" : "Article", headline: p.heading || p.title, description: p.description || undefined, url: p.url, mainEntityOfPage: p.url, image: p.image, datePublished: date(p.published), dateModified: date(p.modified), author: p.author ? { "@type": "Person", name: p.author } : undefined, publisher }
         : { "@type": kindOf(path), "@id": `${p.url}#webpage`, url: p.url, name: p.title, description: p.description || undefined, isPartOf: { "@type": "WebSite", name: site.name, url: home } },
       ...(own.includes("BreadcrumbList") || path === "/" ? [] : [{ "@type": "BreadcrumbList", itemListElement: crumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, ...c })) }]),
     ];

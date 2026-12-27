@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Result } from "./result";
 import { TextField } from "./text-field";
 import styles from "./tools.module.css";
 
@@ -87,24 +88,25 @@ export default function StartupNameGenerator() {
           </div>
         </div>
       </div>
-
-      {list.length ? (
-        <section className={`panel ${styles.form}`} aria-label="Name ideas">
-          <h2 style={{ fontSize: "var(--text-base)", fontWeight: 800 }} aria-live="polite">
-            {list.length} ideas
-          </h2>
-          <ul className="chip-row" style={{ listStyle: "none", padding: 0, margin: 0 }}>
-            {list.map((n) => (
-              <li key={n} className="badge">{cap(n)}</li>
-            ))}
-          </ul>
-          <p className={styles.note}>
-            These are ideas, not checked names. Before you pick one, search for it, check that the domain and social handles are free, and look for an existing trademark.
-          </p>
-        </section>
-      ) : (
-        <p className={`panel ${styles.empty}`}>Type a word to get name ideas.</p>
-      )}
+      <Result>
+        {list.length ? (
+          <section className={`panel ${styles.form}`} aria-label="Name ideas">
+            <h2 style={{ fontSize: "var(--text-base)", fontWeight: 800 }} aria-live="polite">
+              {list.length} ideas
+            </h2>
+            <ul className="chip-row" style={{ listStyle: "none", padding: 0, margin: 0 }}>
+              {list.map((n) => (
+                <li key={n} className="badge">{cap(n)}</li>
+              ))}
+            </ul>
+            <p className={styles.note}>
+              These are ideas, not checked names. Before you pick one, search for it, check that the domain and social handles are free, and look for an existing trademark.
+            </p>
+          </section>
+        ) : (
+          <p className={`panel ${styles.empty}`}>Type a word to get name ideas.</p>
+        )}
+      </Result>
     </>
   );
 }

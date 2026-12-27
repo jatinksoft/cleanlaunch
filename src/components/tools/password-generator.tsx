@@ -54,6 +54,15 @@ export default function PasswordGenerator() {
 
   return (
     <>
+      {result ? (
+        <>
+          <Output title="Your password" text={result.password} large />
+          <button type="button" className={`btn btn-primary ${styles.addRow}`} onClick={() => setSeed((s) => s + 1)}>Generate another</button>
+          <p className={styles.note}>{strength} · about {result.bits} bits. It was made in your browser with secure random numbers, and we never see it.</p>
+        </>
+      ) : (
+        <p className={`panel ${styles.empty}`}>{activeKey ? "Making your password…" : "Pick at least one kind of character."}</p>
+      )}
       <div className={`panel ${styles.form}`}>
         <div className="field">
           <label htmlFor="pw-length">Length: {length}</label>
@@ -72,16 +81,7 @@ export default function PasswordGenerator() {
             <span><strong>Skip look-alike characters</strong><small>Leaves out O, 0, I, l and 1</small></span>
           </label>
         </fieldset>
-        <button type="button" className="btn btn-primary" onClick={() => setSeed((s) => s + 1)} disabled={!activeKey}>Generate another</button>
       </div>
-      {result ? (
-        <>
-          <Output title="Your password" text={result.password} />
-          <p className={styles.note}>{strength} · about {result.bits} bits. It was made in your browser with secure random numbers, and we never see it.</p>
-        </>
-      ) : (
-        <p className={`panel ${styles.empty}`}>{activeKey ? "Making your password…" : "Pick at least one kind of character."}</p>
-      )}
     </>
   );
 }

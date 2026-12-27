@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toWebUrl } from "@/lib/tools/checks";
 import { buildRobotsTxt } from "@/lib/tools/generators";
 import { Output } from "./output";
+import { Result } from "./result";
 import { TextField } from "./text-field";
 import styles from "./tools.module.css";
 
@@ -33,7 +34,9 @@ export default function RobotsTxtGenerator() {
         <TextField label="Paths to keep out" value={blockedPaths} onChange={setBlockedPaths} rows={4} hint="One per line. Use a login to protect anything private." />
         <TextField label="Sitemap address" value={sitemap} onChange={setSitemap} placeholder="https://yourproduct.com/sitemap.xml" inputMode="url" />
       </div>
-      <Output title="robots.txt" fileName="robots.txt" text={buildRobotsTxt({ ...allow, blockedPaths, sitemap: toWebUrl(sitemap)?.toString() ?? "" })} />
+      <Result>
+        <Output title="robots.txt" fileName="robots.txt" text={buildRobotsTxt({ ...allow, blockedPaths, sitemap: toWebUrl(sitemap)?.toString() ?? "" })} />
+      </Result>
     </>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Output } from "./output";
+import { Result } from "./result";
 import { TextField } from "./text-field";
 import styles from "./tools.module.css";
 
@@ -34,14 +35,16 @@ export default function HashtagGenerator() {
           </div>
         </div>
       </div>
-      {words.length ? (
-        <>
-          <Output title={`${tags.length} hashtags for ${platform}`} text={tags.join(" ")} />
-          <p className={styles.note}>{platform === "X" ? "Two or three tags is plenty on X." : platform === "LinkedIn" ? "Three to five tags work best on LinkedIn." : "Instagram allows up to 30 tags. Fifteen or fewer keeps it tidy."} Check each tag before you post, because some are used for unrelated things.</p>
-        </>
-      ) : (
-        <p className={`panel ${styles.empty}`}>Write a sentence or two to get hashtags.</p>
-      )}
+      <Result>
+        {words.length ? (
+          <>
+            <Output title={`${tags.length} hashtags for ${platform}`} text={tags.join(" ")} />
+            <p className={styles.note}>{platform === "X" ? "Two or three tags is plenty on X." : platform === "LinkedIn" ? "Three to five tags work best on LinkedIn." : "Instagram allows up to 30 tags. Fifteen or fewer keeps it tidy."} Check each tag before you post, because some are used for unrelated things.</p>
+          </>
+        ) : (
+          <p className={`panel ${styles.empty}`}>Write a sentence or two to get hashtags.</p>
+        )}
+      </Result>
     </>
   );
 }

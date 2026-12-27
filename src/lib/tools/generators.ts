@@ -3,7 +3,7 @@
 import type { QA } from "./checks";
 
 const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
-const escapeAttr = (s: string) => oneLine(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+export const escapeAttr = (s: string) => oneLine(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 export type MetaInput = { title: string; description: string; url: string; siteName: string; image: string };
 
@@ -76,7 +76,7 @@ export function buildFaqHtml(items: QA[]): string {
   return `<section>\n  <h2>Questions and answers</h2>\n${rows.join("\n")}\n</section>`;
 }
 
-export type SiteSchemaInput = { name: string; description: string; url: string; logo?: string; image?: string; email?: string; socials: string[]; software: boolean };
+export type SiteSchemaInput = { /** Left out when the page has them already. */ company?: boolean; website?: boolean; name: string; description: string; url: string; logo?: string; image?: string; email?: string; socials: string[]; software: boolean };
 
 /** Company, website and (optionally) app as one linked graph. */
 export function buildSiteSchema(s: SiteSchemaInput): string {
@@ -85,8 +85,8 @@ export function buildSiteSchema(s: SiteSchemaInput): string {
   return jsonLdTag({
     "@context": "https://schema.org",
     "@graph": [
-      { "@type": "Organization", ...org, name: s.name, url: home, description: oneLine(s.description) || undefined, logo: s.logo, email: s.email, sameAs: s.socials.length ? s.socials : undefined },
-      { "@type": "WebSite", "@id": `${home}#website`, name: s.name, url: home, publisher: org },
+      ...(s.company === false ? [] : [{ "@type": "Organization", ...org, name: s.name, url: home, description: oneLine(s.description) || undefined, logo: s.logo, email: s.email, sameAs: s.socials.length ? s.socials : undefined }]),
+      ...(s.website === false ? [] : [{ "@type": "WebSite", "@id": `${home}#website`, name: s.name, url: home, publisher: org }]),
       ...(s.software ? [{ "@type": "SoftwareApplication", name: s.name, description: oneLine(s.description) || undefined, url: s.url, image: s.image, publisher: org }] : []),
     ],
   });

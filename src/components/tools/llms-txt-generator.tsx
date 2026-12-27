@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toWebUrl } from "@/lib/tools/checks";
 import { buildLlmsTxt } from "@/lib/tools/generators";
 import { Output } from "./output";
+import { Result } from "./result";
 import { AddRow, Row, useRows } from "./rows";
 import { TextField } from "./text-field";
 import styles from "./tools.module.css";
@@ -31,7 +32,9 @@ export default function LlmsTxtGenerator() {
         ))}
         <AddRow onClick={links.add} disabled={links.full}>Add a page</AddRow>
       </div>
-      <Output title="llms.txt" fileName="llms.txt" text={buildLlmsTxt({ name, summary, details, links: links.values.map((l) => ({ ...l, url: toWebUrl(l.url)?.toString() ?? "" })) })} />
+      <Result>
+        <Output title="llms.txt" fileName="llms.txt" text={buildLlmsTxt({ name, summary, details, links: links.values.map((l) => ({ ...l, url: toWebUrl(l.url)?.toString() ?? "" })) })} />
+      </Result>
     </>
   );
 }

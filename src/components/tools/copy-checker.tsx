@@ -3,6 +3,7 @@
 import { useDeferredValue, useMemo, useState } from "react";
 import { Icon } from "@/components/icon";
 import { analyseText } from "@/lib/tools/text";
+import { Result } from "./result";
 import { TextField } from "./text-field";
 import styles from "./tools.module.css";
 
@@ -30,30 +31,31 @@ export default function CopyChecker() {
         <TextField label="Your text" value={text} onChange={setText} rows={8} placeholder="Paste your tagline, launch post or product description." hint="Up to 5,000 characters. It stays in your browser." />
         <dl className={styles.stats}>{stats.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       </div>
-
-      <div className={styles.two}>
-        <section className={`panel ${styles.limits}`}>
-          <h2>Where it fits</h2>
-          <ul>
-            {LIMITS.map(([name, max]) => {
-              const over = s.characters - max;
-              return (
-                <li key={name} data-status={!s.characters ? undefined : over > 0 ? "fail" : "pass"}>
-                  <Icon name={over > 0 ? "xCircle" : "checkCircle"} size={18} />
-                  <span>{name}</span>
-                  <small>{!s.characters ? `${num(max)} max` : over > 0 ? `${num(over)} over` : `${num(-over)} left`}</small>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-        <section className={`panel ${styles.limits}`}>
-          <h2>How it reads</h2>
-          {s.ease === null ? <p className="muted">Write at least 30 words to get a reading score.</p> : <p><strong>{s.ease} of 100</strong> · {easeLabel(s.ease)}</p>}
-          <h3>Repeated words</h3>
-          {s.topWords.length ? <div className="chip-row">{s.topWords.map((w) => <span key={w.word} className="badge">{w.word} × {w.count}</span>)}</div> : <p className="muted">None so far.</p>}
-        </section>
-      </div>
+      <Result>
+        <div className={styles.two}>
+          <section className={`panel ${styles.limits}`}>
+            <h2>Where it fits</h2>
+            <ul>
+              {LIMITS.map(([name, max]) => {
+                const over = s.characters - max;
+                return (
+                  <li key={name} data-status={!s.characters ? undefined : over > 0 ? "fail" : "pass"}>
+                    <Icon name={over > 0 ? "xCircle" : "checkCircle"} size={18} />
+                    <span>{name}</span>
+                    <small>{!s.characters ? `${num(max)} max` : over > 0 ? `${num(over)} over` : `${num(-over)} left`}</small>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+          <section className={`panel ${styles.limits}`}>
+            <h2>How it reads</h2>
+            {s.ease === null ? <p className="muted">Write at least 30 words to get a reading score.</p> : <p><strong>{s.ease} of 100</strong> · {easeLabel(s.ease)}</p>}
+            <h3>Repeated words</h3>
+            {s.topWords.length ? <div className="chip-row">{s.topWords.map((w) => <span key={w.word} className="badge">{w.word} × {w.count}</span>)}</div> : <p className="muted">None so far.</p>}
+          </section>
+        </div>
+      </Result>
     </>
   );
 }

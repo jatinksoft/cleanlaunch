@@ -199,7 +199,7 @@ a.maker:hover strong { color: var(--brand); }
 .meta a:hover { color: var(--brand); }
 .firstReview { display: inline-flex; align-items: center; gap: var(--space-2); color: #d97706; font-weight: 600; }
 
-.body { display: grid; gap: var(--space-8); min-width: 0; }
+.body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); min-width: 0; }
 
 /* Key facts strip: icon + label + value, divided cells. */
 /* One row of equal-height cells; text-heavy cells (pricing) grow wider, numbers stay compact.

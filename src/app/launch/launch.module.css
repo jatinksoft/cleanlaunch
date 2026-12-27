@@ -120,7 +120,7 @@
 .glow { animation: glow 2.4s ease-in-out infinite; }
 @keyframes glow { 50% { opacity: 0.6; } }
 /* ---------------------------------------------------------------- sections */
-.section { display: grid; gap: var(--space-4); }
+.section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .section h2, .crew h2, .final h2 { font-size: clamp(1.6rem, 1.1rem + 1.6vw, 2.4rem); font-weight: 850; line-height: 1.1; letter-spacing: -0.035em; text-wrap: balance; }
 .eyebrow { font: 700 var(--text-xs) var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--brand); }
 

@@ -1,17 +1,14 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useEffectEvent, useId, useState } from "react";
-import { AskAi } from "@/components/ask-ai";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { Icon } from "@/components/icon";
-import type { KitReport, Tally, VisibilityReport } from "@/lib/tools/checks";
+import type { KitReport, VisibilityReport } from "@/lib/tools/checks";
 import { addRun, buildVisibilityPrompt, buyerQuestions, ENGINES, loadSaved, MAX_ANSWER, MAX_QUESTIONS, save, toRequest, type Engine, type Saved } from "@/lib/tools/visibility";
 import { CheckTool } from "./check-tool";
-import { LockedPanel } from "./locked-panel";
-import { Output } from "./output";
 import { AddRow, Row, useRows } from "./rows";
 import { TextField } from "./text-field";
+import { VisibilityReportView } from "./visibility-report-view";
 import styles from "./tools.module.css";
 
 const OPEN: Record<Engine, (prompt: string) => string> = {
@@ -66,6 +63,16 @@ function Visibility({ report }: { report: KitReport }) {
     return () => clearTimeout(timer);
   }, []);
 
+  // The report opens above the form: after a new answer, go there, so the result is what people see.
+  const show = useRef(false);
+  useEffect(() => {
+    if (!show.current || !counted?.ok) return;
+    show.current = false;
+    const result = document.getElementById("visibility-result");
+    result?.focus({ preventScroll: true });
+    result?.scrollIntoView({ behavior: "instant", block: "center" });
+  }, [counted]);
+
   /** Saved only once the server could read it. Resolves to the number of answers read, or what went wrong. */
   async function add(engine: Engine, raw: string): Promise<number | string> {
     if (!saved) return 0;
@@ -76,6 +83,7 @@ function Visibility({ report }: { report: KitReport }) {
     if (read) {
       update(next);
       setCounted(res);
+      show.current = true;
     }
     return read;
   }
@@ -83,6 +91,7 @@ function Visibility({ report }: { report: KitReport }) {
   if (!saved) return <Questions report={report} onReady={(questions) => update({ questions, runs: {} })} />;
   return (
     <>
+      {counted?.ok && <VisibilityReportView page={report} questions={saved.questions} result={counted.report} />}
       <Ask
         saved={saved}
         onAnswer={add}
@@ -94,7 +103,6 @@ function Visibility({ report }: { report: KitReport }) {
       />
       {!stored && <p className="notice" role="note">Your browser doesn&apos;t let us save this, so it is gone when you close the page.</p>}
       {counted?.ok === false && <p className="notice" role="alert">{counted.error}</p>}
-      {counted?.ok && <Result page={report} questions={saved.questions} result={counted.report} />}
     </>
   );
 }
@@ -198,149 +206,4 @@ function Ask({ saved, onAnswer, onReset }: { saved: Saved; onAnswer: (engine: En
       </div>
     </section>
   );
-}
-
-const headline = ({ named, asked, score }: Tally) =>
-  !named ? "AI doesn't recommend you yet" : score >= 70 ? "AI recommends you often" : named * 2 >= asked ? "AI knows you, but others come first" : "AI recommends you now and then";
-const day = (at: number) => new Date(at).toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric" });
-const place = (rank: number) => (rank ? `#${rank}` : "Not named");
-
-function Result({ page: report, questions, result }: { page: KitReport; questions: string[]; result: VisibilityReport }) {
-  const { total, engines, locked } = result;
-  const name = report.name.trim() || report.host;
-
-  return (
-    <>
-      <div className={`panel ${styles.scoreCard}`}>
-        <div className={styles.score} data-level={total.score >= 60 ? "pass" : total.score >= 25 ? "warn" : "fail"} style={{ "--score": total.score } as React.CSSProperties}>
-          <span><strong>{total.score}</strong><small>of 100</small></span>
-        </div>
-        <div className="ugc">
-          <h2>{headline(total)}</h2>
-          <p className="muted">{name} is named in {total.named} of {total.asked} answers from {engines.map((e) => e.engine).join(", ")}.</p>
-          <p className={styles.note}>Named first is 100 points, second 80, third 60, not named 0. This is the average.</p>
-        </div>
-      </div>
-
-      {locked ? (
-        <LockedPanel
-          locked={locked} site={report.host} title={result.rivalCount ? `${result.rivalCount} ${result.rivalCount === 1 ? "product" : "products"} AI names instead` : "Your full report"}
-          includes={["Your place in every answer", "Who AI recommends, and how often", `${result.siteCount || "The"} ${result.siteCount === 1 ? "website" : "websites"} AI looks at`, "What to do next and a report to share"]}
-        />
-      ) : <Details page={report} questions={questions} result={result} />}
-      <p className={styles.note}>AI answers change from day to day and from person to person. Compare several checks before you draw a conclusion.</p>
-    </>
-  );
-}
-
-/** The part that can be paid: rendered only when the server sent it. */
-function Details({ page: report, questions, result }: { page: KitReport; questions: string[]; result: VisibilityReport }) {
-  const { total, engines, board, sites, wrong } = result;
-  const rival = board.find((r) => !r.you);
-  const gaps = report.items.filter((i) => i.status !== "pass" && i.fix).sort((a, b) => Number(b.status === "fail") - Number(a.status === "fail")).slice(0, 3);
-  const name = report.name.trim() || report.host;
-
-  return (
-    <>
-      <section className={`panel ${styles.battleTable} ${styles.wide}`} aria-label="Your place in each answer">
-        <table>
-          <caption>Your place in each answer</caption>
-          <thead><tr><th scope="col">Question</th>{engines.map((e) => <th key={e.engine} scope="col">{e.engine}</th>)}</tr></thead>
-          <tbody>
-            {questions.map((q, i) => (
-              <tr key={i}>
-                <th scope="row" className="ugc">{q}</th>
-                {engines.map((e) => <Cell key={e.engine} place={e.places[i]} />)}
-              </tr>
-            ))}
-            <tr>
-              <th scope="row">Score</th>
-              {engines.map((e) => <td key={e.engine}><strong>{e.score}</strong><Change now={e.score} before={e.before} /></td>)}
-            </tr>
-          </tbody>
-        </table>
-      </section>
-
-      {wrong.length > 0 && <p className="notice ugc" role="note">AI also gave {wrong.join(", ")} as the website of “{name}”. We didn&apos;t count that as you: it is another product with your name, or AI has your address wrong.</p>}
-
-      <section className={`panel ${styles.battleTable}`} aria-label="Who AI recommends">
-        <table>
-          <caption>Who AI recommends</caption>
-          <thead><tr><th scope="col">Product</th><th scope="col">Named in</th><th scope="col">Named first</th></tr></thead>
-          <tbody>
-            {board.map((r) => (
-              <tr key={r.host ?? r.name} data-you={r.you || undefined}>
-                <th scope="row" className="ugc">{r.name}{r.you && " (you)"}{r.host && <small className="muted">{r.host}</small>}</th>
-                <td>{r.count} of {total.asked}</td>
-                <td>{r.first}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-
-      <section className={`panel ${styles.group}`} aria-label="Where AI looks">
-        <h2>Where AI looks</h2>
-        {sites.length > 0 ? (
-          <>
-            <p className={styles.note}>The answers were based on these websites. Being listed or reviewed there gives AI a reason to name you. Open each link first: assistants sometimes make links up.</p>
-            <ul>
-              {sites.map((s) => (
-                <li key={s.host}><Icon name="link" size={20} /><div className="ugc"><a href={s.url} target="_blank" rel="noopener noreferrer nofollow ugc" className={styles.textLink}>{s.host}</a><p className="muted">Used in {s.count} {s.count === 1 ? "answer" : "answers"}</p></div></li>
-              ))}
-            </ul>
-          </>
-        ) : <p className={styles.note}>No sources were given. Turn on web search in the assistant and ask again to see them.</p>}
-      </section>
-
-      <section className={`panel ${styles.group}`} aria-label="What to do next">
-        <h2>What to do next</h2>
-        <p className={styles.note}>Your page scores {report.score} of 100 for how clearly it tells AI what you offer. Nobody can promise a place in AI answers, but these remove reasons to skip you.</p>
-        <ul>
-          {gaps.map((g) => <li key={g.id} data-status={g.status}><Icon name="alert" size={20} /><div className="ugc"><strong>{g.label}</strong><p className="muted">{g.fix}</p></div></li>)}
-          <li><Icon name="activity" size={20} /><div><strong>Check again in 3 to 4 weeks</strong><p className="muted">Your questions and first answers are saved in this browser, so you will see what changed.</p></div></li>
-        </ul>
-        <div className={`${styles.assistants} ${styles.battleCta}`}>
-          <Link href={`/tools/ai-seo-kit?q=${encodeURIComponent(report.url)}`} className="btn btn-primary btn-sm">Get my ready-made fixes</Link>
-          {rival?.host && <Link href={`/tools/ai-website-battle?${new URLSearchParams({ you: report.host, rival: rival.host })}`} className="btn btn-ghost btn-sm">Compare my page with {rival.host}</Link>}
-        </div>
-      </section>
-
-      <section className={`panel ${styles.tests}`} aria-label="Does it know you?">
-        <div className="ugc">
-          <h2 className={styles.kitTitle}>Does it get your facts right?</h2>
-          <p className="muted">Ask by name, and check the price and features it gives.</p>
-          <AskAi prompt={`What is ${name} (${report.host})? Who is it for and what does it cost? Search the web and link your sources.`} />
-        </div>
-      </section>
-
-      <Output
-        title="Report to share"
-        fileName="ai-visibility.txt"
-        text={[
-          `AI visibility of ${name} (${report.host})`,
-          `Score: ${total.score} of 100. Named in ${total.named} of ${total.asked} answers.`,
-          "",
-          ...engines.map((e) => `${e.engine}, ${day(e.at)}: score ${e.score}, named in ${e.named} of ${e.asked}${e.before ? ` (${day(e.before.at)}: score ${e.before.score})` : ""}`),
-          "",
-          ...questions.map((q, i) => `${q}\n  ${engines.map((e) => { const p = e.places[i]; return `${e.engine}: ${p ? place(p.rank) : "not read"}`; }).join(", ")}`),
-          "",
-          "Most named:",
-          ...board.map((r) => `  ${r.name}${r.you ? " (you)" : ""}: ${r.count}`),
-          ...(sites.length ? ["", "Sources used:", ...sites.map((s) => `  ${s.host}: ${s.count}`)] : []),
-        ].join("\n")}
-      />
-    </>
-  );
-}
-
-function Cell({ place: p }: { place: VisibilityReport["engines"][number]["places"][number] | undefined }) {
-  if (!p) return <td>Not read</td>;
-  return <td data-status={p.rank ? "pass" : "fail"}><strong>{place(p.rank)}</strong><span className="ugc">{p.rank === 1 ? "" : `First: ${p.first}`}</span></td>;
-}
-
-function Change({ now, before }: { now: number; before?: Tally & { at: number } }) {
-  if (!before) return null;
-  const diff = now - before.score;
-  return <span>{diff > 0 ? `Up ${diff}` : diff < 0 ? `Down ${-diff}` : "No change"} since {day(before.at)}</span>;
 }

@@ -1,9 +1,14 @@
 /* Inside of the free tools. Cards, fields and buttons come from globals.css. */
 
-.form { display: grid; gap: var(--space-6); }
+.form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); align-items: start; }
 .legend { font-size: var(--text-sm); font-weight: 600; }
 .note, .empty { font-size: var(--text-sm); color: var(--text-muted); }
+
+/* ---- the result next to or under a form: see result.tsx ---- */
+.result { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-content: start; scroll-margin-top: 128px; }
+.jump { position: fixed; bottom: calc(var(--space-4) + env(safe-area-inset-bottom)); left: 50%; z-index: 20; translate: -50% 0; box-shadow: var(--shadow); }
+@container (max-width: 960px) { .two { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---- check form ---- */
 .checkForm { display: grid; gap: var(--space-3); }
@@ -70,8 +75,9 @@
 .output header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .output header div { display: flex; gap: var(--space-2); }
 .output pre { max-height: 420px; overflow: auto; padding: var(--space-4); border-radius: var(--radius-sm); background: var(--surface-2); font: var(--text-xs) / 1.7 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.output pre[data-large] { font-size: var(--text-lg); font-weight: 650; }
 
-.serp { display: grid; gap: 2px; }
+.serp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; overflow-wrap: anywhere; }
 .serp > small { margin-bottom: var(--space-2); font-weight: 600; color: var(--text-muted); }
 .serp p { font-size: var(--text-sm); color: var(--text-muted); }
 .serp strong { font-size: var(--text-lg); font-weight: 500; color: var(--brand); }
@@ -96,7 +102,7 @@ button.chip[aria-pressed="true"] { background: var(--text); color: var(--bg); bo
 .stats div { padding: var(--space-3); border-radius: var(--radius-sm); background: var(--surface-2); }
 .stats dt { font-size: var(--text-xs); color: var(--text-muted); }
 .stats dd { margin: 0; font-size: var(--text-lg); font-weight: 800; font-variant-numeric: tabular-nums; }
-.limits { display: grid; gap: var(--space-3); align-content: start; height: 100%; font-size: var(--text-sm); }
+.limits { display: grid; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; gap: var(--space-3); align-content: start; height: 100%; font-size: var(--text-sm); }
 .limits h3 { margin-top: var(--space-2); font-size: var(--text-sm); }
 .limits ul { gap: var(--space-3); margin: 0; }
 .limits li { display: flex; align-items: center; gap: var(--space-2); }
@@ -205,8 +211,6 @@ button.chip[aria-pressed="true"] { background: var(--text); color: var(--bg); bo
 .asked { font-size: var(--text-sm); }
 .asked summary { font-weight: 700; cursor: pointer; }
 .asked ol { margin-block: var(--space-3); }
-.wide { overflow-x: auto; }
-.wide table { min-width: 520px; }
 .battleTable td > strong { color: var(--text); }
 .battleTable td[data-status="pass"] > strong { color: var(--success); }
 .battleTable td > strong + span, .battleTable th > small { display: block; font-size: var(--text-xs); font-weight: 400; }
@@ -237,3 +241,6 @@ button.chip[aria-pressed="true"] { background: var(--text); color: var(--bg); bo
 .lockedCard li { display: flex; gap: var(--space-2); }
 .lockedCard li svg { flex-shrink: 0; margin-top: 2px; color: var(--success); }
 .lockedLogin { padding: var(--space-1) var(--space-2); border: 0; background: none; color: var(--text-muted); font-size: var(--text-sm); text-decoration: underline; cursor: pointer; }
+
+/* Half as wide next to its result. */
+@container (max-width: 960px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

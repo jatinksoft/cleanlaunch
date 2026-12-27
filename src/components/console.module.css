@@ -90,7 +90,7 @@
   text-align: center;
 }
 
-.main { display: grid; gap: var(--space-6); align-content: start; min-width: 0; }
+.main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); align-content: start; min-width: 0; }
 
 .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-4); padding-bottom: var(--space-4); border-bottom: 1px solid var(--border); }
 .head h1 { font-size: clamp(1.5rem, 1.2rem + 0.8vw, 1.9rem); font-weight: 850; letter-spacing: -0.035em; line-height: 1.1; }
@@ -145,7 +145,7 @@ a.kpi:hover { border-color: var(--brand); transform: translateY(-2px); }
 .pager { display: flex; justify-content: space-between; align-items: center; font-size: var(--text-sm); color: var(--text-muted); }
 
 /* ---------- Queue list ---------- */
-.queue { display: grid; gap: var(--space-2); }
+.queue { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 .queueItem {
   display: flex;
   align-items: center;
@@ -157,7 +157,7 @@ a.kpi:hover { border-color: var(--brand); transform: translateY(-2px); }
   transition: border-color 0.15s, transform 0.15s;
 }
 .queueItem:hover { border-color: var(--brand); transform: translateX(2px); }
-.queueItem > div { flex: 1; min-width: 0; display: grid; }
+.queueItem > div { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
 .queueItem span { font-size: var(--text-sm); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .age { font-size: var(--text-xs); color: var(--text-muted); white-space: nowrap; }
 .ageOld { color: #d97706; font-weight: 600; }

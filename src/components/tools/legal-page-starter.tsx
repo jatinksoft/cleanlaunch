@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Output } from "./output";
+import { Result } from "./result";
 import { TextField } from "./text-field";
 import styles from "./tools.module.css";
 
@@ -22,6 +23,9 @@ const LINE: Record<DataKey, string> = {
   support: "Messages you send us, so we can answer your questions.",
 };
 
+const noUpdates = () => () => {};
+const today = () => new Date().toLocaleDateString("en", { day: "numeric", month: "long", year: "numeric" });
+
 export default function LegalPageStarter() {
   const [f, setF] = useState({ company: "", product: "", site: "", email: "", country: "" });
   const [data, setData] = useState<Record<DataKey, boolean>>({ account: true, payments: false, analytics: true, cookies: true, support: true });
@@ -31,7 +35,8 @@ export default function LegalPageStarter() {
   const site = f.site.trim() || "[yourproduct.com]";
   const email = f.email.trim() || "[contact email]";
   const country = f.country.trim() || "[Country]";
-  const date = new Date().toLocaleDateString("en", { day: "numeric", month: "long", year: "numeric" });
+  // The page is prerendered: the build's date must not end up in it.
+  const date = useSyncExternalStore(noUpdates, today, () => "[date]");
   const collected = DATA.filter(([k]) => data[k]).map(([k]) => `- ${LINE[k]}`).join("\n");
 
   const privacy = `Privacy Policy for ${product}
@@ -109,8 +114,10 @@ ${email}`;
         </fieldset>
         <p className={styles.note}>These are starting templates, not legal advice. Have a lawyer check them before you rely on them, especially if you have users in the EU, UK or California.</p>
       </div>
-      <Output title="Privacy policy" fileName="privacy-policy.txt" text={privacy} />
-      <Output title="Terms of service" fileName="terms-of-service.txt" text={terms} />
+      <Result>
+        <Output title="Privacy policy" fileName="privacy-policy.txt" text={privacy} />
+        <Output title="Terms of service" fileName="terms-of-service.txt" text={terms} />
+      </Result>
     </>
   );
 }

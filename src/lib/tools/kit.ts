@@ -2,6 +2,7 @@ import type { TextBlock, PageText } from "@/lib/html-scan";
 import type { CheckItem, CheckStatus, KitReport, QA } from "./checks";
 import { AI_SEARCH_BOTS } from "./generators";
 import { parseRobots, robotsVerdict, isNoindex } from "./robots";
+import { draftTitle } from "./title";
 
 /**
  * The reading behind the AI SEO kit. Pure functions over text we already have: no network, no AI call.
@@ -34,14 +35,17 @@ export const mainBlocks = (page: PageText): TextBlock[] => {
 
 const splitSentences = (s: string) => s.split(/(?<=[.!?])(?<!\brs\.)\s/i).map((x) => x.trim());
 
+/** Cookie banners and "turn on JavaScript" notes are on the page, but say nothing about what is offered. */
+const NOTICE = /\b(we|this (web)?(site|page|app)) (also )?(uses?|displays?|requires?|needs?)\b.{0,60}\b(cookies?|javascript|fallback)\b|\b(enable|turn on|activate) javascript\b|\b(we|we['’]d|additional|essential|accept|manage|reject|set|hide)\b.{0,60}\bcookies\b|\bscripts? (did|do|could)( not|n['’]t)\b|\byour browser (is|does|doesn|isn)\b/i;
+
 const sentencesOf = (blocks: TextBlock[]): string[] =>
   blocks
     .filter((b) => b.tag !== "button")
     .flatMap((b) => splitSentences(b.text))
-    .filter((s) => s.length >= 16 && s.length <= 320);
+    .filter((s) => s.length >= 16 && s.length <= 320 && !NOTICE.test(s));
 
 const QUESTION_START = /^(what|how|is|are|can|could|do|does|did|will|would|why|who|when|where|which|should)\b/i;
-const isQuestion = (s: string) => s.length >= 10 && s.length <= 160 && s.endsWith("?") && QUESTION_START.test(s);
+const isQuestion = (s: string) => s.length >= 10 && s.length <= 160 && s.endsWith("?") && QUESTION_START.test(s) && !/^how about\b/i.test(s);
 
 /* ---------- questions and answers on the page ---------- */
 
@@ -141,7 +145,7 @@ export function keyPages(page: PageText, base: URL): { kind: string; title: stri
 const MONEY = /([$€£₹]|\b(rs\.?|inr|usd|eur|gbp)) ?\d[\d,.]{0,10}(?![\d,.]*\s?(k|m|b|bn|million|billion|crore|lakh)\b)|\b\d[\d,.]{0,10}\s?([€£₹]|(usd|eur|gbp|inr|dollars|euros|rupees)\b)/i;
 const PRICE_CUE = /(\bper|\/|\ba|\bevery) ?(month|mo|year|yr|user|seat|member|week|day)\b|\b(monthly|yearly|annually|plans?|pric(e|es|ed|ing)|costs?|from|starts?|starting|pay|one[- ]time|lifetime|subscription)\b/i;
 /** Amounts that are about something else: savings, funding, results. */
-const NOT_PRICE = /\b(sav(e|es|ed|ing|ings)|rais(e|ed|ing)|donat\w{0,5}|funding|funded|earn(s|ed|ing)?|revenue|arr|mrr|worth|valued|refund(s|ed)?|bonus|prizes?|salary|salaries|fines?|loses?|lost|spent|made)\b/i;
+const NOT_PRICE = /\b(sav(e|es|ed|ing|ings)|rais(e|ed|ing)|donat\w{0,5}|funding|funded|earn(s|ed|ing)?|revenue|arr|mrr|worth|valued|refund(s|ed)?|bonus|prizes?|salary|salaries|fines?|loses?|lost|spent|made|order|total|cart|checkout|balance|paid)\b/i;
 /** "$9" alone is a price label; in a sentence the words around the amount must say it is a price. */
 const isPrice = (text: string) => MONEY.test(text) && !NOT_PRICE.test(text) && (PRICE_CUE.test(text) || text.length <= 25);
 const FREE = /\bfree (plan|forever|tier|to use|version)\b|\b(100%|completely|always) free\b|^[^\d:]{1,60}\b(is|are) free\b/i;
@@ -153,15 +157,32 @@ const PROOF = /\btrusted by\b|\btestimonials?\b|\bloved by\b|\bcase stud(y|ies)\
 const VERBS = /^(is|are|helps?|lets?|gives?|makes?|turns?|allows?|enables?|automates?|creates?|builds?|sends?|finds?|connects?|brings?|combines?|provides?|offers?)\b/i;
 const GENERIC = /^(features?|pricing|plans|faqs?|frequently asked|testimonials?|about|contact|blog|products?|resources|company|legal|support|how it works|get(ting)? started|sign up|log ?in|start|try|join|ready|subscribe|newsletter|trusted by|loved by|what .* say|why |questions)/i;
 
+/** A customer's quote ("Acme helps us…") or half a thought ("Plus, …") is not how a product describes itself. */
+const quotable = (s: string) => !/\b(us|me|my|I)\b|\bour (company|teams?|business|clients|staff)\b/.test(s) && !/^(plus|and|but|also|so|or)\b/i.test(s);
+
+/** Is the amount clearly a price? A bare "$125" may come from a picture of the product. */
+export const surePrice = (text: string | undefined) => !!text && (FREE.test(text) || (PRICE_CUE.test(text) && MONEY.test(text)));
+
 /** "Acme helps freelancers…": the sentence an assistant can quote when asked what Acme is. */
 function definition(names: string[], sentences: string[]): string | undefined {
-  return sentences.find((s) => s.length >= 30 && names.some((n) => s.toLowerCase().startsWith(`${n.toLowerCase()} `) && VERBS.test(s.slice(n.length + 1))));
+  return sentences.find((s) => s.length >= 30 && quotable(s) && names.some((n) => s.toLowerCase().startsWith(`${n.toLowerCase()} `) && VERBS.test(s.slice(n.length + 1))));
 }
 
 /** "Plausible Analytics" on plausible.io is also just "Plausible". */
 function shortName(name: string, host: string): string {
   const first = name.split(" ")[0];
   return first.length >= 4 && host.startsWith(first.toLowerCase()) ? first : name;
+}
+
+/** Small headings under one that says "Features" or "Services": only there can we be sure what they are. */
+export function namedFeatures(blocks: TextBlock[]): string[] {
+  const at = blocks.findIndex((b) => /^h[1-3]$/.test(b.tag) && /^((our|key|main|core|all|top) )*(features?|services|capabilities)$|^what (we (do|offer)|you get)$/i.test(b.text.trim()));
+  if (at < 0) return [];
+  const level = blocks[at].tag;
+  const end = blocks.findIndex((b, i) => i > at && /^h[1-6]$/.test(b.tag) && b.tag <= level);
+  const inside = blocks.slice(at + 1, end < 0 ? undefined : end).filter((b) => /^h[2-5]$/.test(b.tag));
+  const first = inside[0]?.tag;
+  return [...new Set(inside.filter((b) => b.tag === first).map((b) => b.text))].filter((t) => t.length >= 3 && t.length <= 90 && !/[?!…]$/.test(t)).slice(0, 8);
 }
 
 function featureHeadings(blocks: TextBlock[]): string[] {
@@ -174,24 +195,26 @@ function featureHeadings(blocks: TextBlock[]): string[] {
   return (small.length >= 3 ? small : pick(["h2", "h3", "h4"])).slice(0, 6);
 }
 
-/** Keep a description of a good length; otherwise build one from the page's own sentences. */
-function draftDescription(current: string, candidates: (string | undefined)[]): string {
+/**
+ * Keep a description of a good length; otherwise build one from the page's own sentences. A short one grows only by
+ * what the page says about itself; any other sentence may have nothing to do with it.
+ */
+function draftDescription(current: string, sure: (string | undefined)[], loose: string[]): string {
+  const candidates = current ? sure : [...sure, ...loose];
   if (current.length >= 70 && current.length <= 165) return current;
   let out = current;
   for (const c of candidates) {
-    if (out.length >= 70) break;
+    if (out.length >= (current ? 70 : 60)) break;
     if (!c || out.toLowerCase().includes(c.toLowerCase())) continue;
     out = out ? `${/[.!?…]$/.test(out) ? out : `${out}.`} ${c}` : c;
+    if (!/[.!?…]$/.test(out)) out += ".";
   }
-  return clipWords(out, 160);
-}
-
-/** Only whole titles: when nothing fits, the current one stays and the length counter tells the maker. */
-function draftTitle(current: string, names: string[], line: string | undefined): string {
-  if (current.length >= 15 && current.length <= 65) return current;
-  const named = line && names.some((n) => line.toLowerCase().includes(n.toLowerCase()));
-  const options = line ? [...(named ? [line] : []), ...names.map((n) => `${n}: ${line}`), line] : [];
-  return options.find((o) => o.length >= 15 && o.length <= 65) ?? (current || names[0]);
+  // Too short to be worth suggesting: better none than one that fails our own check.
+  if (out.length <= 160) return current || out.length >= 60 ? out : "";
+  const whole = clipSentences(out, 160);
+  if (whole.length >= 70 && /[.!?…]$/.test(whole)) return whole;
+  // Half a sentence is no better version: keep theirs, and let the notes say what to do.
+  return current;
 }
 
 export type KitInput = {
@@ -202,6 +225,8 @@ export type KitInput = {
   lang?: string;
   pageTitle: string;
   metaDescription: string;
+  /** og:description: the site's own words when it has no meta description. */
+  shareText?: string;
   info: { name?: string; tagline?: string; logo?: string; email?: string; socials: KitReport["socials"] };
   image?: string;
   home: PageText;
@@ -234,8 +259,8 @@ export function analyseKit(k: KitInput): Omit<KitReport, "score"> {
   const h1 = blocks.find((b) => b.tag === "h1")?.text;
   type Test = { test: (text: string) => boolean };
   const quote = (re: Test, from = all) => {
-    const s = from.find((x) => re.test(x));
-    return s && clipWords(s, 200);
+    // Whole sentences only: these end up on the maker's page.
+    return from.find((x) => x.length <= 320 && quotable(x) && re.test(x));
   };
   /** Short labels such as "$9" or "How it works" are no sentence, but they do answer. */
   const label = (re: Test) => {
@@ -247,7 +272,8 @@ export function analyseKit(k: KitInput): Omit<KitReport, "score"> {
   const audience = quote(AUDIENCE);
   const amount: Test = { test: isPrice };
   const price = quote(amount) ?? label(amount) ?? quote(FREE) ?? label(FREE);
-  const features = featureHeadings(blocks);
+  const named = namedFeatures(blocks);
+  const features = named.length >= 2 ? named : featureHeadings(blocks);
   const page = (kind: string) => k.pages.find((p) => p.kind === kind)?.url;
 
   const items: CheckItem[] = [];
@@ -295,7 +321,7 @@ export function analyseKit(k: KitInput): Omit<KitReport, "score"> {
   const covered = (re: RegExp) => k.faq.some((f) => re.test(f.q));
   const common: (QA & { skip: boolean })[] = [
     { q: `What is ${name}?`, a: what ?? "", skip: covered(/^what (is|does)\b/i) },
-    { q: `Who is ${name} for?`, a: audience ?? "", skip: covered(/\bwho\b/i) },
+    { q: `Who is ${name} for?`, a: audience && audience !== what ? audience : "", skip: covered(/\bwho\b/i) },
     { q: `How much does ${name} cost?`, a: price && price.length >= 20 ? price : "", skip: covered(/\b(cost|price|pricing|free|pay)\b/i) },
     { q: `How do I get started with ${name}?`, a: "", skip: covered(/\b(start|set ?up|install|works?)\b/i) },
     { q: `How is ${name} different from the alternatives?`, a: "", skip: covered(/\b(different|better|compare|alternatives?|why)\b/i) },
@@ -312,11 +338,15 @@ export function analyseKit(k: KitInput): Omit<KitReport, "score"> {
     audience,
     price,
     features,
-    title: draftTitle(k.pageTitle, names, k.info.tagline ?? h1),
-    description: draftDescription(k.metaDescription, [what, audience, ...sentencesOf(blocks.filter((b) => b.tag === "p")).slice(0, 3)]),
+    featuresNamed: named.length >= 2,
+    title: draftTitle(k.pageTitle, names, host, k.info.tagline ?? h1),
+    description: draftDescription(k.metaDescription, [k.metaDescription ? undefined : k.shareText, what, audience], sentencesOf(blocks.filter((b) => b.tag === "p")).slice(0, 3)),
+    pageTitle: k.pageTitle.slice(0, 1000),
+    metaDescription: k.metaDescription.slice(0, 2000),
     tagline: k.info.tagline ?? (h1 && h1.length <= 120 ? h1 : undefined),
     faq,
-    pages: k.pages.map(({ title, url, note }) => ({ title, url, note })),
+    // On the address the site itself names, so one file never mixes www and non-www.
+    pages: k.pages.map(({ title, url, note }) => ({ title, url: k.canonical && !elsewhere ? k.canonical.origin + new URL(url).pathname : url, note })),
     image: k.image,
     logo: k.info.logo,
     email: k.info.email,

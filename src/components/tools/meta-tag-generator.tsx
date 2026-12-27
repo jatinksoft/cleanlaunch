@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toWebUrl } from "@/lib/tools/checks";
 import { buildMetaTags, type MetaInput } from "@/lib/tools/generators";
 import { Output } from "./output";
+import { Result } from "./result";
 import { TextField } from "./text-field";
 import styles from "./tools.module.css";
 
@@ -26,15 +27,16 @@ export default function MetaTagGenerator() {
         </div>
         <TextField label="Share image address" value={m.image} onChange={set("image")} placeholder="https://acme.com/share.png" inputMode="url" hint="1200 × 630 pixels, as a full https:// address." />
       </div>
+      <Result>
+        <section className={`panel ${styles.serp}`} aria-label="Search result preview">
+          <small>Search result preview</small>
+          <p className="ugc">{url ? url.host + url.pathname.replace(/\/$/, "").replaceAll("/", " › ") : "yourproduct.com"}</p>
+          <strong className="ugc">{cut(m.title.trim(), 60) || "Your page title"}</strong>
+          <p className="ugc">{cut(m.description.trim(), 160) || "Your description appears here. Say what the product does and why it matters."}</p>
+        </section>
 
-      <section className={`panel ${styles.serp}`} aria-label="Search result preview">
-        <small>Search result preview</small>
-        <p className="ugc">{url ? url.host + url.pathname.replace(/\/$/, "").replaceAll("/", " › ") : "yourproduct.com"}</p>
-        <strong className="ugc">{cut(m.title.trim(), 60) || "Your page title"}</strong>
-        <p className="ugc">{cut(m.description.trim(), 160) || "Your description appears here. Say what the product does and why it matters."}</p>
-      </section>
-
-      <Output title="Your meta tags" text={buildMetaTags({ ...m, url: url?.toString() ?? "", image: image?.toString() ?? "" })} />
+        <Output title="Your meta tags" text={buildMetaTags({ ...m, url: url?.toString() ?? "", image: image?.toString() ?? "" })} />
+      </Result>
     </>
   );
 }

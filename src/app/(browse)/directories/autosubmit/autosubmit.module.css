@@ -29,10 +29,10 @@
 :global(:root:not([data-theme="dark"])) .steps b { background: #5b3df5; color: #fff; }
 :global(:root:not([data-theme="dark"])) .steps small { color: #7c7268; }
 
-.section { display: grid; gap: var(--space-4); scroll-margin-top: 90px; }
+.section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); scroll-margin-top: 90px; }
 .section h2 { font-size: var(--text-xl); font-weight: 800; letter-spacing: -0.02em; }
 
-.form { display: grid; gap: var(--space-4); }
+.form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: var(--space-3); padding: 0; margin: 0; border: 0; }
 .plan {
   position: relative; display: grid; gap: 4px; align-content: start; padding: var(--space-4); cursor: pointer;

@@ -1,18 +1,34 @@
 import type { AiFilesReport, CheckItem, KitReport, QA, SiteReport, SitemapReport } from "./checks";
 import { buildFaqHtml, buildFaqSchema, buildLlmsTxt, buildMetaTags, buildRobotsTxt, buildSiteSchema } from "./generators";
+import { surePrice } from "./kit";
 import { buildSitemap } from "./sitemap";
 
+/**
+ * Does the page sell software? Only then may the schema say so: calling an agency or a newspaper an app is a false
+ * statement to Google. It must use such a word about itself and name a price or have a pricing page.
+ */
+export const sellsSoftware = (k: KitReport) => {
+  const says = [k.title, k.description, k.what, k.tagline].join(" ");
+  return /\b(software|apps?|saas|platform|api|plugin|extension|(web|online) tool)\b/i.test(says) && !/\b(agency|agencies|studio|consult(ing|ancy|ants?)|development company|newspaper|magazine)\b/i.test(says) && (k.pages.some((p) => p.title === "Pricing") || surePrice(k.price));
+};
+
+/** An icon file is no logo for Google, which needs an image of at least 112 pixels. */
+export const usableLogo = (logo: string | undefined) => (logo && !/\.ico(\?|$)/i.test(logo) ? logo : undefined);
+
 /** The files made from a kit report. The AI SEO kit passes edited text, the SEO growth kit the page's own. */
-export function kitFiles(report: KitReport, { title, description, faq, software }: { title: string; description: string; faq: QA[]; software: boolean }) {
+export function kitFiles(report: KitReport, { title, description, faq, software, company, website }: { title: string; description: string; faq: QA[]; software: boolean; company?: boolean; website?: boolean }) {
   const answered = faq.filter((f) => f.q.trim() && f.a.trim());
   return {
     answered: answered.length,
     tags: buildMetaTags({ title, description, url: report.url, siteName: report.name, image: report.image ?? "" }),
-    schema: buildSiteSchema({ name: report.name, description, url: report.url, logo: report.logo, image: report.image, email: report.email, socials: Object.values(report.socials), software }),
+    schema: buildSiteSchema({ company, website, name: report.name, description, url: report.url, logo: usableLogo(report.logo), image: report.image, email: report.email, socials: Object.values(report.socials), software }),
     faq: answered.length ? `${buildFaqHtml(answered)}\n\n${buildFaqSchema(answered)}` : "",
     llms: buildLlmsTxt({ name: report.name, summary: description, details: answered.map((f) => `**${f.q.trim()}** ${f.a.trim()}`).join("\n\n"), links: [{ title: "Home", url: report.url, note: "" }, ...report.pages] }),
   };
 }
+
+/** "og:title" for its meta tag, "title" and "canonical" for theirs. */
+export const tagKey = (line: string) => (line.startsWith("<title>") ? "title" : line.startsWith("<link") ? "canonical" : (/(?:name|property)="([^"]+)"/.exec(line)?.[1] ?? ""));
 
 export type PackInput = { kit: KitReport; site?: SiteReport; aifiles?: AiFilesReport; sitemap?: SitemapReport };
 export type PackFile = { name: string; text: string; where: string };
@@ -41,7 +57,11 @@ export const packScore = ({ site, kit, aifiles }: PackInput) => {
 /** Root files are only made when the site lacks them: replacing a complete sitemap with ours would do harm. */
 export function packFiles(input: PackInput): PackFile[] {
   const { kit, aifiles, sitemap } = input;
-  const made = kitFiles(kit, { title: kit.title, description: kit.description, faq: kit.faq, software: true });
+  const has = kit.present ?? { tags: [], types: [] };
+  const company = has.types.some((t) => /^(Organization|Corporation|OnlineBusiness|OnlineStore|LocalBusiness|ProfessionalService|NewsMediaOrganization)$/.test(t));
+  const made = kitFiles(kit, { title: kit.title, description: kit.description, faq: kit.faq, software: sellsSoftware(kit) && !has.types.some((t) => /Application$/.test(t)), website: !has.types.includes("WebSite") });
+  // Only tags the page lacks, plus a better title or description: a second og:title next to theirs would do harm.
+  const newTags = made.tags.split("\n").filter((l) => !has.tags.includes(tagKey(l)) || (l.startsWith("<title>") && kit.title !== kit.pageTitle) || (tagKey(l) === "description" && kit.description !== kit.metaDescription)).join("\n");
   const origin = new URL(kit.url).origin;
   const points = openPoints(input);
   const lacks = (id: string) => aifiles?.items.some((i) => i.id === id && i.status !== "pass" && /^(Not found|None)/.test(i.detail));
@@ -52,8 +72,8 @@ export function packFiles(input: PackInput): PackFile[] {
       where: "Start here: what to fix, most important first.",
       text: [`SEO fix list for ${kit.name} (${kit.url})`, `Score: ${packScore(input)} of 100`, "", ...(points.length ? points.map((p, i) => `${i + 1}. [${p.status === "fail" ? "Fix" : "Improve"}] ${p.label}\n   ${p.detail}\n   ${p.fix}\n`) : ["Nothing to fix."])].join("\n"),
     },
-    { name: "head-tags.html", where: "Inside the <head> of this page.", text: made.tags },
-    { name: "schema.html", where: "Inside the <head>. Remove SoftwareApplication if you don't sell an app.", text: made.schema },
+    !!newTags && { name: "head-tags.html", where: "Inside the <head> of this page. A title or description here replaces yours; the rest is new.", text: newTags },
+    !company && { name: "schema.html", where: "Inside the <head>, next to any schema you have.", text: made.schema },
     !!made.faq && { name: "faq.html", where: "In your page's text, with its schema.", text: made.faq },
     !!sitemap?.pages.length && !sitemap.existing && { name: "sitemap.xml", where: "Root of your site. Then submit it in Google Search Console.", text: buildSitemap(sitemap.pages.map((p) => p.url)) },
     missing.length > 0 && { name: "sitemap-missing-pages.txt", where: "Pages we found that your sitemap lacks. Add the ones you want in search results.", text: `${missing.join("\n")}\n` },

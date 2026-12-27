@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Result } from "./result";
 import { TextField } from "./text-field";
 import styles from "./tools.module.css";
 
@@ -40,16 +41,18 @@ export default function SaasMetricsCalculator() {
         </div>
         <TextField label="Cost to win one customer (CAC)" value={f.cac} onChange={set("cac")} placeholder="150" hint="Ad spend and sales time divided by new customers." />
       </div>
-      {ready ? (
-        <section className={`panel ${styles.form}`} aria-label="Results">
-          <dl className={styles.stats}>{tiles.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-          <p className={styles.note}>
-            {ratio !== null ? (ratio >= 3 ? "An LTV to CAC ratio of 3 or more is a common sign of healthy growth." : "Many founders aim for an LTV to CAC ratio of 3 or more.") : "Add churn and CAC to see LTV to CAC."} A payback under 12 months is a common target. These are rules of thumb, and every business is different.
-          </p>
-        </section>
-      ) : (
-        <p className={`panel ${styles.empty}`}>Add a price and a number of customers to see your numbers.</p>
-      )}
+      <Result>
+        {ready ? (
+          <section className={`panel ${styles.form}`} aria-label="Results">
+            <dl className={styles.stats}>{tiles.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+            <p className={styles.note}>
+              {ratio !== null ? (ratio >= 3 ? "An LTV to CAC ratio of 3 or more is a common sign of healthy growth." : "Many founders aim for an LTV to CAC ratio of 3 or more.") : "Add churn and CAC to see LTV to CAC."} A payback under 12 months is a common target. These are rules of thumb, and every business is different.
+            </p>
+          </section>
+        ) : (
+          <p className={`panel ${styles.empty}`}>Add a price and a number of customers to see your numbers.</p>
+        )}
+      </Result>
     </>
   );
 }

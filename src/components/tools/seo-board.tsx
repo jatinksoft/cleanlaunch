@@ -3,11 +3,12 @@
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { Icon, type IconName } from "@/components/icon";
 import { Bone } from "@/components/skeleton";
-import { weightOf, type SeoCard, type SeoReport } from "@/lib/tools/checks";
+import type { SeoCard, SeoReport } from "@/lib/tools/checks";
 import { SEO_CARDS } from "@/lib/tools/seo-cards";
 import { loadEdits, saveEdits, type Edits } from "@/lib/tools/seo-edits";
 import { GoogleSpeed } from "./google-speed";
-import { pillStatus, Ring, SeoFileView, word } from "./seo-file-view";
+import { pillStatus, SeoFileView, word } from "./seo-file-view";
+import { SeoReportView } from "./seo-report-view";
 import { fetchCheck, useCheck } from "./use-check";
 import tools from "./tools.module.css";
 import styles from "./seo-board.module.css";
@@ -88,20 +89,20 @@ function Board({ first, googleSpeed }: { first: SeoReport; googleSpeed: boolean 
   // Only rendered after a check has run in the browser, so localStorage is there.
   const [edits, setEdits] = useState<Edits>(() => loadEdits(first.host));
   const [stored, setStored] = useState(true);
-  const lastId = useRef<string | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const open = report.cards.find((c) => c.id === openId);
   const ready = report.cards.filter((c) => c.ready).length;
-  const passed = report.cards.reduce((n, c) => n + c.passed, 0);
-  const total = report.cards.reduce((n, c) => n + c.total, 0);
-  // Real problems first. A file nobody needs never belongs here.
-  const found = report.cards.filter((c) => !(c.optional && c.status === "missing")).flatMap((c) => c.items.filter((i) => i.status !== "pass").map((i) => ({ card: c, item: i })));
-  const urgent = found.sort((a, b) => Number(b.item.status === "fail") - Number(a.item.status === "fail") || weightOf(b.item) - weightOf(a.item)).filter((x, i, all) => all.findIndex((y) => y.item.id === x.item.id) === i).slice(0, 6);
+  const google = <GoogleSpeed url={report.checked} ready={googleSpeed} check={speed} />;
 
-  // Closing a file puts the keyboard back on its card.
+  // Closing a file puts the keyboard back on the button that opened it.
   useEffect(() => {
-    if (!openId && lastId.current) document.getElementById(`seo-${lastId.current}`)?.focus();
-    lastId.current = openId;
+    if (!openId) opener.current?.focus();
   }, [openId]);
+
+  function openCard(id: string) {
+    opener.current = document.activeElement as HTMLElement | null;
+    setOpenId(id);
+  }
 
   async function runAgain() {
     setRefresh({ busy: true });
@@ -122,47 +123,26 @@ function Board({ first, googleSpeed }: { first: SeoReport; googleSpeed: boolean 
   const note = refresh.note && <p className={refresh.failed ? tools.error : tools.note} role="status">{refresh.note}</p>;
   return (
     <>
-      <section className={styles.top} aria-label="Result">
-        <Ring score={report.score} />
-        <div className="ugc">
-          <p className={styles.eyebrow}>{report.host}</p>
-          <h2>{passed} of {total} checks passed</h2>
-          <p className={tools.note}>{ready > 0 && `${ready} better ${ready === 1 ? "version is" : "versions are"} ready to copy. `}The score is the average of the cards below. It measures your setup, not your place in Google.</p>
-          {!open && note}
-        </div>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={runAgain} disabled={refresh.busy}><Icon name="undo" size={14} />{refresh.busy ? "Checking…" : "Refresh"}</button>
+      <SeoReportView report={report} busy={refresh.busy} note={!open && note} onRefresh={runAgain} onOpen={openCard} speed={google} />
+      <section className={styles.group} aria-labelledby="seo-files">
+        <header><h2 id="seo-files">Your files and better versions</h2><p>open one to edit, copy or download</p></header>
+        {ready > 0 && <p className={tools.note}>{ready} better {ready === 1 ? "version is" : "versions are"} ready to copy.</p>}
         <dl className={styles.tally}>
           {(["good", "improve", "missing", "unread"] as const).map((s) => <div key={s} data-status={s}><dt>{s === "unread" ? "Optional or not read" : s === "improve" ? "Can be better" : s}</dt><dd>{report.cards.filter((c) => pillStatus(c) === s).length}</dd></div>)}
         </dl>
       </section>
-      {urgent.length > 0 && (
-        <section className={styles.group} aria-labelledby="seo-first">
-          <header><h2 id="seo-first">Fix these first</h2><p>most important on top</p></header>
-          <ol className={styles.first}>
-            {urgent.map(({ card, item }) => (
-              <li key={item.id} data-status={item.status}>
-                <button type="button" onClick={() => setOpenId(card.id)}>
-                  <Icon name={item.status === "fail" ? "xCircle" : "alert"} size={18} label={item.status === "fail" ? "Problem" : "Can be better"} />
-                  <span className="ugc"><strong>{item.label}</strong><small>{item.detail}</small></span>
-                  <em>{card.name}</em>
-                </button>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
       {GROUPS.map(([kind, title, where]) => (
         <section key={kind} aria-labelledby={`seo-${kind}`} className={styles.group}>
           <header><h2 id={`seo-${kind}`}>{title}</h2><p>{where}</p></header>
           <ul className={styles.cards}>
-            {report.cards.filter((c) => c.kind === kind).map((c) => <Card key={c.id} card={c} edited={c.id in edits && !!(c.made || c.questions)} onOpen={() => setOpenId(c.id)} />)}
+            {report.cards.filter((c) => c.kind === kind).map((c) => <Card key={c.id} card={c} edited={c.id in edits && !!(c.made || c.questions)} onOpen={() => openCard(c.id)} />)}
           </ul>
         </section>
       ))}
       {open && (
         <SeoFileView
           key={open.id} card={open} report={report} edits={edits} stored={stored} onEditFile={edit}
-          extra={open.id === "speed" && <GoogleSpeed url={report.checked} ready={googleSpeed} check={speed} />}
+          extra={open.id === "speed" && google}
           busy={refresh.busy} note={note} onRefresh={runAgain} onClose={() => setOpenId(null)}
         />
       )}

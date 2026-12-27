@@ -34,7 +34,7 @@ export const lockPack = (r: PackReport, price: number): PackReport => ({
 
 /** The files a site has now are public, so they stay visible. What is wrong with them and the better version don't. */
 export const lockSeo = (r: SeoReport, price: number): SeoReport => ({
-  url: r.url, checked: r.checked, host: r.host, score: r.score,
+  url: r.url, checked: r.checked, host: r.host, score: r.score, facts: r.facts,
   cards: r.cards.map(({ id, kind, name, hint, where, optional, status, score, passed, total, current, ready }) => ({ id, kind, name, hint, where, optional, status, score, passed, total, current, ready, items: [] })),
   locked: { price, hidden: r.cards.filter((c) => c.ready).length },
 });

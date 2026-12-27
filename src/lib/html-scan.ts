@@ -10,6 +10,8 @@ export type ScannedHtml = {
   tags: (name: string) => Attrs[];
   /** Raw contents of <script type="application/ld+json"> blocks. */
   jsonLd: string[];
+  /** How many tags were opened. */
+  elements: number;
 };
 
 const NAME = /[a-zA-Z][a-zA-Z0-9:-]*/y;
@@ -22,6 +24,7 @@ export function scanHtml(html: string, wanted: readonly string[]): ScannedHtml {
   const found = new Map<string, Attrs[]>();
   const jsonLd: string[] = [];
   let title: string | undefined;
+  let elements = 0;
   let svgDepth = 0; // an inline <svg> may carry its own <title>
 
   let i = 0;
@@ -43,6 +46,7 @@ export function scanHtml(html: string, wanted: readonly string[]): ScannedHtml {
     const end = tagEnd(html, start);
     if (end === -1) break;
     i = end + 1;
+    elements += 1;
 
     const raw = RAW_TEXT[name];
     const isWanted = want.has(name);
@@ -63,7 +67,7 @@ export function scanHtml(html: string, wanted: readonly string[]): ScannedHtml {
     i = close.index;
   }
 
-  return { title: title ?? "", tags: (name) => found.get(name) ?? [], jsonLd };
+  return { title: title ?? "", tags: (name) => found.get(name) ?? [], jsonLd, elements };
 }
 
 /** Index of the ">" that closes a tag, ignoring any inside quoted attribute values. */

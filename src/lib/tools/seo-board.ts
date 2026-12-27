@@ -1,12 +1,14 @@
-import type { AiFilesReport, CheckItem, KitReport, PageSchema, SeoCard, SeoReport, SiteReport, SitemapReport } from "./checks";
-import { scoreOf } from "./checks";
+import { scoreOf, type AiFilesReport, type CheckItem, type KitReport, type PageSchema, type SeoCard, type SeoReport, type SiteReport, type SitemapReport } from "./checks";
+import { reportScore } from "./seo-report";
 import { sitemapLine } from "./ai-files";
-import { AI_SEARCH_BOTS, buildRobotsTxt } from "./generators";
-import { kitFiles } from "./pack";
+import { AI_SEARCH_BOTS, buildRobotsTxt, escapeAttr, jsonLdTag } from "./generators";
+import { surePrice } from "./kit";
+import { kitFiles, sellsSoftware, tagKey, usableLogo } from "./pack";
 import { parseRobots, robotsVerdict } from "./robots";
-import { kitWording } from "./seo-audit";
+import { completeCompany, kitWording, schemaHas } from "./seo-audit";
 import { SEO_CARDS, type SeoCardId } from "./seo-cards";
 import { addToSitemap, buildSitemap } from "./sitemap";
+import { leftOut } from "./title";
 
 /** The SEO dashboard: one card per file or page part, with what is there now and a better version. Pure. */
 
@@ -30,6 +32,10 @@ export type BoardInput = {
   now: Record<"index" | "pages" | "speed" | "content", string>;
   /** schema.org data written into the HTML tags: then the schema isn't missing. */
   microdata: boolean;
+  /** The JSON-LD blocks as they are on the page. */
+  jsonLd: string[];
+  /** Does the site's llms.txt link to anything? */
+  llmsLinked: boolean;
   schemaPages: PageSchema[];
   schemaPagesItem?: CheckItem;
 };
@@ -60,7 +66,7 @@ export function improveRobots(text: string, path: string, sitemapUrl?: string): 
 
 /** The facts the page states, in its own words. What it doesn't say is left out, never guessed. */
 const buildFacts = (k: KitReport) =>
-  `${JSON.stringify({ name: k.name, url: k.url, description: k.description || undefined, what: k.what, audience: k.audience, price: k.price, features: k.features.length ? k.features : undefined, logo: k.logo, email: k.email, profiles: Object.values(k.socials).length ? Object.values(k.socials) : undefined }, null, 2)}\n`;
+  `${JSON.stringify({ name: k.name, url: k.url, description: k.description || undefined, what: k.what, audience: k.audience === k.what ? undefined : k.audience, price: surePrice(k.price) ? k.price : undefined, features: k.featuresNamed ? k.features : undefined, logo: usableLogo(k.logo), email: k.email, profiles: Object.values(k.socials).length ? Object.values(k.socials) : undefined }, null, 2)}\n`;
 
 function isJson(text: string | null): boolean {
   try {
@@ -76,6 +82,11 @@ type Draft = Omit<SeoCard, "status" | "score" | "ready" | "items" | "current" | 
 
 /** Where `made` differs from the file it was built on. */
 export function addedLines(before: string, after: string): number[] {
+  // Added at the end: a new line may repeat an older one, such as "User-agent: ClaudeBot".
+  if (after.startsWith(before.trimEnd())) {
+    const from = before.trimEnd().split("\n").length;
+    return after.split("\n").flatMap((l, i) => (i >= from && l.trim() ? [i] : []));
+  }
   const lines = before.split("\n").map((l) => l.trim());
   const old = new Set(lines);
   // startsWith: a sitemap written on one line loses only its closing tag, which moves to the end.
@@ -103,9 +114,13 @@ function finish({ items: found, current, missing, made, questions, extends: adds
   };
 }
 
-export function seoBoard({ kit, site, aifiles, sitemap, files, path, title, description, head, schema, extra, now, microdata, schemaPages, schemaPagesItem }: BoardInput): SeoReport {
+export function seoBoard({ kit, site, aifiles, sitemap, files, path, title, description, head, schema, extra, now, microdata, jsonLd, llmsLinked, schemaPages, schemaPagesItem }: BoardInput): SeoReport {
   const line = (text: string) => text.replace(/\s+/g, " ").trim(); // one tag per line, so they can be told apart
-  const made = kitFiles(kit, { title: line(kit.title), description: line(kit.description), faq: kit.faq, software: true });
+  const has = schemaHas(jsonLd);
+  const software = sellsSoftware(kit) && !has.types.some((t) => /Application$/.test(t));
+  const made = kitFiles(kit, { title: line(kit.title), description: line(kit.description), faq: kit.faq, software, website: !has.website });
+  // A company block of their own is completed, never replaced: it may hold an address or phone number we don't know.
+  const completed = has.company ? completeCompany(jsonLd, { logo: usableLogo(kit.logo), description: line(kit.description), socials: Object.values(kit.socials) }) : undefined;
   const tags = made.tags.split("\n");
   const tag = (start: string) => tags.find((l) => l.startsWith(start));
   const origin = new URL(kit.url).origin;
@@ -114,12 +129,28 @@ export function seoBoard({ kit, site, aifiles, sitemap, files, path, title, desc
 
   // New tags can't make a picture bigger: when only that is wrong, don't offer tags as the answer.
   const tagsWrong = !site || [...of(site, "canonical", "ogText", "ogImage", "card"), ...(extra.tags ?? []).filter((i) => i?.id !== "ogImageAlt")].some((i) => i && i.status !== "pass");
+  // Only what is missing or wrong. Their other tags, and their own share texts, stay as they are.
+  const failed = (id: string) => [...of(site, id), ...(extra.tags ?? []).filter((i) => i?.id === id)].some((i) => i && i.status !== "pass");
+  const present = new Set(kit.present?.tags);
+  const replaced: string[] = [];
+  const newTags = tags.flatMap((l) => {
+    const key = tagKey(l);
+    if (key === "title" || key === "description") return [];
+    if (key === "twitter:card" && !present.has(key)) return failed("ogImageSize") ? [l.replace("summary_large_image", "summary")] : [l];
+    const wrong = (key === "canonical" && failed("canonical")) || (key === "og:url" && failed("ogUrl")) || (key === "og:image" && failed("ogImageFull"));
+    if (present.has(key) && !wrong) return [];
+    if (present.has(key)) replaced.push(key);
+    return [l];
+  });
   const { robots, llms, llmsFull, facts, sitemap: xml } = files;
   const sitemapUrl = sitemapLine(robots) ?? `${origin}/sitemap.xml`;
   const lacking = new Set(sitemap?.existing?.missing);
   // Only pages we opened: a link we merely saw may be broken.
   const toAdd = sitemap?.pages.filter((p) => p.opened && lacking.has(p.url)).map((p) => p.url) ?? [];
 
+  const dropped = leftOut(line(title), line(kit.title));
+  // Their own llms.txt says more than we can: we only add the links it lacks.
+  const linkedLlms = llms && !llmsLinked && whole(llms) && /^\uFEFF?\s*# \S/.test(llms) ? `${llms.trimEnd()}\n\n${made.llms.slice(made.llms.indexOf("## Key pages"))}` : undefined;
   const schemaItems = extra.schema ?? of(kit, "schema");
   const cards = [
     finish({
@@ -141,38 +172,42 @@ export function seoBoard({ kit, site, aifiles, sitemap, files, path, title, desc
       made: xml === null ? (sitemap?.pages.length ? buildSitemap(sitemap.pages.map((p) => p.url)) : undefined) : typeof xml === "string" && toAdd.length && whole(xml) ? addToSitemap(xml, toAdd) : undefined,
     }),
     finish({
-      ...about("llms"), optional: true, where: llms ? "Root of your site. Compare it with yours before you replace it." : "Root of your site.",
-      current: llms, missing: llms === null, items: of(aifiles, "llms"), made: made.llms,
+      ...about("llms"), optional: true, where: "Root of your site.",
+      current: llms, missing: llms === null, extends: true, items: of(aifiles, "llms"), made: llms === null ? made.llms : linkedLlms,
     }),
     finish({
       ...about("llmsFull"), optional: true, where: "Root of your site.",
-      current: llmsFull, missing: llmsFull === null, items: of(aifiles, "llmsFull"), made: aifiles?.llmsFull,
+      current: llmsFull, missing: llmsFull === null, items: of(aifiles, "llmsFull"), made: llmsFull === null ? aifiles?.llmsFull : undefined,
     }),
     finish({
       ...about("facts"), optional: true, where: "Root of your site.",
       current: facts, missing: facts === null,
       items: [facts === undefined ? undefined : own("facts", "facts.json", isJson(facts), facts === null ? "Not found. It is optional: we know of no AI company that says it reads this file. Schema comes first." : isJson(facts) ? "Found, and it is valid JSON." : "Found, but it isn't valid JSON.", "Publish the file we made, or skip it.")],
-      made: buildFacts(kit),
+      made: facts === null ? buildFacts(kit) : undefined,
     }),
     finish({
-      ...about("title"), where: "Inside the <head> of this page, in place of the old one.",
-      current: title, missing: !title, items: [...of(site, "title"), ...(extra.title ?? [])], made: tag("<title>") === `<title>${title}</title>` ? undefined : tag("<title>"),
+      ...about("title"), where: title ? "Inside the <head> of this page, in place of the old one." : "Inside the <head> of this page.",
+      // The whole tag, like the better version next to it: the text alone looks as if the tag were missing.
+      current: title && `<title>${escapeAttr(title)}</title>`, missing: !title, items: [...of(site, "title"), ...(extra.title ?? [])], made: line(kit.title) === line(title) ? undefined : tag("<title>"),
+      note: dropped.length ? `We left out ${dropped.map((p) => `“${p}”`).join(" and ")} so the rest and your name fit in search results.` : undefined,
     }),
     finish({
-      ...about("description"), where: "Inside the <head> of this page, in place of the old one.",
-      current: description, missing: !description, items: [...of(site, "description"), ...(extra.description ?? [])], made: line(kit.description) === line(description) ? undefined : tag('<meta name="description"'),
+      ...about("description"), where: description ? "Inside the <head> of this page, in place of the old one." : "Inside the <head> of this page.",
+      current: description && `<meta name="description" content="${escapeAttr(description)}">`, missing: !description, items: [...of(site, "description"), ...(extra.description ?? [])], made: line(kit.description) === line(description) ? undefined : tag('<meta name="description"'),
+      note: description && line(kit.description) !== line(description) && line(description).startsWith(line(kit.description)) ? "We kept your first sentences, so search results show them whole." : undefined,
     }),
     finish({
       ...about("content"), where: "In the text of this page.",
       current: now.content, missing: false, items: [...of(site, "h1", "alt"), ...of(kit, "text"), ...(extra.content ?? []), ...kitWording(kit), ...of(kit, "help")],
     }),
     finish({
-      ...about("tags"), where: "Inside the <head> of this page, in place of the old ones.",
-      current: head, missing: !head, items: [...of(site, "canonical", "ogText", "ogImage", "ogImageSize", "card"), ...(extra.tags ?? [])], made: tagsWrong ? tags.filter((l) => !/^<(title>|meta name="description")/.test(l)).join("\n") : undefined,
+      ...about("tags"), where: replaced.length ? `Inside the <head> of this page. Replace your ${replaced.join(" and ")}; the rest is new.` : "Inside the <head> of this page, next to the tags you have.",
+      current: head, missing: !head, items: [...of(site, "canonical", "ogText", "ogImage", "ogImageSize", "card"), ...(extra.tags ?? [])], made: tagsWrong ? newTags.join("\n") : undefined,
     }),
     finish({
-      ...about("schema"), where: `Inside the <head>. ${schema ? "Compare it with yours first and keep what only yours has." : "Remove SoftwareApplication if you don't sell an app."}`,
-      current: schema, missing: !schema && !microdata, items: [...schemaItems, schemaPagesItem], made: schemaItems.some((i) => i && i.status !== "pass") ? made.schema : undefined, pages: schemaPages,
+      ...about("schema"), where: completed ? "In place of your own company block." : schema ? "Inside the <head>, next to the blocks you have." : "Inside the <head>.",
+      note: completed ? `It is your block with ${completed.added.join(", ")} added. Everything else is unchanged.` : undefined,
+      current: schema, missing: !schema && !microdata, items: [...schemaItems, schemaPagesItem], made: completed ? jsonLdTag(completed.block) : has.company || microdata ? undefined : made.schema, pages: schemaPages,
     }),
     finish({
       ...about("faq"), where: "In your page's text, with its schema.",
@@ -180,6 +215,5 @@ export function seoBoard({ kit, site, aifiles, sitemap, files, path, title, desc
     }),
   ];
   // A file nobody has to publish costs no points when it isn't there.
-  const scores = cards.flatMap((c) => (c.score === undefined || (c.optional && c.status === "missing") ? [] : [c.score]));
-  return { url: kit.url, checked: kit.checked, host: kit.host, score: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0, cards };
+  return { url: kit.url, checked: kit.checked, host: kit.host, score: reportScore(cards), cards };
 }

@@ -74,7 +74,7 @@ async function Content({ params }: { params: PageProps<"/tools/[slug]">["params"
         <p>{tool.summary}</p>
       </header>
 
-      <div className={styles.tool}><ToolRunner key={tool.slug} slug={tool.slug} /></div>
+      <div className={styles.toolBox}><div className={styles.tool}><ToolRunner key={tool.slug} slug={tool.slug} /></div></div>
 
       <section className={styles.faq} aria-labelledby="tool-faq">
         <h2 id="tool-faq">Good to know</h2>

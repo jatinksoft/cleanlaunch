@@ -68,11 +68,15 @@ export function siteInfoFromHtml(html: string, finalUrl: URL): SiteInfo {
   const title = page.title;
 
   // Name: og:site_name, else the part of <title> before a separator.
-  const titleParts = title.split(/\s+[|\-–—:·]\s+/).map((p) => p.trim()).filter(Boolean);
-  const name = meta.get("og:site_name") || meta.get("application-name") || titleParts[0] || undefined;
+  const greeting = /^welcome to\s+/i;
+  const titleParts = title.split(/\s+[|\-–—:·]\s+/).map((p) => p.trim().replace(greeting, "")).filter(Boolean);
+  // "Digital agency in Pune | Acme" on acme.com: the part that matches the address is the name.
+  const label = finalUrl.hostname.toLowerCase().replace(/^www\./, "").split(".")[0].replace(/[^a-z0-9]/g, "");
+  const matching = label.length >= 3 ? titleParts.find((p) => p.length <= 40 && p.toLowerCase().replace(/[^a-z0-9]/g, "").includes(label)) : undefined;
+  const name = meta.get("og:site_name") || meta.get("application-name") || matching || titleParts[0] || undefined;
   const description = meta.get("description") || meta.get("og:description") || meta.get("twitter:description");
   // Tagline: the title's second half, else og:title, else the description's first sentence. Never just the name again.
-  const same = (x?: string) => !x || x.toLowerCase().replace(/\W/g, "") === (name ?? "").toLowerCase().replace(/\W/g, "");
+  const same = (x?: string) => !x || x.replace(greeting, "").toLowerCase().replace(/\W/g, "") === (name ?? "").toLowerCase().replace(/\W/g, "");
   const firstSentence = description?.match(/^(.{20,120}?[.!?])(\s|$)/)?.[1];
   const withoutBrand = (t?: string) => t?.split(/\s+[|\-–—:·]\s+/).map((p) => p.trim()).filter((p) => p && !same(p)).join(" · ");
   const tagline = [withoutBrand(title), withoutBrand(meta.get("og:title")), firstSentence].find((t) => t && !same(t) && t.length <= 120);

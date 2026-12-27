@@ -75,6 +75,7 @@ const PATHS = {
   linkCard: <><rect x="3" y="3" width="18" height="18" rx="2.5" /><path d="M3 13h18M7 17h8" /><path d="m7 13 4-5 3 3 1.5-1.5L18 13" /></>,
   redirect: <><circle cx="5" cy="18" r="2" /><path d="M5 16v-4a5 5 0 0 1 5-5h10" /><path d="m16 3 4 4-4 4" /></>,
   mailCheck: <><path d="M21 11V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h7" /><path d="m21 6.5-9.5 6L2 6.5" /><path d="m15 18.5 2.5 2.5 4.5-5" /></>,
+  download: <path d="M12 3v12m-5-5 5 5 5-5M4 20h16" />,
   searchResult: <><circle cx="7" cy="7" r="4" /><path d="m10 10 2.5 2.5M15 5h6M15 9h6M3 16h18M3 20h12" /></>,
   robot: <><rect x="4" y="8" width="16" height="12" rx="3" /><path d="M12 8V4M2 13v3M22 13v3M9.5 16.5h5" /><circle cx="12" cy="3" r="1" fill="currentColor" /><circle cx="9" cy="13" r="1" fill="currentColor" /><circle cx="15" cy="13" r="1" fill="currentColor" /></>,
   fileSpark: <><path d="M19 11V8l-6-6H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h5" /><path d="M13 2v6h6M8 13h3" /><path d="M17.5 13.5c.5 2.7 1.3 3.5 4 4-2.700.5-3.500 1.300-4 4-.5-2.700-1.300-3.500-4-4 2.700-.5 3.500-1.300 4-4Z" /></>,

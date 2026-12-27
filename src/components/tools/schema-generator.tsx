@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toWebUrl } from "@/lib/tools/checks";
 import { Output } from "./output";
+import { Result } from "./result";
 import { TextField } from "./text-field";
 import styles from "./tools.module.css";
 
@@ -60,7 +61,9 @@ export default function SchemaGenerator() {
         )}
         {kind === "SoftwareApplication" && <TextField label="Category" value={f.category} onChange={set("category")} placeholder="BusinessApplication" hint="For example BusinessApplication, GameApplication or DeveloperApplication." />}
       </div>
-      {ready ? <Output title="Structured data" text={`<script type="application/ld+json">\n${json}\n</script>`} /> : <p className={`panel ${styles.empty}`}>Add a name and description to get your code.</p>}
+      <Result>
+        {ready ? <Output title="Structured data" text={`<script type="application/ld+json">\n${json}\n</script>`} /> : <p className={`panel ${styles.empty}`}>Add a name and description to get your code.</p>}
+      </Result>
     </>
   );
 }

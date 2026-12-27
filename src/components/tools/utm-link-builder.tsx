@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toWebUrl } from "@/lib/tools/checks";
 import { buildUtmUrl, type UtmValues } from "@/lib/tools/generators";
 import { Output } from "./output";
+import { Result } from "./result";
 import { TextField } from "./text-field";
 import styles from "./tools.module.css";
 
@@ -45,11 +46,13 @@ export default function UtmLinkBuilder() {
           <TextField label="Term (optional)" value={utm.term} onChange={set("term")} placeholder="invoice-app" hint="The keyword, for paid search." />
         </div>
       </div>
-      {ready ? (
-        <Output title="Your tagged link" text={buildUtmUrl(base, utm)} />
-      ) : (
-        <p className={`panel ${styles.empty}`}>Add a valid link, source, medium and campaign to get your tagged link.</p>
-      )}
+      <Result>
+        {ready ? (
+          <Output title="Your tagged link" text={buildUtmUrl(base, utm)} />
+        ) : (
+          <p className={`panel ${styles.empty}`}>Add a valid link, source, medium and campaign to get your tagged link.</p>
+        )}
+      </Result>
     </>
   );
 }

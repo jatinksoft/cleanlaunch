@@ -166,7 +166,7 @@ export function SeoFileView({ card, report, edits, stored, onEditFile, extra, bu
         ) : made ? (
           <Editor
             key={editKey} name={card.name} file={file} made={made} added={page ? undefined : card.added}
-            where={page ? `Add this inside the <head> of ${new URL(page.url).pathname}, next to what is there.${page.note ? ` ${page.note}` : ""}` : card.where}
+            where={page ? `Add this inside the <head> of ${new URL(page.url).pathname}, next to what is there.${page.note ? ` ${page.note}` : ""}` : [card.where, card.note].filter(Boolean).join(" ")}
             more={lacking.length > 1 && <button type="button" className="btn btn-ghost btn-sm" onClick={() => download("schema-all-pages.txt", lacking.map((p) => `=== ${p.url}\n${edits[`${card.id} ${new URL(p.url).pathname}`] ?? p.made}`).join("\n\n"))}>All {lacking.length} pages</button>} edited={edited} stored={stored} onEdit={onEdit} />
         ) : todo ? (
           <section className={`panel ${styles.pane} ${styles.better}`} aria-labelledby={`${id}-fix`}>
@@ -229,7 +229,7 @@ function Editor({ name, where, file, made, added, more, edited, stored, onEdit }
         </div>
       </header>
       <p className={tools.note}>{where} Read it before you publish it.</p>
-      {fresh && <p className={styles.fresh}>{added!.length} {added!.length === 1 ? "line" : "lines"} added, marked in green. Everything else is yours, unchanged.</p>}
+      {fresh && <p className={styles.fresh}>{added!.length} {added!.length === 1 ? "line" : "lines"} added, marked in purple. Everything else is yours, unchanged.</p>}
       <div className={styles.code} ref={box}>
         {/* The hidden copy sets the height and the line numbers; the textarea lies exactly on top of it. */}
         <div className={styles.editor}>

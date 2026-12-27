@@ -6,10 +6,10 @@
 .stats dd { margin: 0; font: 800 var(--text-2xl) / 1.1 var(--font-mono); letter-spacing: -0.04em; }
 .stats > div:last-child dd { color: var(--success); }
 
-.section { display: grid; gap: var(--space-3); }
+.section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
 .section h2 { font-size: var(--text-lg); }
 
-.list { display: grid; padding: 0; margin: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.list { display: grid; grid-template-columns: minmax(0, 1fr); padding: 0; margin: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
 .list li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); }
 .list li + li { border-top: 1px solid var(--border); }
 .lamp { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toWebUrl } from "@/lib/tools/checks";
 import { Output } from "./output";
+import { Result } from "./result";
 import { TextField } from "./text-field";
 import styles from "./tools.module.css";
 
@@ -47,16 +48,18 @@ export default function LaunchPostWriter() {
         <TextField label="Who it is for" value={f.who} onChange={set("who")} placeholder="freelance designers and developers" />
         <TextField label="Why you built it" value={f.reason} onChange={set("reason")} rows={2} placeholder="I waited 60 days for a payment and decided to fix it." />
       </div>
-      {ready ? (
-        <>
-          <Output title={`X post (${x.length}/280)`} text={x} />
-          <Output title="LinkedIn post" text={linkedin} />
-          <Output title="Reddit post" text={reddit} />
-          <Output title="First comment on your listing" text={comment} />
-        </>
-      ) : (
-        <p className={`panel ${styles.empty}`}>Add a product name and tagline to get your drafts.</p>
-      )}
+      <Result>
+        {ready ? (
+          <>
+            <Output title={`X post (${x.length}/280)`} text={x} />
+            <Output title="LinkedIn post" text={linkedin} />
+            <Output title="Reddit post" text={reddit} />
+            <Output title="First comment on your listing" text={comment} />
+          </>
+        ) : (
+          <p className={`panel ${styles.empty}`}>Add a product name and tagline to get your drafts.</p>
+        )}
+      </Result>
     </>
   );
 }

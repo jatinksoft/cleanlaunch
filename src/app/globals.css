@@ -156,8 +156,8 @@
   body:has([data-bare]) > footer { display: none; }
 
   /* Page scaffolding */
-  .page { padding-block: var(--space-12) var(--space-16); display: grid; gap: var(--space-8); }
-  .page-head { display: grid; gap: var(--space-2); }
+  .page { padding-block: var(--space-12) var(--space-16); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
+  .page-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
   /* Page titles in the app columns: one compact line, same height on every page (no jump between pages). */
   .page-head h1 { font-size: var(--text-2xl); font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; }
   .page-head p { font-size: var(--text-base); color: var(--text-muted); }
@@ -225,6 +225,13 @@
 @media print {
   body:has([data-receipt]) :is(header:not([data-receipt] *), footer:not([data-receipt] *), [data-console] > aside) { display: none !important; }
   body:has([data-receipt]) { background: #fff; }
+}
+
+/* So do the SEO and AI visibility reports: hide everything that is not the report, inside it or around it. */
+@media print {
+  body:has([data-report]) { background: #fff; }
+  body:has([data-report]) *:not(:has([data-report]), [data-report], [data-report] *) { display: none !important; }
+  body *:has([data-report]) { display: block !important; width: auto !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
 }
 
 /* Row checkbox for bulk actions (see components/bulk-bar.tsx). */

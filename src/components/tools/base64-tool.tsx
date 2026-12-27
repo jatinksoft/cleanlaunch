@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Icon } from "@/components/icon";
 import { Output } from "./output";
+import { Result } from "./result";
 import { TextField } from "./text-field";
 import styles from "./tools.module.css";
 
@@ -46,7 +47,9 @@ export default function Base64Tool() {
         )}
         {error && <p className={styles.error} role="alert"><Icon name="alert" size={16} />{error}</p>}
       </div>
-      {out ? <Output title={mode === "encode" ? "Base64" : "Text"} text={out} /> : !error && <p className={`panel ${styles.empty}`}>Type or paste something to convert it.</p>}
+      <Result>
+        {out ? <Output title={mode === "encode" ? "Base64" : "Text"} text={out} /> : !error && <p className={`panel ${styles.empty}`}>Type or paste something to convert it.</p>}
+      </Result>
     </>
   );
 }

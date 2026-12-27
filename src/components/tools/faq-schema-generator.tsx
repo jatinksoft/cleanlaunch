@@ -2,6 +2,7 @@
 
 import { buildFaqSchema } from "@/lib/tools/generators";
 import { Output } from "./output";
+import { Result } from "./result";
 import { AddRow, Row, useRows } from "./rows";
 import { TextField } from "./text-field";
 import styles from "./tools.module.css";
@@ -19,11 +20,13 @@ export default function FaqSchemaGenerator() {
         ))}
         <AddRow onClick={faq.add} disabled={faq.full}>Add a question</AddRow>
       </div>
-      {faq.values.some((v) => v.q.trim() && v.a.trim()) ? (
-        <Output title="FAQ schema" text={buildFaqSchema(faq.values)} />
-      ) : (
-        <p className={`panel ${styles.empty}`}>Write one question and its answer to get your code.</p>
-      )}
+      <Result>
+        {faq.values.some((v) => v.q.trim() && v.a.trim()) ? (
+          <Output title="FAQ schema" text={buildFaqSchema(faq.values)} />
+        ) : (
+          <p className={`panel ${styles.empty}`}>Write one question and its answer to get your code.</p>
+        )}
+      </Result>
     </>
   );
 }

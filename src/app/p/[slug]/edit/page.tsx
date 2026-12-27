@@ -27,7 +27,7 @@ export default async function EditProductPage({ params, searchParams }: PageProp
     <div className="container page" style={{ maxWidth: 1100 }}>
       <header className="page-head">
         <Link href={`/p/${product.slug}`} className="muted with-icon" style={{ fontSize: "var(--text-sm)" }}><Icon name="arrowLeft" size={14} />Back to product</Link>
-        <h1>Edit {product.name}</h1>
+        <h1 className="ugc">Edit {product.name}</h1>
         {product.status === "rejected" && (
           <p className="muted">This product was not approved. Update it and save to send it back for review.</p>
         )}

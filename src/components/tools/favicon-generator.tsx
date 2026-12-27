@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icon";
 import { Output } from "./output";
+import { Result } from "./result";
 import { TextField } from "./text-field";
 import styles from "./tools.module.css";
 
@@ -86,16 +87,18 @@ export default function FaviconGenerator() {
           </div>
         </div>
       </div>
-      <section className={`panel ${styles.previewPanel}`} aria-label="Icon preview">
-        <canvas ref={ref} width={128} height={128} role="img" aria-label="Preview of your icon" style={{ width: 128, height: 128 }} />
-        <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", justifyContent: "center" }}>
-          {SIZES.map(([name, size]) => (
-            <button key={name} type="button" className="btn btn-ghost btn-sm" onClick={() => download(name, size)}><Icon name="upload" size={14} style={{ rotate: "180deg" }} />{name} ({size}px)</button>
-          ))}
-        </div>
-      </section>
-      <Output title="Add this to your page head" text={`<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">\n<link rel="apple-touch-icon" href="/apple-touch-icon.png">`} />
-      <p className={styles.note}>Put the files at the root of your site. For an installable web app, list icon-192.png and icon-512.png in your web app manifest.</p>
+      <Result>
+        <section className={`panel ${styles.previewPanel}`} aria-label="Icon preview">
+          <canvas ref={ref} width={128} height={128} role="img" aria-label="Preview of your icon" style={{ width: 128, height: 128 }} />
+          <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", justifyContent: "center" }}>
+            {SIZES.map(([name, size]) => (
+              <button key={name} type="button" className="btn btn-ghost btn-sm" onClick={() => download(name, size)}><Icon name="upload" size={14} style={{ rotate: "180deg" }} />{name} ({size}px)</button>
+            ))}
+          </div>
+        </section>
+        <Output title="Add this to your page head" text={`<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">\n<link rel="apple-touch-icon" href="/apple-touch-icon.png">`} />
+        <p className={styles.note}>Put the files at the root of your site. For an installable web app, list icon-192.png and icon-512.png in your web app manifest.</p>
+      </Result>
     </>
   );
 }
