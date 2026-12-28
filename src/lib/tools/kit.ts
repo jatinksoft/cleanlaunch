@@ -2,6 +2,7 @@ import type { TextBlock, PageText } from "@/lib/html-scan";
 import type { CheckItem, CheckStatus, KitReport, QA } from "./checks";
 import { AI_SEARCH_BOTS } from "./generators";
 import { parseRobots, robotsVerdict, isNoindex } from "./robots";
+import { offerOf } from "./offer";
 import { isCompanyType, isLocalType } from "./schema-types";
 import { allCaps, draftTitle } from "./title";
 
@@ -146,10 +147,18 @@ export function keyPages(page: PageText, base: URL): { kind: string; title: stri
   });
 }
 
+/** A phone number, a help site, or a contact page at an address of its own, such as /in/contact/sales. */
+function otherContact(page: PageText, base: URL): string | undefined {
+  const hrefs = page.links.map((l) => l.href.trim());
+  const site = hrefs.flatMap((h) => (h.length <= 300 && URL.canParse(h, base) ? [new URL(h, base)] : [])).filter((u) => /^https?:$/.test(u.protocol) && sameSite(u.hostname, base.hostname));
+  const found = site.find((u) => /\/contact[\w-]*(\/|\.\w{2,5}|$)/i.test(u.pathname)) ?? site.find((u) => /^(help|support|contact)\./i.test(u.hostname)) ?? site.find((u) => /\/(support|help|help-?cent(er|re)|customer-(service|care|support))\/?$/i.test(u.pathname));
+  return found ? found.origin + found.pathname : hrefs.find((h) => /^tel:\+?[\d\s().-]{6,20}$/i.test(h))?.slice(4);
+}
+
 /* ---------- what the page says ---------- */
 
 /** Amounts, but not "$500M raised". */
-const MONEY = /([$€£₹]|\b(rs\.?|inr|usd|eur|gbp)) ?\d[\d,.]{0,10}(?![\d,.]*\s?(k|m|b|bn|million|billion|crore|lakh)\b)|\b\d[\d,.]{0,10}\s?([€£₹]|(usd|eur|gbp|inr|dollars|euros|rupees)\b)/i;
+const MONEY = /([$€£₹]|\b(rs\.?|inr|usd|eur|gbp)) ?\d[\d,.]{0,10}(?![\d,.]*\s?(k|m|b|bn|tn|trn|million|billion|trillion|crore|lakh)\b)|\b\d[\d,.]{0,10}\s?([€£₹]|(usd|eur|gbp|inr|dollars|euros|rupees)\b)/i;
 const PRICE_CUE = /(\bper|\/|\ba|\bevery) ?(month|mo|year|yr|user|seat|member|week|day)\b|\b(monthly|yearly|annually|plans?|pric(e|es|ed|ing)|costs?|from|starts?|starting|pay|one[- ]time|lifetime|subscription)\b/i;
 /** Amounts that are about something else: savings, funding, results. */
 const NOT_PRICE = /\b(delivery|shipping|royalt(y|ies))\b|\borders? (above|over|of|from)\b|\b(original|regular|sale|unit|current) price\b|\b(sav(e|es|ed|ing|ings)|rais(e|ed|ing)|donat\w{0,5}|funding|funded|earn(s|ed|ing)?|revenue|arr|mrr|worth|valued|refund(s|ed)?|bonus|prizes?|salary|salaries|fines?|loses?|lost|spent|made|order|total|subtotal|deposit|cart|checkout|balance|paid)\b/i;
@@ -159,7 +168,9 @@ const FREE_PRODUCT = /\bfree ([a-z]+ ){0,2}(software|tool|plan|version)\b|\bfree
 const FREE = /\bfree (tier|to use)\b|\b(100%|completely|always) free\b|^[^\d:]{1,60}\b(is|are) free\b(?! (from|of)\b)/i;
 /** Free delivery, a free visit, a free extra or a trial is not what the product costs. */
 const NOT_FREE = /\b(delivery|shipping|returns?|exchanges?|orders?|inspections?|estimates?|consultations?|quotes?|samples?|users|members|seats)\b|\bfree with (any|every|each|your|repair|purchase)\b|\bfree (for|during) (your |the )?(first |\d)|\btrial\b/i;
-const isFree = (text: string) => !/\btrial\b/i.test(text) && (FREE_PRODUCT.test(text) || (FREE.test(text) && !NOT_FREE.test(text)));
+/** "Material UI: a component library. Free forever." is about someone else's product. */
+const OTHER_PRODUCT = /^(?:[A-Z][\w.]*)(?: [A-Z][\w.]*)+: /;
+const isFree = (text: string) => !(OTHER_PRODUCT.test(text) && !/^[^:]*\b(free|pric\w*|plans?|costs?)\b/i.test(text)) && !/\btrial\b/i.test(text) && (FREE_PRODUCT.test(text) || (FREE.test(text) && !NOT_FREE.test(text)));
 const WHO = "(teams?|founders?|makers?|developers?|designers?|marketers?|freelancers?|agencies|startups?|creators?|businesses|companies|students?|teachers?|engineers?|writers?|sellers?|parents|shops?|stores|professionals|entrepreneurs|people who|anyone who)";
 const AUDIENCE = new RegExp(`\\b(for|helps?) (?!example\\b)([\\w-]{1,30} ){0,3}${WHO}\\b`, "i");
 /** "Clogged drains are common for homeowners" is about drains: for these words the business must speak about itself. */
@@ -312,6 +323,7 @@ export function analyseKit(k: KitInput): Omit<KitReport, "score"> {
     return b && clipWords(b.text, 120);
   };
 
+  const english = !k.lang || /^en\b/i.test(k.lang.trim());
   const what = definition(names, all);
   const named = (s: string) => names.some((n) => lower(s).includes(lower(n)));
   const speaksOfItself = (s: string) => /\b(we|our)\b/i.test(s) || named(s);
@@ -320,7 +332,7 @@ export function analyseKit(k: KitInput): Omit<KitReport, "score"> {
   // "A vs B" may be any article: only with their own name in it is it about them.
   const compared = quote({ test: (s) => COMPARE.test(s) && speaksOfItself(s) && !/\bfees?\b/i.test(s) }) ?? quote({ test: (s) => /\b(vs\.?|versus)\s/i.test(s) && named(s) });
   const amount: Test = { test: isPrice };
-  const price = (quote(amount) ?? label(amount) ?? quote({ test: isFree }) ?? label({ test: isFree }))?.replace(/[\s|]+$/, "");
+  const price = (quote(amount) ?? label(amount) ?? quote({ test: isFree }) ?? label({ test: isFree }))?.replace(/[\s|]+$/, "").replace(/^(.{4,60}?)(?:\s*\1)+$/, "$1"); // one price for each billing period, all in the HTML
   const listed = namedFeatures(blocks);
   const features = listed.length >= 2 ? listed : featureHeadings(blocks);
   const page = (kind: string) => k.pages.find((p) => p.kind === kind)?.url;
@@ -345,14 +357,14 @@ export function analyseKit(k: KitInput): Omit<KitReport, "score"> {
   // Naming your own shop.acme.com can be a choice.
   const sibling = elsewhere && k.canonical?.protocol === k.url.protocol && sameSite(k.canonical.hostname, host);
   add(REACH, "canonical", "Canonical link", sibling ? "warn" : elsewhere ? "fail" : "pass", elsewhere ? `It names another address: ${k.canonical?.toString().slice(0, 200)}` : k.canonical ? "It names this website." : "None, so this address counts.", "Point the canonical link to this page's own address. As it is, search engines may list the other one instead.");
-  add(REACH, "text", "Readable without JavaScript", words >= 150 ? "pass" : words >= 50 ? "warn" : "fail", `${words} words in the HTML your server sends${k.home.noscript ? ", some of them in <noscript> for visitors without JavaScript" : ""}.`, "Render your main text on the server. Many AI crawlers don't run JavaScript, so they see only this.");
+  add(REACH, "text", "Readable without JavaScript", words >= 150 ? "pass" : words >= 50 ? "warn" : "fail", `${words} ${words === 1 ? "word" : "words"} in the HTML your server sends${k.home.noscript ? ", some of them in <noscript> for visitors without JavaScript" : ""}.`, "Render your main text on the server. Many AI crawlers don't run JavaScript, so they see only this.");
 
   /* Do they understand it? */
   const CLEAR = "Can AI understand it";
-  add(CLEAR, "definition", "One clear sentence", what ? "pass" : "warn", what ? `“${clipWords(what, 200)}”` : `No sentence starts with “${name} is…” or “${name} helps…”.`, `Write one near the top: “${name} is a … for … that …”. Assistants quote sentences like this.`);
+  add(CLEAR, "definition", "One clear sentence", what ? "pass" : "warn", what ? `“${clipWords(what, 200)}${what.length > 200 ? "…" : ""}”` : `No sentence starts with “${name} is…” or “${name} helps…”.`, `Write one near the top: “${name} is a … for … that …”. Assistants quote sentences like this.`);
   const td = Number(k.pageTitle.length >= 15 && k.pageTitle.length <= 65) + Number(k.metaDescription.length >= 70 && k.metaDescription.length <= 165);
   add(CLEAR, "meta", "Title and description", td === 2 ? "pass" : k.pageTitle && k.metaDescription ? "warn" : "fail", !k.pageTitle ? "The page has no title." : !k.metaDescription ? "The page has no description." : `${k.pageTitle.length} and ${k.metaDescription.length} characters.`, "Write a title of 15 to 65 characters and a description of 70 to 165.");
-  add(CLEAR, "h1", "Main heading", h1 ? "pass" : "warn", h1 ? `“${clipWords(h1, 120)}”` : "No H1 heading in the HTML.", "Add one H1 that says what you do.");
+  add(CLEAR, "h1", "Main heading", h1 ? "pass" : "warn", h1 ? `“${clipWords(h1, 120)}${h1.length > 120 ? "…" : ""}”` : "No H1 heading in the HTML.", "Add one H1 that says what you do.");
   const described = k.company || k.schemaTypes.some((t) => isCompanyType(t) || /^(Product|SoftwareApplication|WebApplication|MobileApplication|SoftwareSourceCode)$/.test(t));
   add(CLEAR, "schema", "Structured data", described ? "pass" : "warn", described ? `Found ${k.schemaTypes.slice(0, 4).join(", ")}.` : k.schemaTypes.length ? `Found ${k.schemaTypes.slice(0, 4).join(", ")}, but nothing about your company or product.` : "None found.", "Add structured data that describes your company and product.");
   add(CLEAR, "llms", "llms.txt", k.llms === false ? "warn" : "pass", k.llms === undefined ? "We couldn't check it just now." : k.llms ? "Found." : "Not found. It is optional, and the big assistants don't promise to read it.", "Publish a short llms.txt with your key facts and pages.");
@@ -381,9 +393,11 @@ export function analyseKit(k: KitInput): Omit<KitReport, "score"> {
   ask("start", asked.start, start ?? k.home.blocks.find((b) => b.text.length <= 60 && (START_BUTTON.test(b.text) || (page("pricing") && /^sign up\b/i.test(b.text))))?.text, local ? "Say how: “Book a visit online” or “Call to order”." : "Add a short “How it works” section with the steps.");
   ask("compare", asked.compare, compared, local ? "Say what you do differently from others nearby." : "Say what you do differently, and name what people use today.");
   ask("proof", `Do people trust ${name}?`, quote(PROOF), "Show real reviews, customer names or numbers. Only true ones.");
-  ask("help", "How do I get help?", k.info.email ?? page("contact") ?? page("help"), "Link a contact page or show an email address.");
+  // We know such pages and questions by their English names only: in another language, not finding one means nothing.
+  const help = k.info.email ?? page("contact") ?? page("help") ?? otherContact(k.home, k.url);
+  if (help || english) ask("help", "How do I get help?", help, "Link a contact page or show an email address.");
   const faqStatus: CheckStatus = k.faq.length >= 3 ? "pass" : "warn";
-  add(ASK, "faq", "Questions and answers on the page", faqStatus, k.unanswered.length && k.faq.length < 3 ? `${k.unanswered.length === 1 ? "1 question has" : `${k.unanswered.length} questions have`} no answer in the HTML, probably because it loads on click.` : `${k.faq.length} found.`, k.unanswered.length ? "Keep the answers in the HTML and only hide them with CSS or <details>." : "Add at least three, as text people can see on the page.");
+  if (faqStatus === "pass" || english) add(ASK, "faq", "Questions and answers on the page", faqStatus, k.unanswered.length && k.faq.length < 3 ? `${k.unanswered.length === 1 ? "1 question has" : `${k.unanswered.length} questions have`} no answer in the HTML, probably because it loads on click.` : `${k.faq.length} found.`, k.unanswered.length ? "Keep the answers in the HTML and only hide them with CSS or <details>." : "Add at least three, as text people can see on the page.");
 
   const covered = (re: RegExp) => k.faq.some((f) => re.test(f.q));
   const common: (QA & { skip: boolean })[] = [
@@ -403,6 +417,7 @@ export function analyseKit(k: KitInput): Omit<KitReport, "score"> {
     name,
     what,
     audience,
+    offer: offerOf({ name, host, pageTitle: k.pageTitle.slice(0, 300), metaDescription: k.metaDescription.slice(0, 500), tagline: k.info.tagline ?? h1?.slice(0, 200), what, audience, english }),
     price,
     features,
     featuresNamed: listed.length >= 2,
@@ -419,6 +434,6 @@ export function analyseKit(k: KitInput): Omit<KitReport, "score"> {
     email: k.info.email,
     socials: k.info.socials,
     text: text.slice(0, 5000),
-    english: !k.lang || /^en\b/i.test(k.lang.trim()),
+    english,
   };
 }

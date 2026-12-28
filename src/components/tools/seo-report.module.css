@@ -22,12 +22,12 @@
 .facts dt { font-size: var(--text-xs); color: var(--text-muted); }
 .facts dd { margin: 0; font: 700 var(--text-base) / 1.4 var(--font-mono); }
 
-.nav { position: sticky; top: 64px; z-index: 2; display: flex; gap: var(--space-2); margin-block: calc(-1 * var(--space-4)); padding-block: var(--space-3); overflow-x: auto; background: var(--bg); scrollbar-width: none; }
+.nav { position: sticky; top: 64px; z-index: 2; display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block: calc(-1 * var(--space-4)); padding-block: var(--space-3); background: var(--bg); }
 .nav a { display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0; min-height: 36px; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-full); background: var(--surface); font-size: var(--text-sm); font-weight: 650; }
 .nav a:hover { border-color: var(--brand); color: var(--brand); }
 .nav b { min-width: 20px; padding: 0 6px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--brand) 14%, transparent); font: 700 12px / 20px var(--font-mono); text-align: center; }
 
-.part { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); scroll-margin-top: 136px; }
+.part { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); scroll-margin-top: 184px; }
 .part > header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-4); padding-bottom: var(--space-3); border-bottom: 2px solid var(--text); }
 .part h2 { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-lg); font-weight: 750; }
 .part h2 svg { color: var(--brand); }
@@ -77,6 +77,15 @@
 .files li[data-status="improve"] { --tone: #d97706; }
 .files li[data-status="missing"] { --tone: var(--danger); }
 .files span { font: 700 var(--text-sm) / 1.4 var(--font-mono); }
+.files[data-wide] { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.files[data-wide] li { align-content: start; }
+.files small { font-size: var(--text-xs); color: var(--text-muted); overflow-wrap: anywhere; }
+.known { display: grid; margin: calc(-1 * var(--space-4)) 0 0; }
+.known div { display: grid; grid-template-columns: minmax(0, 170px) minmax(0, 1fr); gap: var(--space-1) var(--space-4); padding-block: var(--space-3); border-bottom: 1px solid var(--border); font-size: var(--text-sm); break-inside: avoid; }
+.known dt { font-weight: 700; }
+.known dd { margin: 0; }
+.known [data-open] dd { color: #b45309; }
+:global([data-theme="dark"]) .known [data-open] dd { color: #fbbf24; }
 
 /* Google cuts a title at about 600 pixels of 20px Arial. */
 .google { display: grid; gap: var(--space-2); margin: 0; }
@@ -88,7 +97,7 @@
 
 .rows { display: grid; margin-top: calc(-1 * var(--space-4)); padding: 0; list-style: none; }
 .google + .rows { margin-top: 0; }
-.rows > li { display: grid; grid-template-columns: 20px minmax(0, 190px) minmax(0, 1fr); gap: var(--space-2) var(--space-3); padding-block: var(--space-4); border-bottom: 1px solid var(--border); scroll-margin-top: 136px; }
+.rows > li { display: grid; grid-template-columns: 20px minmax(0, 190px) minmax(0, 1fr); gap: var(--space-2) var(--space-3); padding-block: var(--space-4); border-bottom: 1px solid var(--border); scroll-margin-top: 184px; }
 .rows > li:target { background: color-mix(in srgb, var(--brand) 6%, transparent); }
 .rows > li > svg { margin-top: 1px; color: var(--tone); }
 .rows h3 { font-size: var(--text-sm); font-weight: 700; line-height: 1.5; }
@@ -103,11 +112,15 @@
 .list ol { display: grid; gap: var(--space-1); max-height: 320px; margin: 0; padding: var(--space-2) var(--space-3) var(--space-3) 40px; overflow: auto; overflow-wrap: anywhere; }
 .list > p { padding: 0 var(--space-3) var(--space-3); color: var(--text-muted); }
 .printOnly { display: none; }
+/* Stands for text that is locked: bars only, so there is nothing to uncover. */
+.bars { display: grid; gap: var(--space-2); width: 100%; filter: blur(4px); opacity: 0.55; user-select: none; }
+.bars i { height: 12px; border-radius: var(--radius-full); background: var(--text-muted); }
+.hidden { width: 110px; }
 
 /* The site header has a second row here. */
 @media (max-width: 720px) {
-  .nav { top: 112px; }
-  .part, .rows > li { scroll-margin-top: 184px; }
+  /* One row to swipe; the fade says there is more. */
+  .nav { top: 112px; flex-wrap: nowrap; padding-right: var(--space-8); overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
 }
 @media (max-width: 640px) {
   .top { grid-template-columns: auto minmax(0, 1fr); padding: var(--space-4); }
@@ -119,23 +132,54 @@
   .areas a, .areas div { grid-template-columns: minmax(0, 1fr) 48px; gap: var(--space-1) var(--space-3); }
   .areas a > i, .areas div > i { grid-row: 2; grid-column: 1 / -1; }
   .rows > li { grid-template-columns: 20px minmax(0, 1fr); }
+  .known div { grid-template-columns: minmax(0, 1fr); }
   .result { grid-column: 1 / -1; }
 }
 
-/* On paper: the report alone, always light. Which other parts to hide is in globals.css. */
+/* What to do, as a short list inside a row. */
+.todo { display: grid; gap: var(--space-1); margin: 0; padding-left: 20px; }
+
+.sheetHead, .sheetFoot { display: none; }
+
+/* On paper: the report alone, always light. Which other parts to hide is in globals.css.
+   No grid around anything that can cross a page: browsers draw the rows over each other there. */
+@page report { margin: 0; }
 @media print {
-  .report {
+  .sheet {
     --bg: #fff; --surface: #fff; --surface-2: #f4f4f2; --border: #d6d3d1; --text: #1c1917; --text-muted: #57534e; --brand: #5b3df5; --danger: #dc2626;
-    gap: var(--space-6); color: var(--text); print-color-adjust: exact; -webkit-print-color-adjust: exact;
+    page: report; display: table; width: 100%; table-layout: fixed; color: var(--text); print-color-adjust: exact; -webkit-print-color-adjust: exact;
   }
-  .buttons, .nav, .extra, .screenOnly, .fix button, .first a > svg:last-child, .list summary svg { display: none; }
+  /* The page has no margin, so the browser has no room for its own address and date. A table repeats these two on every page. */
+  .sheetHead { display: table-header-group; break-inside: avoid; } /* only then does it repeat */
+  .sheetHead > div { display: flex; align-items: center; justify-content: space-between; margin: 9mm 13mm 6mm; padding-bottom: 3mm; border-bottom: 1px solid var(--border); font-size: 15px; }
+  .sheetHead p { font-size: 12px; color: var(--text-muted); text-align: right; }
+  .sheetHead b { display: block; color: var(--text); }
+  .sheetHead :global(.wordmark-evo) { color: var(--brand); }
+  .sheetFoot { display: table-footer-group; break-inside: avoid; }
+  .sheetFoot p { margin: 4mm 13mm 7mm; font-size: 11px; color: var(--text-muted); }
+  .sheetBody { display: table-row-group; }
+  .report { display: block; padding: 0 13mm; }
+  .report > * + * { margin-top: var(--space-6); }
+  .buttons, .nav, .report .extra, .screenOnly, .fix button, .first a > svg:last-child, .list summary svg { display: none; }
   .printOnly { display: block; }
-  .list ol { max-height: none; overflow: visible; }
-  .list ol > li:nth-child(n + 11) { display: none; }
+
+  .top, .google, .fix, .first li, .areas li, .asks > li, .rivals > li, .sites li, .files { break-inside: avoid; }
   .part { display: block; }
   .part > * + * { margin-top: var(--space-3); }
   .part > header { break-after: avoid; }
-  .top, .rows > li, .first li, .google, .fix { break-inside: avoid; }
+  .areas, .first, .asks, .rivals, .sites, .rows, .known, .list ol, .todo { display: block; }
+  .files[data-wide] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .report .known [data-open] dd { color: #b45309; }
+  .rows > li { position: relative; display: flow-root; padding: var(--space-3) 0 var(--space-3) 28px; break-inside: avoid; }
   .rows > li:has(details) { break-inside: auto; }
   .rows > li:target { background: none; }
+  .rows > li > svg { position: absolute; top: var(--space-3); left: 0; }
+  .rows h3 { float: left; width: 165px; }
+  .result { display: block; margin-left: 180px; }
+  .result > * + *, .fix > * + * { margin-top: var(--space-2); }
+  .result > p:first-child:not(:last-child), .list summary { break-after: avoid; }
+  .fix { display: block; }
+  .list ol { max-height: none; overflow: visible; }
+  .list ol > li { break-inside: avoid; }
+  .list ol > li:nth-child(n + 11) { display: none; }
 }

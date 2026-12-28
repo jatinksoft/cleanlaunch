@@ -29,7 +29,7 @@ async function fetchHtml(input: string) {
 const SOCIAL: [keyof SiteInfo["socials"], RegExp][] = [
   ["x", /^https:\/\/(www\.)?(x|twitter)\.com\/(?!share|intent|home|search|hashtag)[A-Za-z0-9_]{1,15}\/?$/],
   ["linkedin", /^https:\/\/([a-z]+\.)?linkedin\.com\/(company|in)\/[^/?#\s]+\/?$/],
-  ["github", /^https:\/\/(www\.)?github\.com\/[A-Za-z0-9-]{1,39}\/?$/],
+  ["github", /^https:\/\/(www\.)?github\.com\/(?!(login|join|signup|features|pricing|about|team|enterprise|topics|sponsors|marketplace|explore|security)\/?$)[A-Za-z0-9-]{1,39}\/?$/],
   ["instagram", /^https:\/\/(www\.)?instagram\.com\/[A-Za-z0-9_.]{1,30}\/?$/],
   ["youtube", /^https:\/\/(www\.)?youtube\.com\/(@|c\/|channel\/)[^/?#\s]+\/?$/],
   ["facebook", /^https:\/\/(www\.)?facebook\.com\/[A-Za-z0-9.]{3,}\/?$/],

@@ -1,4 +1,4 @@
-import { scoreOf, weightOf, type CheckItem, type SeoCard, type SeoReport } from "./checks";
+import { scoreOf, weightOf, type CheckItem, type Level, type SeoCard, type SeoPreview, type SeoReport } from "./checks";
 
 /** Sorts the checks of all cards into one report, the way people read it: by topic, each with a reason. Pure. */
 
@@ -10,10 +10,32 @@ export const SECTIONS = [
   { id: "share", name: "Sharing and schema", icon: "linkCard", about: "How links to you look, and facts that machines can read." },
   { id: "ai", name: "AI search", icon: "robot", about: "Can ChatGPT, Claude and others read and quote you?" },
 ] as const;
-export type SectionId = (typeof SECTIONS)[number]["id"];
+export const AI_SECTIONS = [
+  { id: "access", name: "Can AI open it", icon: "globe", about: "Crawlers, search listing, and text they can read." },
+  { id: "clear", name: "Does AI understand it", icon: "robot", about: "What you are, in words a machine can't misread." },
+  { id: "answers", name: "Answers for buyers", icon: "message", about: "What people ask an assistant before they buy." },
+  { id: "trust", name: "Reasons to trust you", icon: "shield", about: "Assistants look for proof before they recommend." },
+  { id: "schema", name: "Facts for machines", icon: "code", about: "Structured data that says who you are." },
+  { id: "files", name: "Files for AI", icon: "fileSpark", about: "Optional guides that some AI tools read." },
+] as const;
+type SeoSection = (typeof SECTIONS)[number]["id"];
+type AiSection = (typeof AI_SECTIONS)[number]["id"];
 
-const BY_CARD: Record<string, SectionId> = { index: "search", pages: "search", robots: "search", sitemap: "search", title: "page", description: "page", content: "page", speed: "speed", tags: "share", schema: "share", llms: "ai", llmsFull: "ai", facts: "ai", faq: "ai" };
-const BY_CHECK: Record<string, SectionId> = {
+/** Only what matters to an assistant. A check that isn't here belongs to the SEO report alone. */
+const AI_CHECKS: Record<AiSection, string[]> = {
+  access: ["bots", "indexable", "listed", "robotsGoogle", "text", "pagesText", "pagesHidden", "robots", "robotsLines", "https", "canonical", "canonicalHost", "canonicalOnce", "speed", "pagesBroken", "sitemap", "sitemapWrong", "sitemapHost", "sitemapComplete"],
+  clear: ["definition", "title", "titleName", "description", "h1", "headings", "reading", "lang", "pagesTitles", "pagesDescriptions", "pagesH1", "altNames"],
+  answers: ["who", "does", "price", "start", "compare", "faq"],
+  trust: ["proof", "help", "aboutPage", "profiles", "schemaSocial", "schemaRating"],
+  schema: ["schema", "schemaValid", "schemaContext", "schemaNeeded", "schemaUseful", "schemaLinks", "schemaSample", "schemaName", "schemaPages"],
+  files: ["llms", "llmsFull", "facts"],
+};
+const AI_PLACE = Object.fromEntries(Object.entries(AI_CHECKS).flatMap(([section, ids]) => ids.map((id) => [id, section]))) as Record<string, AiSection>;
+/** The files and blocks the AI report offers a better version of. */
+export const AI_CARDS = ["robots", "sitemap", "llms", "llmsFull", "facts", "schema", "faq"];
+
+const BY_CARD: Record<string, SeoSection> = { index: "search", pages: "search", robots: "search", sitemap: "search", title: "page", description: "page", content: "page", speed: "speed", tags: "share", schema: "share", llms: "ai", llmsFull: "ai", facts: "ai", faq: "ai" };
+const BY_CHECK: Record<string, SeoSection> = {
   https: "safe", httpRedirect: "safe", hsts: "safe", insecure: "safe", serverHeader: "safe", protection: "safe", viewport: "safe", zoom: "safe", doctype: "safe", charset: "safe", lang: "page", urlFriendly: "page",
   bots: "ai", definition: "ai", who: "ai", price: "ai", does: "ai", start: "ai", compare: "ai", proof: "ai", help: "ai",
 };
@@ -117,11 +139,48 @@ const TEXT: Record<string, [name: string | undefined, why: string]> = {
   compare: [undefined, "Buyers ask assistants to compare. Give them the answer."],
   proof: [undefined, "Assistants look for signs that others trust you."],
   help: [undefined, "A way to reach you is a sign of a real business."],
+  aboutPage: [undefined, "It says who is behind the product, which assistants look for."],
+  profiles: [undefined, "They show it is the same business everywhere."],
+};
+/** Why it matters to an assistant, where the reason above is about Google. */
+const AI_WHY: Record<string, string> = {
+  indexable: "Assistants that search the web mostly start from a search index. A hidden page isn't in it.",
+  listed: "Assistants that search the web mostly start from a search index.",
+  robotsGoogle: "Google's AI answers and Copilot use the same crawlers as their search.",
+  text: "Many AI crawlers don't run JavaScript. What isn't in the HTML doesn't exist for them.",
+  pagesText: "Many AI crawlers don't run JavaScript, so these pages look empty to them.",
+  pagesHidden: "A hidden page can't be quoted.",
+  https: "Assistants link to their sources, and people don't open unsafe ones.",
+  canonical: "It says which address to quote.",
+  canonicalHost: "Two different answers about your main address make it unclear which one to quote.",
+  canonicalOnce: "With two main addresses it is unclear which one to quote.",
+  speed: "An assistant that opens your page during a chat doesn't wait long.",
+  pagesBroken: "A crawler stops at a dead end.",
+  sitemap: "It helps crawlers find all your pages.",
+  sitemapWrong: "Crawlers waste their visit on pages that don't work.",
+  sitemapHost: "Crawlers waste their visit on addresses that redirect.",
+  title: "The first thing a crawler reads, and often the name of the link to you.",
+  titleName: "It ties the page to your name.",
+  description: "A ready summary of the page.",
+  h1: "It names the topic of the page.",
+  headings: "They split the page into parts that can be quoted on their own.",
+  reading: "Short, plain sentences are easier to quote.",
+  lang: "It says in which language to quote you.",
+  pagesTitles: "Pages with the same title are hard to tell apart.",
+  pagesDescriptions: "Without one, a page has no ready summary.",
+  pagesH1: "It tells what each page is about.",
+  altNames: "A crawler that reads text sees nothing of a picture without it.",
+  schema: "It says who you are in a format that can't be misread.",
+  schemaValid: "One missing comma and the whole block is skipped.",
+  schemaNeeded: "A block without them is often ignored.",
+  schemaUseful: "More true facts leave less to guess.",
+  schemaSample: "Left-over text gives machines wrong facts about you.",
+  schemaName: "One name everywhere is easier to recognise.",
+  schemaRating: "Claims that nobody can see on the page cost trust.",
 };
 
-export type Level = "high" | "medium" | "low" | "pass";
 export type ReportRow = { item: CheckItem; card: SeoCard; name: string; why?: string; level: Level; weight: number; /** This row shows the card's better version. */ better: boolean };
-export type ReportSection = (typeof SECTIONS)[number] & { rows: ReportRow[]; score: number };
+export type ReportSection = ((typeof SECTIONS)[number] | (typeof AI_SECTIONS)[number]) & { rows: ReportRow[]; score: number };
 
 const RANK: Record<Level, number> = { high: 0, medium: 1, low: 2, pass: 3 };
 /** An optional file you don't have costs no points. */
@@ -132,24 +191,43 @@ export function reportScore(cards: SeoCard[]) {
   const items = new Map(cards.filter(counts).flatMap((c) => c.items).map((i) => [i.id, i]));
   return items.size ? scoreOf([...items.values()]) : 0;
 }
+/** The same for the AI report, from its own checks only. */
+export const aiScore = (cards: SeoCard[], closed: boolean) => Math.min(closed ? CLOSED : 100, reportScore(cards.map((c) => ({ ...c, items: c.items.filter((i) => i.id in AI_PLACE) }))));
+/** The most a site can score that assistants can't read. */
+export const CLOSED = 50;
 
 /** Optional files and small things are minor, however many there are. */
 const levelOf = (item: CheckItem, card: SeoCard): Level => (item.status === "pass" ? "pass" : !counts(card) || (item.status === "warn" && weightOf(item) < 1) ? "low" : item.status === "fail" ? "high" : "medium");
 
 export function reportSections(report: SeoReport): ReportSection[] {
+  const { ai } = report;
   const seen = new Set<string>();
   const offered = new Set<string>();
-  const rows = report.cards.flatMap((card) => card.items.map((item) => ({ card, item }))).filter(({ item }) => !seen.has(item.id) && seen.add(item.id)).map(({ card, item }): ReportRow & { section: SectionId } => {
+  const rows = report.cards.flatMap((card) => card.items.map((item) => ({ card, item }))).filter(({ item }) => (!ai || item.id in AI_PLACE) && !seen.has(item.id) && seen.add(item.id)).map(({ card, item }): ReportRow & { section: SeoSection | AiSection } => {
     const [name, why] = TEXT[item.id] ?? [];
     const better = item.status !== "pass" && !!card.made && !offered.has(card.id);
     if (better) offered.add(card.id);
-    return { item, card, name: name ?? item.label, why, level: levelOf(item, card), weight: weightOf(item), better, section: BY_CHECK[item.id] ?? BY_CARD[card.id] ?? "search" };
+    return { item, card, name: name ?? item.label, why: (ai && AI_WHY[item.id]) || why, level: levelOf(item, card), weight: weightOf(item), better, section: ai ? AI_PLACE[item.id] : BY_CHECK[item.id] ?? BY_CARD[card.id] ?? "search" };
   });
-  return SECTIONS.flatMap((s) => {
+  return (ai ? AI_SECTIONS : SECTIONS).flatMap((s) => {
     const own = rows.filter((r) => r.section === s.id).sort((a, b) => RANK[a.level] - RANK[b.level]);
     const counted = own.filter((r) => counts(r.card)).map((r) => r.item);
-    return own.length ? [{ ...s, rows: own, score: counted.length ? scoreOf(counted) : 100 }] : [];
+    return own.length ? [{ ...s, rows: own, score: Math.min(ai?.closed && s.id === "access" ? CLOSED - 10 : 100, counted.length ? scoreOf(counted) : 100) }] : [];
   });
 }
 
 export const countLevels = (rows: ReportRow[]) => rows.reduce((n, r) => ({ ...n, [r.level]: n[r.level] + 1 }), { high: 0, medium: 0, low: 0, pass: 0 } as Record<Level, number>);
+
+/** What to fix first: serious problems on top, heavier ones before lighter ones. */
+export const urgentRows = (rows: ReportRow[]) => rows.filter((r) => r.level === "high" || r.level === "medium").sort((a, b) => RANK[a.level] - RANK[b.level] || b.weight - a.weight);
+
+/** The part of a report that everyone may see. Built field by field, so nothing else can slip in. */
+export function previewOf(report: SeoReport, problems: number): SeoPreview {
+  const sections = reportSections(report);
+  const rows = sections.flatMap((s) => s.rows);
+  return {
+    counts: countLevels(rows),
+    areas: sections.map(({ id, name, score }) => ({ id, name, score })),
+    first: urgentRows(rows).slice(0, problems).map(({ item, name, level }) => ({ id: item.id, name, detail: item.detail, level })),
+  };
+}

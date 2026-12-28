@@ -102,7 +102,7 @@ export const TOOLS = [
     sample: "named in 2 of 5 answers",
     seo: { title: "AI visibility checker: does ChatGPT recommend you?", description: "Ask ChatGPT, Gemini, Claude and Perplexity what buyers ask, and see your score, your place in each answer, your competitors and the sites AI uses." },
     faq: [
-      ["How does it work?", "We write the questions, you run them in your own AI accounts and paste the answers back. We then find your product, your competitors and the sources in them."],
+      ["How does it work?", "We read what you sell from your page and write the questions your buyers would ask. You run them in your own AI accounts and paste the answers back. We then find your product, your competitors and the sources in them."],
       ["How is the score made?", "Each answer gives points for your place: 100 for first, 80 for second, 60 for third, less after that, and 0 when you aren't named. The score is the average of all answers."],
       ["Why don't the questions name my product?", "Because an assistant that has just read a name tends to repeat it. Buyers who don't know you yet won't type it either."],
       ["Why do I get a different result each time?", "AI answers change with the day, the account and the web pages it finds. Use a temporary chat, ask more than one assistant and compare over several weeks."],

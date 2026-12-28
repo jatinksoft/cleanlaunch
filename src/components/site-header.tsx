@@ -50,6 +50,7 @@ export async function SiteHeader() {
           <Link href="/explore">Explore<PendingBar /></Link>
           <Link href="/tools">Free tools<PendingBar /></Link>
           <Link href="/seo">SEO<PendingBar /></Link>
+          <Link href="/ai-report">AI report<PendingBar /></Link>
           <Link href="/directories">Directories<PendingBar /></Link>
           <Link href="/pricing">Pricing<PendingBar /></Link>
         </div>

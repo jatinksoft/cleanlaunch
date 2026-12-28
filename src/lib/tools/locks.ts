@@ -1,4 +1,5 @@
 import type { BattleReport, CheckItem, KitReport, Locked, PackReport, SeoReport, SiteReport, VisibilityReport } from "./checks";
+import { previewOf } from "./seo-report";
 
 /**
  * What a visitor gets who isn't logged in, or hasn't paid for a paid tool. Each function builds a new object from
@@ -23,7 +24,7 @@ export const lockSite = (r: SiteReport, how: LockedFor): SiteReport => ({ url: r
 
 export const lockKit = (r: KitReport, how: LockedFor): KitReport => ({
   url: r.url, checked: r.checked, host: r.host, score: r.score, english: r.english,
-  name: r.name, what: r.what, audience: r.audience, price: r.price, features: r.features,
+  name: r.name, what: r.what, audience: r.audience, offer: r.offer, price: r.price, features: r.features,
   title: "", description: "", faq: [], pages: [], socials: {}, text: "",
   ...lockItems(r.items, how),
 });
@@ -35,9 +36,9 @@ export const lockPack = (r: PackReport, how: LockedFor): PackReport => ({
   locked: { ...how, hidden: r.files.length },
 });
 
-/** The files a site has now are public, so they stay visible. What is wrong with them and the better version don't. */
+/** What the site has now is public, so it stays visible, with its most important problems. The other problems, every fix and the better versions don't. */
 export const lockSeo = (r: SeoReport, how: LockedFor): SeoReport => ({
-  url: r.url, checked: r.checked, host: r.host, score: r.score, facts: r.facts,
+  url: r.url, checked: r.checked, host: r.host, score: r.score, facts: r.facts, ai: r.ai, preview: previewOf(r, FREE_FIXES),
   cards: r.cards.map(({ id, kind, name, hint, where, optional, status, score, passed, total, current, ready }) => ({ id, kind, name, hint, where, optional, status, score, passed, total, current, ready, items: [] })),
   locked: { ...how, hidden: r.cards.filter((c) => c.ready).length },
 });

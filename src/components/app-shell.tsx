@@ -8,7 +8,7 @@ import { CURRENCY } from "@/lib/pricing";
 import { getPricing } from "@/lib/plans";
 import { formatMoney } from "@/lib/format";
 import { Icon } from "@/components/icon";
-import { ShellNav, type ShellLink } from "@/components/shell-nav";
+import { ShellNav, type ShellItem } from "@/components/shell-nav";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { GuestOnly } from "@/components/viewer";
 import { ProductLogo } from "@/components/product-logo";
@@ -49,12 +49,12 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
   const orbiters = [...live, ...best].filter((p, i, a) => a.findIndex((q) => q.id === p.id) === i).slice(0, 5);
   const topCats = [...cats].sort((a, b) => b.count - a.count).filter((c) => c.count > 0).slice(0, 6);
 
-  const explore: ShellLink[] = [
+  const explore: ShellItem[] = [
     { href: "/", label: "All launches", icon: "rocket" },
     { href: "/week", label: "This week", icon: "flame", badge: live.length || undefined },
     { href: "/explore", label: "Explore", icon: "compass" },
     { href: "/tools", label: "Free tools", icon: "wrench", section: true },
-    { href: "/seo", label: "SEO dashboard", icon: "gauge" },
+    { label: "Site reports", icon: "gauge", children: [{ href: "/seo", label: "SEO report" }, { href: "/ai-report", label: "AI report" }] },
     { href: "/directories", label: "Directories", icon: "satellite" },
     { href: "/investors", label: "Investors", icon: "wallet" },
     { href: "/pricing", label: "Pricing", icon: "tag" },
@@ -141,7 +141,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
           <dl className={styles.pulse}>
             <div><dt>Products</dt><dd>{stats.products}</dd></div>
             <div><dt>Members</dt><dd>{stats.members}</dd></div>
-            <div><dt>Upvotes, all time</dt><dd>{stats.upvotes}</dd></div>
+            <div><dt>Upvotes</dt><dd>{stats.upvotes}</dd></div>
           </dl>
         )}
 

@@ -4,10 +4,15 @@ import { env } from "@/lib/env";
  * Pre-launch gate, used by the proxy on every page request, so it must stay cheap:
  * - The flag is one tiny REST read kept in memory per server instance and refreshed in the background
  *   every 20s (admin toggles reach visitors within ~20s). Never read = "off": the site never locks itself.
- * - Admins preview the real site with an HMAC-signed cookie (set from /admin/waitlist). Web Crypto,
- *   so it runs in any runtime.
+ * - Signed-in admins see the real site. Their role is read once (see updateSession), then an HMAC-signed
+ *   cookie answers. Web Crypto, so it runs in any runtime.
  */
 export const PREVIEW_COOKIE = "cl_preview";
+/** Cookie value for an admin who wants to see what visitors see. It ends by itself after an hour. */
+export const PREVIEW_OFF = "off";
+const PREVIEW_DAYS = 30;
+export const previewCookie = (seconds = PREVIEW_DAYS * 86_400) =>
+  ({ httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: seconds }) as const;
 
 /** Paths that stay reachable while the site is in pre-launch mode. */
 const OPEN = [
@@ -66,7 +71,7 @@ async function sign(value: string) {
 }
 
 /** Cookie value for an admin's preview: "<expiry ms>.<mac>". */
-export async function previewToken(days = 30) {
+export async function previewToken(days = PREVIEW_DAYS) {
   const exp = String(Date.now() + days * 86_400_000);
   const mac = await sign(exp);
   return mac ? `${exp}.${mac}` : null;

@@ -22,7 +22,7 @@ export function PrelaunchForm({ prelaunch, launchAt }: { prelaunch: boolean; lau
       </label>
       <label style={{ display: "flex", gap: "var(--space-2)", alignItems: "flex-start" }}>
         <input type="radio" name="prelaunch" value="1" defaultChecked={prelaunch} />
-        <span><strong>Pre-launch mode</strong><br /><small className="muted">Visitors only see the landing page with the countdown and waitlist. Admin, login and email links keep working.</small></span>
+        <span><strong>Pre-launch mode</strong><br /><small className="muted">Visitors only see the landing page with the countdown and waitlist. Admins who are logged in still see the full site, so you can test before launch.</small></span>
       </label>
       <label className="field" style={{ maxWidth: 320 }}>
         <span>Launch date &amp; time (your local time)</span>

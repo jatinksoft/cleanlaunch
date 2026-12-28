@@ -90,9 +90,9 @@ export function SeoFileView({ card, report, edits, stored, onEditFile, extra, bu
   }, []);
 
   async function share() {
-    const url = `${window.location.origin}/seo?${new URLSearchParams({ q: report.checked })}`;
+    const url = `${window.location.origin}${window.location.pathname}?${new URLSearchParams({ q: report.checked })}`;
     try {
-      if (navigator.share) await navigator.share({ title: `SEO check of ${report.host}`, url });
+      if (navigator.share) await navigator.share({ title: `${report.ai ? "AI" : "SEO"} check of ${report.host}`, url });
       else {
         await navigator.clipboard.writeText(url);
         setShared("Link copied. It runs this check for whoever opens it.");

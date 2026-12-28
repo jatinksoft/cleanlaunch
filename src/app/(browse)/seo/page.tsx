@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { DaySky } from "@/components/day-sky";
 import { Icon } from "@/components/icon";
 import { JsonLd } from "@/components/json-ld";
+import { ReportTabs } from "@/components/tools/report-sheet";
 import { SeoBoard } from "@/components/tools/seo-board";
 import board from "@/components/tools/seo-board.module.css";
 import { env } from "@/lib/env";
@@ -21,7 +22,7 @@ export const metadata: Metadata = {
 };
 
 const FAQ = [
-  ["Do I need an account?", "Not for your score. The full report, the better versions of your files and the PDF open when you log in."],
+  ["Do I need an account?", "Not for your score, your score by area and your three most important problems. How to fix them, the better versions of your files and the complete PDF come with the full report."],
   ["Do you change anything on my website?", "No. We only read your public pages and files. You copy or download the better version and publish it yourself."],
   ["How many pages do you check?", "The page you enter in full, and up to 60 pages in all for broken links, repeated titles and missing text. We follow your links first, then your sitemap."],
   ["Will this put me first on Google?", "Nobody can promise that. These files make sure search engines and AI assistants can reach and understand your site. Your content and the sites that link to you matter more."],
@@ -40,7 +41,8 @@ export default function SeoPage() {
           { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: FAQ.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
         ]}
       />
-      <SeoBoard googleSpeed={hasServerEnv("PAGESPEED_API_KEY")}>
+      <ReportTabs now="/seo" />
+      <SeoBoard kind="seo" googleSpeed={hasServerEnv("PAGESPEED_API_KEY")}>
         <DaySky />
         <div className={styles.scene}>
           <div>

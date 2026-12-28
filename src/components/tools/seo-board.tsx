@@ -5,6 +5,7 @@ import { Icon, type IconName } from "@/components/icon";
 import { Bone } from "@/components/skeleton";
 import type { SeoCard, SeoReport } from "@/lib/tools/checks";
 import { SEO_CARDS } from "@/lib/tools/seo-cards";
+import { AI_CARDS, AI_SECTIONS } from "@/lib/tools/seo-report";
 import { loadEdits, saveEdits, type Edits } from "@/lib/tools/seo-edits";
 import { GoogleSpeed } from "./google-speed";
 import { pillStatus, SeoFileView, word } from "./seo-file-view";
@@ -17,12 +18,14 @@ import hero from "@/app/(browse)/tools/tools-page.module.css";
 const ICONS: Record<string, IconName> = { index: "searchResult", pages: "layers", speed: "gauge", content: "textCheck", robots: "robot", sitemap: "globe", llms: "fileSpark", llmsFull: "copy", facts: "info", title: "caseConvert", description: "edit", tags: "linkCard", schema: "code", faq: "message" };
 const GROUPS = [["site", "Your whole site", "search, links and speed"], ["file", "AI visibility files", "at the root of your site"], ["page", "Page optimization", "on the page you enter"]] as const;
 
-/** `children` is the banner's picture and heading, drawn on the server. The address bar sits in the same banner. */
-export function SeoBoard({ googleSpeed, children }: { googleSpeed: boolean; children: React.ReactNode }) {
+type Kind = "seo" | "ai";
+
+/** The SEO report or the AI report: the same page around another check. `children` is the banner's picture and heading, drawn on the server. The address bar sits in the same banner. */
+export function SeoBoard({ kind, googleSpeed = false, children }: { kind: Kind; googleSpeed?: boolean; children: React.ReactNode }) {
   const id = useId();
   // Uncontrolled: React would wipe what someone typed before the page finished loading.
   const input = useRef<HTMLInputElement>(null);
-  const { state, run } = useCheck("seo");
+  const { state, run } = useCheck(kind);
   const loading = state.status === "loading";
   const error = state.status === "error" ? state.error : undefined;
 
@@ -63,7 +66,7 @@ export function SeoBoard({ googleSpeed, children }: { googleSpeed: boolean; chil
           {["40%", "85%", "70%", "78%"].map((w) => <Bone key={w} w={w} h={16} />)}
         </div>
       )}
-      {state.status === "done" ? <Board key={state.report.checked} first={state.report} googleSpeed={googleSpeed} /> : !loading && <Overview />}
+      {state.status === "done" ? <Board key={state.report.checked} kind={kind} first={state.report} googleSpeed={googleSpeed} /> : !loading && (kind === "ai" ? <AiOverview /> : <Overview />)}
     </>
   );
 }
@@ -80,7 +83,16 @@ const Overview = () => GROUPS.map(([kind, title, where]) => (
   </section>
 ));
 
-function Board({ first, googleSpeed }: { first: SeoReport; googleSpeed: boolean }) {
+const AiOverview = () => (
+  <section className={styles.group} aria-labelledby="about-ai">
+    <header><h2 id="about-ai">What we check</h2><p>your page, up to 59 more and your files</p></header>
+    <ul className={styles.list}>
+      {AI_SECTIONS.map((s) => <li key={s.id}><i aria-hidden="true"><Icon name={s.icon} size={20} /></i><div><strong>{s.name}</strong><small>{s.about}</small></div></li>)}
+    </ul>
+  </section>
+);
+
+function Board({ kind, first, googleSpeed }: { kind: Kind; first: SeoReport; googleSpeed: boolean }) {
   // Kept here, so closing the card doesn't throw away a test that took a minute.
   const speed = useCheck("speed");
   const [report, setReport] = useState(first);
@@ -91,7 +103,8 @@ function Board({ first, googleSpeed }: { first: SeoReport; googleSpeed: boolean 
   const [stored, setStored] = useState(true);
   const opener = useRef<HTMLElement | null>(null);
   const open = report.cards.find((c) => c.id === openId);
-  const ready = report.cards.filter((c) => c.ready).length;
+  const shown = kind === "ai" ? report.cards.filter((c) => AI_CARDS.includes(c.id)) : report.cards;
+  const ready = shown.filter((c) => c.ready).length;
   const google = <GoogleSpeed url={report.checked} ready={googleSpeed && !report.locked?.login} check={speed} />;
 
   // Closing a file puts the keyboard back on the button that opened it.
@@ -106,7 +119,7 @@ function Board({ first, googleSpeed }: { first: SeoReport; googleSpeed: boolean 
 
   async function runAgain() {
     setRefresh({ busy: true });
-    const res = await fetchCheck("seo", { q: report.checked });
+    const res = await fetchCheck(kind, { q: report.checked });
     if (res.ok) setReport(res.report);
     setRefresh(res.ok ? { busy: false, note: "Checked just now." } : { busy: false, note: res.error, failed: true });
   }
@@ -127,14 +140,14 @@ function Board({ first, googleSpeed }: { first: SeoReport; googleSpeed: boolean 
         <header><h2 id="seo-files">Your files and better versions</h2><p>open one to edit, copy or download</p></header>
         {ready > 0 && <p className={tools.note}>{ready} better {ready === 1 ? "version is" : "versions are"} ready{report.locked ? (report.locked.login ? ". Log in to open them" : ". Unlock them to copy") : " to copy"}.</p>}
         <dl className={styles.tally}>
-          {(["good", "improve", "missing", "unread"] as const).map((s) => <div key={s} data-status={s}><dt>{s === "unread" ? "Optional or not read" : s === "improve" ? "Can be better" : s}</dt><dd>{report.cards.filter((c) => pillStatus(c) === s).length}</dd></div>)}
+          {(["good", "improve", "missing", "unread"] as const).map((s) => <div key={s} data-status={s}><dt>{s === "unread" ? "Optional or not read" : s === "improve" ? "Can be better" : s}</dt><dd>{shown.filter((c) => pillStatus(c) === s).length}</dd></div>)}
         </dl>
       </section>
-      {GROUPS.map(([kind, title, where]) => (
-        <section key={kind} aria-labelledby={`seo-${kind}`} className={styles.group}>
-          <header><h2 id={`seo-${kind}`}>{title}</h2><p>{where}</p></header>
+      {GROUPS.filter(([group]) => shown.some((c) => c.kind === group)).map(([group, title, where]) => (
+        <section key={group} aria-labelledby={`seo-${group}`} className={styles.group}>
+          <header><h2 id={`seo-${group}`}>{title}</h2><p>{where}</p></header>
           <ul className={styles.cards}>
-            {report.cards.filter((c) => c.kind === kind).map((c) => <Card key={c.id} card={c} edited={c.id in edits && !!(c.made || c.questions)} onOpen={() => openCard(c.id)} />)}
+            {shown.filter((c) => c.kind === group).map((c) => <Card key={c.id} card={c} edited={c.id in edits && !!(c.made || c.questions)} onOpen={() => openCard(c.id)} />)}
           </ul>
         </section>
       ))}

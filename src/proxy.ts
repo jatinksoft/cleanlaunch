@@ -2,26 +2,29 @@ import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/proxy";
 import { currentWeek, isValidWeek } from "@/lib/weeks";
 import { utmOnly } from "@/lib/signup-source";
-import { PREVIEW_COOKIE, hasValidPreview, isOpenDuringPrelaunch, isPrelaunch } from "@/lib/prelaunch-gate";
+import { PREVIEW_COOKIE, PREVIEW_OFF, hasValidPreview, isOpenDuringPrelaunch, isPrelaunch } from "@/lib/prelaunch-gate";
 
 export async function proxy(request: NextRequest) {
   const moved = legacyRedirect(request);
   if (moved) return NextResponse.redirect(moved, 308);
   const gate = await prelaunchGate(request);
-  if (gate) return gate;
-  return updateSession(request);
+  // Closed for visitors: a signed-in admin still gets in, unless they chose to look as a visitor.
+  if (gate && (isLanding(request) || request.cookies.get(PREVIEW_COOKIE)?.value === PREVIEW_OFF)) return gate;
+  return updateSession(request, gate);
 }
 
+const isLanding = ({ nextUrl: { pathname } }: NextRequest) => pathname === "/launch" || pathname.startsWith("/launch/");
+
 /**
- * Pre-launch mode (admin switch): visitors only see /launch; admins with a signed preview cookie
- * see everything. When the mode is off, /launch sends people to the real site (admins can still preview it).
+ * Pre-launch mode (admin switch): visitors only see /launch; admins see everything.
+ * When the mode is off, /launch sends people to the real site (admins can still preview it).
  */
 async function prelaunchGate(request: NextRequest): Promise<NextResponse | null> {
   const { pathname, search } = request.nextUrl;
-  const isLanding = pathname === "/launch" || pathname.startsWith("/launch/");
-  if (!isLanding && isOpenDuringPrelaunch(pathname)) return null;
+  const landing = isLanding(request);
+  if (!landing && isOpenDuringPrelaunch(pathname)) return null;
   const on = await isPrelaunch();
-  if (on === isLanding) return null; // on + landing, or off + any normal page
+  if (on === landing) return null; // on + landing, or off + any normal page
   if (await hasValidPreview(request.cookies.get(PREVIEW_COOKIE)?.value)) return null;
   const url = request.nextUrl.clone();
   url.pathname = on ? "/launch" : "/";

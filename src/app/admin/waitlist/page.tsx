@@ -3,7 +3,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { requireAdmin } from "@/lib/admin";
 import { createClient } from "@/lib/supabase/server";
-import { PREVIEW_COOKIE, hasValidPreview } from "@/lib/prelaunch-gate";
+import { PREVIEW_COOKIE, PREVIEW_OFF } from "@/lib/prelaunch-gate";
 import { timeAgo } from "@/lib/format";
 import { Icon } from "@/components/icon";
 import { togglePreview } from "./actions";
@@ -35,7 +35,7 @@ export default async function AdminWaitlistPage() {
   const missing = recent.error?.code === "42P01" || recent.error?.code === "PGRST205";
   const prelaunch = Boolean(settings.data?.prelaunch);
   const launchAt = (settings.data?.launch_at as string | null) ?? null;
-  const previewing = await hasValidPreview(jar.get(PREVIEW_COOKIE)?.value);
+  const asVisitor = jar.get(PREVIEW_COOKIE)?.value === PREVIEW_OFF;
   const rows = (recent.data ?? []) as Row[];
   const leaders = (top.data ?? []) as { email: string; referrals: number }[];
 
@@ -70,11 +70,11 @@ export default async function AdminWaitlistPage() {
         </header>
         <PrelaunchForm key={`${prelaunch}:${launchAt}`} prelaunch={prelaunch} launchAt={launchAt} />
         <form action={togglePreview} style={{ display: "flex", gap: "var(--space-3)", alignItems: "center", flexWrap: "wrap", marginTop: "var(--space-4)", paddingTop: "var(--space-4)", borderTop: "1px solid var(--border)" }}>
-          <input type="hidden" name="on" value={previewing ? "0" : "1"} />
+          <input type="hidden" name="on" value={asVisitor ? "1" : "0"} />
           <span className="muted" style={{ flex: 1, minWidth: 220 }}>
-            {previewing ? "This browser sees the full site even in pre-launch mode." : "This browser sees what visitors see."}
+            {asVisitor ? "This browser sees what visitors see, for up to an hour." : "You see the full site even in pre-launch mode, on any device where you are logged in as an admin."}
           </span>
-          <button className="btn btn-ghost btn-sm">{previewing ? "See it as a visitor" : "Preview full site in this browser"}</button>
+          <button className="btn btn-ghost btn-sm">{asVisitor ? "Back to the full site" : "See it as a visitor"}</button>
         </form>
       </section>
 

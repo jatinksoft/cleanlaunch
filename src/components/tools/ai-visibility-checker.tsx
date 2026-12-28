@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { Icon } from "@/components/icon";
 import type { KitReport, VisibilityReport } from "@/lib/tools/checks";
-import { addRun, buildVisibilityPrompt, buyerQuestions, ENGINES, loadSaved, MAX_ANSWER, MAX_QUESTIONS, save, toRequest, type Engine, type Saved } from "@/lib/tools/visibility";
+import { addRun, buildVisibilityPrompt, ENGINES, loadSaved, MAX_ANSWER, MAX_QUESTIONS, save, toRequest, type Engine, type Saved } from "@/lib/tools/visibility";
+import { buyerQuestions } from "@/lib/tools/offer";
 import { CheckTool } from "./check-tool";
 import { AddRow, Row, useRows } from "./rows";
 import { TextField } from "./text-field";
@@ -42,9 +44,17 @@ async function count(report: KitReport, saved: Saved): Promise<Counted> {
   }
 }
 
+/** Ready at once when the page says what it sells. Questions nobody chose or answered are never reused: an older reading may have been wrong. */
+function start({ host, offer }: KitReport): Saved | null {
+  const saved = loadSaved(host);
+  if (saved && (!offer || saved.own || Object.keys(saved.runs).length)) return saved;
+  return offer ? { questions: buyerQuestions(offer), runs: {} } : null;
+}
+
 function Visibility({ report }: { report: KitReport }) {
   // Only rendered after a check has run in the browser, so localStorage is there.
-  const [saved, setSaved] = useState<Saved | null>(() => loadSaved(report.host));
+  const [saved, setSaved] = useState<Saved | null>(() => start(report));
+  const [draft, setDraft] = useState<string[]>([]); // what they had when they chose to change it
   const [stored, setStored] = useState(true);
   const [counted, setCounted] = useState<Counted | null>(null);
   const update = (next: Saved | null) => {
@@ -88,30 +98,36 @@ function Visibility({ report }: { report: KitReport }) {
     return read;
   }
 
-  if (!saved) return <Questions report={report} onReady={(questions) => update({ questions, runs: {} })} />;
+  if (!saved) return <Questions report={report} draft={draft} onReady={(questions) => update({ questions, own: true, runs: {} })} />;
   return (
     <>
       {counted?.ok && <VisibilityReportView page={report} questions={saved.questions} result={counted.report} />}
       <Ask
         saved={saved}
+        sells={saved.own ? undefined : report.offer?.category}
         onAnswer={add}
         onReset={() => {
           if (Object.keys(saved.runs).length && !window.confirm("Change the questions? This deletes the answers saved for this website.")) return;
           setCounted(null);
+          setDraft(saved.questions);
           update(null);
         }}
       />
       {!stored && <p className="notice" role="note">Your browser doesn&apos;t let us save this, so it is gone when you close the page.</p>}
       {counted?.ok === false && <p className="notice" role="alert">{counted.error}</p>}
+      {!Object.keys(saved.runs).length && <p className={styles.note}>No time to ask now? The <Link href={`/ai-report?q=${encodeURIComponent(report.checked)}`} className={styles.textLink}>AI report</Link> checks your website by itself.</p>}
     </>
   );
 }
 
-function Questions({ report, onReady }: { report: KitReport; onReady: (questions: string[]) => void }) {
-  const [category, setCategory] = useState("");
-  const [audience, setAudience] = useState("");
-  const [made, setMade] = useState(false);
-  const rows = useRows({ q: "" }, 1, MAX_QUESTIONS);
+function Questions({ report, draft, onReady }: { report: KitReport; draft: string[]; onReady: (questions: string[]) => void }) {
+  // Without a clear offer we ask: questions about the wrong product would make the report wrong.
+  const { offer } = report;
+  const [category, setCategory] = useState(offer?.category ?? "");
+  const [audience, setAudience] = useState(offer?.audience ?? "");
+  const [place, setPlace] = useState(offer?.place ?? "");
+  const [made, setMade] = useState(draft.length > 0);
+  const rows = useRows({ q: "" }, draft.length ? draft.map((q) => ({ q })) : 1, MAX_QUESTIONS);
   const questions = rows.values.map((r) => r.q.trim().slice(0, 300)).filter(Boolean);
   const name = report.name.trim().toLowerCase();
   const leaks = name.length > 2 && questions.some((q) => ` ${q.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")} `.includes(` ${name} `));
@@ -119,21 +135,25 @@ function Questions({ report, onReady }: { report: KitReport; onReady: (questions
   return (
     <section className={`panel ${styles.form}`} aria-label="Questions to ask">
       <div className="ugc">
-        <h2 className={styles.kitTitle}>1. What would a buyer ask?</h2>
-        <p className={styles.note}>{report.what ? `Your page says: “${report.what}” Say the same in the few words a buyer would type.` : "Describe your product in the few words a buyer would type."}</p>
+        <h2 className={styles.kitTitle}>{made ? "Your questions" : "What do you sell?"}</h2>
+        <p className={styles.note}>
+          {offer ? "Change what you sell and make the questions again, or edit them one by one below."
+            : report.what ? `Your page says: “${report.what}” Say the same in the few words a buyer would type.` : "Describe what you sell in the few words a buyer would type."}
+        </p>
       </div>
       <form
         className={styles.form}
         onSubmit={(e) => {
           e.preventDefault();
           if (!category.trim()) return;
-          rows.replace(buyerQuestions(category.slice(0, 100), audience.slice(0, 100)).map((q) => ({ q })));
+          rows.replace(buyerQuestions({ category: category.slice(0, 100), audience: audience.slice(0, 100), place: place.slice(0, 100) }).map((q) => ({ q })));
           setMade(true);
         }}
       >
+        <TextField label="What you sell, without your name" value={category} onChange={setCategory} placeholder="invoice app, dental clinic, running shoes" />
         <div className={styles.two}>
-          <TextField label="Type of product, without your name" value={category} onChange={setCategory} placeholder="invoice app" />
           <TextField label="Who it is for (optional)" value={audience} onChange={setAudience} placeholder="freelancers" />
+          <TextField label="City or country (optional)" value={place} onChange={setPlace} placeholder="Pune" />
         </div>
         <button type="submit" className={`btn ${made ? "btn-ghost" : "btn-primary"} ${styles.addRow}`} disabled={!category.trim()}>{made ? "Make them again" : "Make my questions"}</button>
       </form>
@@ -153,7 +173,7 @@ function Questions({ report, onReady }: { report: KitReport; onReady: (questions
   );
 }
 
-function Ask({ saved, onAnswer, onReset }: { saved: Saved; onAnswer: (engine: Engine, raw: string) => Promise<number | string>; onReset: () => void }) {
+function Ask({ saved, sells, onAnswer, onReset }: { saved: Saved; sells?: string; onAnswer: (engine: Engine, raw: string) => Promise<number | string>; onReset: () => void }) {
   const id = useId();
   const [engine, setEngine] = useState<Engine>("ChatGPT");
   const [pasted, setPasted] = useState("");
@@ -175,11 +195,11 @@ function Ask({ saved, onAnswer, onReset }: { saved: Saved; onAnswer: (engine: En
 
   return (
     <section className={`panel ${styles.ownAi}`} aria-label="Ask the assistants">
-      <div>
-        <h2 className={styles.kitTitle}>2. Ask the assistants</h2>
-        <p className={styles.note}>Free: it runs in your own account. Use a new or temporary chat with memory off, or the assistant may favour what it knows about you.</p>
+      <div className="ugc">
+        <h2 className={styles.kitTitle}>Does AI name you when buyers ask?</h2>
+        <p className={styles.note}>{sells ? <>Your page sells <strong>{sells}</strong>. These are questions such buyers ask AI.</> : "These are questions your buyers ask AI."} Send them to an assistant and paste its answer here. You then see if it names you, who it names instead, and what to do about it.</p>
       </div>
-      <details className={styles.asked}>
+      <details className={styles.asked} open={!Object.keys(saved.runs).length}>
         <summary>{total} {total === 1 ? "question" : "questions"}</summary>
         <ol className="ugc">{saved.questions.map((q, i) => <li key={i}>{q}</li>)}</ol>
         <button type="button" className="btn btn-ghost btn-sm" onClick={onReset} disabled={busy}>Change the questions</button>
@@ -192,9 +212,9 @@ function Ask({ saved, onAnswer, onReset }: { saved: Saved; onAnswer: (engine: En
         ))}
       </div>
       <ol>
-        <li><span>Copy the questions.</span><CopyButton text={prompt} label="Copy" /></li>
+        <li><span>Copy the questions. It is free: you ask in your own account.</span><CopyButton text={prompt} label="Copy" /></li>
         <li>
-          <span>{engine === "Gemini" ? "Paste them into a new chat." : "Send them. They are already filled in; if not, paste them."}</span>
+          <span>{engine === "Gemini" ? "Paste them into a new chat, so it doesn\u2019t use what it knows about you." : "Send them in the new chat. They are already filled in; if not, paste them."}</span>
           <a href={OPEN[engine](prompt)} target="_blank" rel="noopener noreferrer nofollow" className="btn btn-ghost btn-sm">Open {engine}</a>
         </li>
         <li><label htmlFor={id}>Paste the whole answer from {engine} here.</label></li>

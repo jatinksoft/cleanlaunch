@@ -44,10 +44,10 @@ async function lockFor(paid: boolean, price: number, host: string): Promise<Lock
   return user && (await ownsKit(user.id, host)) ? undefined : { price };
 }
 
-/** Pass a finished report through the lock of its tool. `host` must come from what we loaded, never from the visitor. */
-export async function gate<R>(tool: PaidTool, host: string, report: R, lock: (report: R, how: LockedFor) => R): Promise<R> {
+/** Pass a finished report through the lock of its tool, or of several: then each of them must be open. `host` must come from what we loaded, never from the visitor. */
+export async function gate<R>(tool: PaidTool | PaidTool[], host: string, report: R, lock: (report: R, how: LockedFor) => R): Promise<R> {
   const offer = await getKitOffer();
-  const how = await lockFor(isLocked(offer.tools, tool), offer.price, host);
+  const how = await lockFor([tool].flat().some((t) => isLocked(offer.tools, t)), offer.price, host);
   return how ? lock(report, how) : report;
 }
 

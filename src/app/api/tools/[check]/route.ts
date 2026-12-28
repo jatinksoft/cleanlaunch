@@ -24,6 +24,11 @@ async function run(check: Check, input: string, rival: string): Promise<{ report
       const report = await CHECKS.seo(input);
       return { report: await gate("seo-growth-kit", report.host, report, lockSeo), shared: false };
     }
+    case "ai": {
+      // It holds fixes from both kits, so neither lock may be open to the other's.
+      const report = await CHECKS.ai(input);
+      return { report: await gate(["seo-growth-kit", "ai-seo-kit"], report.host, report, lockSeo), shared: false };
+    }
     case "kit": {
       const report = await CHECKS.kit(input);
       return { report: await gate("ai-seo-kit", report.host, report, lockKit), shared: false };
@@ -38,7 +43,7 @@ async function run(check: Check, input: string, rival: string): Promise<{ report
 }
 
 /**
- * GET /api/tools/<battle|seo|pack|aifiles|sitemap|kit|site|preview|redirects|email>?q=example.com (battle: &rival=other.com) → report.
+ * GET /api/tools/<battle|seo|ai|pack|aifiles|sitemap|kit|site|preview|redirects|email>?q=example.com (battle: &rival=other.com) → report.
  * The CDN keeps an answer that is the same for everyone for a minute, so a popular or repeated check never
  * reaches the function; short enough that a fix shows up on the next try.
  */
@@ -55,8 +60,8 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/t
   if (check === "battle" && (!rival.trim() || rival.length > 500)) return fail(400, "Enter a website address, like example.com.", "rival");
 
   const ip = clientIp(request.headers);
-  // The growth kit and the SEO dashboard run four checks at once and the battle two, so they have their own, lower limits.
-  const own = { pack: 5, seo: 5, battle: 10 }[check];
+  // The growth kit, the SEO report and the AI report run four checks at once and the battle two, so they have their own, lower limits.
+  const own = { pack: 5, seo: 5, ai: 5, battle: 10 }[check];
   if (!(own ? allowRequest(`${check}:${ip}`, own, 60_000) : allowRequest(`tools:${ip}`, 20, 60_000))) return fail(429, "That's a lot of checks. Please wait a minute and try again.");
 
   try {

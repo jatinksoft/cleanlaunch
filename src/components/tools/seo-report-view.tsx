@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { Icon } from "@/components/icon";
-import type { CheckList, SeoCard, SeoReport } from "@/lib/tools/checks";
-import { countLevels, reportSections, type Level, type ReportRow, type ReportSection } from "@/lib/tools/seo-report";
+import type { AiFacts, CheckList, Level, SeoCard, SeoPreview, SeoReport } from "@/lib/tools/checks";
+import { CLOSED, countLevels, reportSections, urgentRows, type ReportRow, type ReportSection } from "@/lib/tools/seo-report";
 import { LockedPanel } from "./locked-panel";
+import { ReportSheet } from "./report-sheet";
 import { Ring } from "./seo-file-view";
 import { usePrint } from "./use-print";
 import tools from "./tools.module.css";
@@ -30,43 +32,41 @@ type Props = {
 
 /** The full report: result, what to fix first, then every check by topic. Prints as a document of its own. */
 export function SeoReportView({ report, busy, note, onRefresh, onOpen, speed }: Props) {
-  const { root, print } = usePrint(`SEO report ${report.host}`);
-  const { facts, locked } = report;
+  const { ai } = report;
+  const name = ai ? "AI report" : "SEO report";
+  const { root, print } = usePrint(`${name} ${report.host}`);
+  const { facts, locked, preview } = report;
   const sections = reportSections(report);
   const rows = sections.flatMap((s) => s.rows);
-  const counts = countLevels(rows);
-  const problems = rows.length - counts.pass;
-  const sum = (key: "passed" | "total") => report.cards.reduce((n, c) => n + c[key], 0);
-  const [passed, total] = locked ? [sum("passed"), sum("total")] : [counts.pass, rows.length];
-  const rank = LEVELS.map((l) => l.id);
-  const urgent = rows.filter((r) => r.level === "high" || r.level === "medium").sort((a, b) => rank.indexOf(a.level) - rank.indexOf(b.level) || b.weight - a.weight).slice(0, 6);
+  const counts = preview?.counts ?? countLevels(rows);
+  const problems = counts.high + counts.medium + counts.low;
+  const total = problems + counts.pass;
+  const urgent = urgentRows(rows).slice(0, 6);
 
   return (
-    <div ref={root} className={styles.report} data-report>
+    <ReportSheet root={root} title={name} host={report.host}>
       <section className={styles.top} aria-label="Result">
         <Ring score={report.score} />
         <div className="ugc">
-          <p className={styles.host}>SEO report for {report.host}</p>
-          <h2>{passed} of {total} checks passed</h2>
+          <p className={styles.host}>{name} for {report.host}</p>
+          <h2>{counts.pass} of {total} checks passed</h2>
           {facts?.title && <p className={styles.pageTitle}>{facts.title}</p>}
           <p className={tools.note}>{report.url}</p>
           {facts && <p className={tools.note}>Checked on {new Date(facts.at).toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short" })}</p>}
           {note}
         </div>
         <div className={styles.buttons}>
-          {!locked && <button type="button" className="btn btn-primary btn-sm" onClick={print}><Icon name="download" size={14} />Download PDF</button>}
+          <button type="button" className="btn btn-primary btn-sm" onClick={print}><Icon name="download" size={14} />{locked ? "PDF preview" : "Download PDF"}</button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onRefresh} disabled={busy}><Icon name="undo" size={14} />{busy ? "Checking…" : "Refresh"}</button>
         </div>
-        {!locked && (
-          <ul className={styles.levels}>
-            {LEVELS.map((l) => (
-              <li key={l.id} data-level={l.id}>
-                <span>{l.name}</span><b>{counts[l.id]}</b>
-                <i aria-hidden="true"><i style={{ width: `${(counts[l.id] / rows.length) * 100}%` }} /></i>
-              </li>
-            ))}
-          </ul>
-        )}
+        <ul className={styles.levels}>
+          {LEVELS.map((l) => (
+            <li key={l.id} data-level={l.id}>
+              <span>{l.name}</span><b>{counts[l.id]}</b>
+              <i aria-hidden="true"><i style={{ width: `${total ? (counts[l.id] / total) * 100 : 0}%` }} /></i>
+            </li>
+          ))}
+        </ul>
         {facts && (
           <dl className={styles.facts}>
             <div><dt>Server response</dt><dd>{facts.ms < 1000 ? `${facts.ms} ms` : `${(facts.ms / 1000).toFixed(1)} s`}</dd></div>
@@ -75,11 +75,16 @@ export function SeoReportView({ report, busy, note, onRefresh, onOpen, speed }: 
             <div><dt>Secure (HTTPS)</dt><dd>{facts.secure ? "Yes" : "No"}</dd></div>
           </dl>
         )}
-        <p className={`${tools.note} ${styles.about}`}>The score measures your setup, not your place in Google.</p>
+        <p className={`${tools.note} ${styles.about}`}>{ai ? "The score measures your website, not how often AI names you." : "The score measures your setup, not your place in Google."}</p>
       </section>
 
+      {ai && <AiStart ai={ai} />}
+
       {locked ? (
-        <LockedPanel locked={locked} site={report.checked} title="Your full report is ready" includes={["Every problem, sorted by importance, with how to fix it", "All your headings, links, images and pages in lists", "The better versions of your files, and a PDF to share"]} />
+        <>
+          {preview && <Preview preview={preview} problems={problems} />}
+          <LockedPanel locked={locked} site={report.checked} title="Your full report is ready" includes={["Every problem, sorted by importance, with how to fix it", ai ? "Which buyer questions your page leaves open" : "All your headings, links, images and pages in lists", "The better versions of your files, and the complete PDF"]} />
+        </>
       ) : (
         <>
           <nav className={styles.nav} aria-label="Parts of the report">
@@ -107,14 +112,78 @@ export function SeoReportView({ report, busy, note, onRefresh, onOpen, speed }: 
             </section>
           )}
           {sections.map((s) => <Section key={s.id} section={s} report={report} onOpen={onOpen}>{s.id === "speed" && speed}</Section>)}
-          <p className={styles.printOnly}>Made with the Launchevo SEO dashboard: www.launchevo.com/seo</p>
         </>
       )}
-    </div>
+      {ai && <AskThem questions={ai.questions} site={report.checked} />}
+    </ReportSheet>
   );
 }
 
-const Mark = ({ level }: { level: Level }) => <Icon name={LEVEL[level].mark} size={20} label={LEVEL[level].name} />;
+const ACCESS = { open: ["good", "May read you"], part: ["improve", "Partly blocked"], blocked: ["missing", "Blocked"], unknown: ["unread", "Not known"] } as const;
+
+/** The AI report opens with what people came for: who may read the site, and what it tells them. */
+const AiStart = ({ ai }: { ai: AiFacts }) => (
+  <>
+    <section className={styles.part} aria-labelledby="ai-assistants">
+      <header><h2 id="ai-assistants">Which assistants may read you</h2><p>by your robots.txt and page rules</p></header>
+      <ul className={styles.files} data-wide>
+        {ai.assistants.map((a) => <li key={a.name} data-status={ACCESS[a.status][0]}><strong>{a.name}</strong><span>{ACCESS[a.status][1]}</span><small>{a.detail}</small></li>)}
+      </ul>
+      {ai.closed && <p className="notice" role="note">{ai.closed} Fix this first: until then the score stops at {CLOSED}.</p>}
+    </section>
+    <section className={styles.part} aria-labelledby="ai-known">
+      <header><h2 id="ai-known">What AI can learn about you</h2><p>in your site&apos;s own words</p></header>
+      <dl className={styles.known}>
+        {ai.known.map((k) => <div key={k.label} data-open={!k.value || undefined}><dt>{k.label}</dt><dd className="ugc">{k.value ?? "We found no clear answer. AI may guess, or name someone else."}</dd></div>)}
+      </dl>
+    </section>
+  </>
+);
+
+const AskThem = ({ questions, site }: { questions: string[]; site: string }) => (
+  <section className={styles.part} aria-labelledby="ai-ask">
+    <header><h2 id="ai-ask">Does AI name you?</h2><p>what your buyers may ask</p></header>
+    {questions.length > 0 && <ol className={styles.asks}>{questions.map((q) => <li key={q}><div className="ugc"><h3>{q}</h3></div></li>)}</ol>}
+    <p className={tools.note}>This report is about your website. To see your place in real answers, run {questions.length ? "these questions" : "your buyers' questions"} in your own ChatGPT, Gemini, Claude or Perplexity. We count who they name.</p>
+    <div className={styles.extra}><Link href={`/tools/ai-visibility-checker?q=${encodeURIComponent(site)}`} className="btn btn-ghost btn-sm">Test real AI answers<Icon name="arrowRight" size={14} /></Link></div>
+  </section>
+);
+
+export const Mark = ({ level }: { level: Level }) => <Icon name={LEVEL[level].mark} size={20} label={LEVEL[level].name} />;
+
+/** The open part of a locked report. The bars stand for text the server didn't send. */
+function Preview({ preview, problems }: { preview: SeoPreview; problems: number }) {
+  return (
+    <>
+      <section className={styles.part} aria-labelledby="report-areas">
+        <header><h2 id="report-areas">Score by area</h2><p>{problems ? `${problems} things to look at` : "nothing to fix"}</p></header>
+        <ul className={styles.areas}>
+          {preview.areas.map((a) => <li key={a.id}><div><span>{a.name}</span><i aria-hidden="true"><i style={{ width: `${a.score}%` }} /></i><b>{a.score}%</b></div></li>)}
+        </ul>
+      </section>
+      {preview.first.length > 0 && (
+        <section className={styles.part} aria-labelledby="seo-first">
+          <header><h2 id="seo-first">Fix these first</h2><p>{preview.first.length} of {problems}</p></header>
+          <ul className={styles.rows}>
+            {preview.first.map((r) => (
+              <li key={r.id} data-level={r.level}>
+                <Mark level={r.level} />
+                <h3>{r.name}</h3>
+                <div className={`ugc ${styles.result}`}>
+                  <p>{r.detail}</p>
+                  <div className={styles.fix}><p><strong>How to fix it: </strong><span className="sr-only">in the full report</span></p><Bars widths={["92%", "64%"]} /></div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}
+
+/** Blurred placeholder lines. There is no text under them. */
+export const Bars = ({ widths }: { widths: string[] }) => <span className={styles.bars} aria-hidden="true">{widths.map((width, i) => <i key={i} style={{ width }} />)}</span>;
 
 function Section({ section: s, report, onOpen, children }: { section: ReportSection; report: SeoReport; onOpen: (card: string) => void; children: React.ReactNode }) {
   return (

@@ -45,6 +45,7 @@ async function buildLlmsTxt() {
 
 ## Free tools
 - [SEO dashboard](${site}/seo): enter a website to see its robots.txt, sitemap, llms.txt, tags and schema next to an improved version
+- [AI report](${site}/ai-report): enter a website to see which AI assistants may read it, what they can learn from it and what to fix
 ${TOOLS.map((t) => `- [${t.name}](${site}/tools/${t.slug}): ${t.summary}`).join("\n")}
 
 ## Top products

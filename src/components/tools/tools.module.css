@@ -240,7 +240,15 @@ button.chip[aria-pressed="true"] { background: var(--text); color: var(--bg); bo
 .lockedCard ul { display: grid; gap: var(--space-2); padding: 0; list-style: none; font-size: var(--text-sm); text-align: left; }
 .lockedCard li { display: flex; gap: var(--space-2); }
 .lockedCard li svg { flex-shrink: 0; margin-top: 2px; color: var(--success); }
+.lockedPrint { display: none; }
+/* The PDF of a locked report keeps the blur and says where to open the rest. */
+@media print {
+  .locked { break-inside: avoid; }
+  .lockedPrint { display: block; font-weight: 700; }
+  .lockedCard > :is(a, button), .lockedCard > .note { display: none; }
+}
 .lockedLogin { padding: var(--space-1) var(--space-2); border: 0; background: none; color: var(--text-muted); font-size: var(--text-sm); text-decoration: underline; cursor: pointer; }
 
 /* Half as wide next to its result. */
 @container (max-width: 960px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+

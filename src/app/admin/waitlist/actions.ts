@@ -6,7 +6,7 @@ import { requireAdmin } from "@/lib/admin";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { TAGS } from "@/lib/cache-tags";
-import { PREVIEW_COOKIE, previewToken } from "@/lib/prelaunch-gate";
+import { PREVIEW_COOKIE, PREVIEW_OFF, previewCookie, previewToken } from "@/lib/prelaunch-gate";
 import { sendMail } from "@/lib/mailer";
 import { unsubscribeUrl } from "@/lib/email";
 
@@ -46,12 +46,12 @@ export async function savePrelaunch(_prev: WaitlistAdminState, formData: FormDat
 
 async function setPreview(on: boolean) {
   const jar = await cookies();
-  if (!on) return jar.delete(PREVIEW_COOKIE);
-  const token = await previewToken(30);
-  if (token) jar.set(PREVIEW_COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 30 * 86_400 });
+  if (!on) return void jar.set(PREVIEW_COOKIE, PREVIEW_OFF, previewCookie(3600));
+  const token = await previewToken();
+  if (token) jar.set(PREVIEW_COOKIE, token, previewCookie());
 }
 
-/** Let this browser see the full site while pre-launch is on (or stop, to check what visitors see). */
+/** Admins see the full site while pre-launch is on. This shows them the visitor view for an hour, or ends it. */
 export async function togglePreview(formData: FormData) {
   await requireAdmin("/admin/waitlist");
   await setPreview(formData.get("on") === "1");

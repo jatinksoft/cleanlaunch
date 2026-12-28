@@ -4,6 +4,7 @@ import { decodeEntities, metaMap, readBlocks, scanHtml, type Attrs, type PageTex
 import { MAX_PAGE_BYTES, safeFetch, type Hop, type SafeResponse } from "@/lib/safe-fetch";
 import { fetchImageDataUrl, siteInfoFromHtml } from "@/lib/site-info";
 import { scoreOf, toDomain, toWebUrl, type AiFilesReport, type BattleReport, type CheckItem, type CheckName, type CheckStatus, type EmailReport, type KitReport, type PackReport, type PreviewReport, type RedirectReport, type Reports, type SeoReport, type SiteReport, type SitemapReport } from "./checks";
+import { aiFacts, trustCard } from "./ai-report";
 import { aiFileItems, buildLlmsFull, llmsLinks, noSitemap, RETRY, sitemapLines, UNREAD } from "./ai-files";
 import { compareKits } from "./battle";
 import { analyseKit, bareHost, faqFromJsonLd, findFaq, keyPages, mentionsPrice, sameSite } from "./kit";
@@ -11,6 +12,7 @@ import { imageSize } from "./image-size";
 import { isNoindex } from "./robots";
 import { openPoints, packFiles, packScore } from "./pack";
 import { seoBoard } from "./seo-board";
+import { aiScore } from "./seo-report";
 import { contentItems, descriptionItems, indexItems, outline, pageItems, robotsItems, schemaHas, schemaItems, sitemapItems, speedFacts, speedItems, tagItems, titleItems, type Crawl, type PageAudit, type Probe } from "./seo-audit";
 import { detailItems, detailLists, loadedPictures, oldPictures } from "./seo-details";
 import { LEGAL, schemaPages, schemaPagesItem } from "./seo-schema-pages";
@@ -657,7 +659,22 @@ function wwwTwin(host: string) {
 }
 
 /** The checks of the growth kit, plus the files as they are now. Everything loads once: see shared(). */
-async function checkSeo(input: string): Promise<SeoReport> {
+const checkSeo = async (input: string): Promise<SeoReport> => (await readSite(input)).report;
+
+/** The AI report: the same reading of the site, sorted and scored for assistants. */
+async function checkAi(input: string): Promise<SeoReport> {
+  const { report, kit, robots, meta, res } = await readSite(input);
+  const rules = (...names: string[]) => [...names.map((n) => meta.get(n)), res.headers["x-robots-tag"]].filter(Boolean).join(",").toLowerCase();
+  const [google, bing] = [rules("robots", "googlebot"), rules("robots", "bingbot")];
+  const html = res.body.toString("utf8");
+  const paths = readBlocks(html).links.flatMap(({ href }) => { const u = resolveUrl(href, res.url); return u && sameSite(u.hostname, res.url.hostname) ? [u.origin + u.pathname] : []; });
+  const seen = { kit, robots, html, paths, path: res.url.pathname + res.url.search, noindex: { google: isNoindex(google), bing: isNoindex(bing) }, noSnippet: /\bnosnippet\b|max-snippet:\s*0\b/.test(google), whole: isWhole(res) };
+  const cards = [...report.cards.filter((c) => c.id !== "tags"), trustCard(seen)];
+  const ai = aiFacts(seen);
+  return { ...report, cards, score: aiScore(cards, !!ai.closed), ai };
+}
+
+async function readSite(input: string) {
   const files = loadPage(input).then(async ({ res: { url } }) => {
     const [robots, llms, llmsFull, facts, root] = await Promise.all(["/robots.txt", "/llms.txt", "/llms-full.txt", "/facts.json", "/sitemap.xml"].map((path) => rootFile(path, url)));
     return { robots, llms, llmsFull, facts, sitemap: await findSitemap(robots, root, url) };
@@ -722,7 +739,7 @@ async function checkSeo(input: string): Promise<SeoReport> {
     head: [canonical && `canonical: ${canonical}`, ...shown.map(([key, value]) => `${key}: ${value}`)].filter(Boolean).join("\n").slice(0, 8000),
     schema: page.jsonLd.map(prettyJson).join("\n\n"),
   });
-  return {
+  const report: SeoReport = {
     ...board,
     cards: board.cards.map((c) => ({ ...c, items: c.items.map((i) => (lists[i.id]?.length ? { ...i, lists: lists[i.id] } : i)) })),
     facts: {
@@ -731,6 +748,7 @@ async function checkSeo(input: string): Promise<SeoReport> {
       sitemapPages: typeof xml === "string" && xml.length < 500_000 && !/<sitemapindex\b/i.test(xml) ? (xml.match(/<loc\b/gi) ?? []).length : undefined,
     },
   };
+  return { report, kit: parts.kit, robots: found.robots, meta, res };
 }
 
 function prettyJson(text: string): string {
@@ -888,6 +906,7 @@ async function checkEmail(input: string): Promise<EmailReport> {
 
 export const CHECKS: { [K in Exclude<CheckName, "battle" | "speed">]: (input: string) => Promise<Reports[K]> } = {
   pack: checkPack,
+  ai: checkAi,
   seo: checkSeo,
   aifiles: checkAiFiles,
   sitemap: checkSitemap,

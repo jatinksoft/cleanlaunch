@@ -9,20 +9,6 @@ export type Engine = (typeof ENGINES)[number];
 export const MAX_QUESTIONS = 8;
 export const MAX_ANSWER = 30_000;
 
-/** What a buyer would ask who has never heard of the product. */
-export function buyerQuestions(category: string, audience: string): string[] {
-  const what = category.trim().replace(/\s+/g, " ").replace(/[?.!]+$/, "");
-  const who = audience.trim().replace(/\s+/g, " ").replace(/^for\s+/i, "").replace(/[?.!]+$/, "");
-  const forWho = who ? ` for ${who}` : "";
-  return [
-    `What is the best ${what}${forWho}?`,
-    `Which ${what} is the easiest to start with${forWho}?`,
-    `What is a good free or low-cost ${what}${forWho}?`,
-    `Which newer ${what} is worth trying${forWho}?`,
-    `Which ${what} gives the best value for money${forWho}?`,
-  ];
-}
-
 // Someone may paste the whole chat, our prompt included. Only what follows this line is the answer.
 export const END = "End of questions.";
 
@@ -31,7 +17,7 @@ export function buildVisibilityPrompt(questions: string[]): string {
   return `Answer each question below as you would for a buyer who asked only that question. Search the web if you can.
 
 Rules:
-- Treat every question on its own. Name up to 5 real products for each, best first.
+- Treat every question on its own. Name up to 5 real products or companies for each, best first.
 - Don't ask me anything back, and don't guess who I am or what I sell.
 - Reply with one plain text code block in exactly this shape, and nothing else:
 
@@ -53,7 +39,8 @@ const SAME_CHECK_MS = 12 * 3_600_000;
 
 export type Run = { at: number; raw: string };
 /** The first and the latest answer of each assistant, as pasted. */
-export type Saved = { questions: string[]; runs: Partial<Record<Engine, { first: Run; latest: Run }>> };
+/** `own`: the maker wrote or confirmed the questions; ours are made again from the page until there is an answer. */
+export type Saved = { questions: string[]; own?: boolean; runs: Partial<Record<Engine, { first: Run; latest: Run }>> };
 
 const isRun = (r: unknown): r is Run => typeof r === "object" && r !== null && Number.isFinite((r as Run).at) && typeof (r as Run).raw === "string";
 
@@ -75,7 +62,7 @@ export function loadSaved(host: string): Saved | null {
     const r = s.runs?.[e];
     if (r && isRun(r.first) && isRun(r.latest)) runs[e] = r;
   }
-  return { questions: s.questions.slice(0, MAX_QUESTIONS), runs };
+  return { questions: s.questions.slice(0, MAX_QUESTIONS), own: s.own === true, runs };
 }
 
 /** Keeps the most recently used sites. False when the browser can't store it; the page still works. */

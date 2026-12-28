@@ -70,6 +70,7 @@ export function LockedPanel({ locked, site, title, includes, query = { q: site }
         <Icon name="lock" size={24} />
         <h2>{title}</h2>
         <ul>{includes.map((x) => <li key={x}><Icon name="check" size={16} />{x}</li>)}</ul>
+        <p className={styles.lockedPrint}>Open the full report on www.launchevo.com{pathname}</p>
         {locked.login ? (
           <>
             <Link href={login} className="btn btn-primary">Log in to see it all</Link>
