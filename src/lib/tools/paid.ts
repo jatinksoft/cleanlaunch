@@ -1,6 +1,6 @@
 /** The tools an admin can switch to paid. Shared by the server (which locks) and the admin form (which explains). */
 export const PAID_TOOLS = {
-  "seo-growth-kit": { name: "SEO growth kit and SEO dashboard", free: "scores, first 5 fixes and their current files", locked: "full fix list and all improved files" },
+  "seo-growth-kit": { name: "SEO growth kit, SEO report and AI report", free: "scores, first 5 fixes and their current files", locked: "full fix list and all improved files" },
   "ai-seo-kit": { name: "AI SEO kit", free: "score, what AI understands and first 3 fixes", locked: "other fixes, ready files and prompts" },
   "ai-visibility-checker": { name: "AI visibility checker", free: "score and how often AI names them", locked: "place per question, competitors, sources and next steps" },
   "ai-website-battle": { name: "AI website battle", free: "scores of both websites, the winner and one lost point", locked: "every lost point, its fix and the full comparison" },

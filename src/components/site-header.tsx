@@ -48,6 +48,7 @@ export async function SiteHeader() {
           <Link href="/">Launches<PendingBar /></Link>
           <Link href="/week">This week<PendingBar /></Link>
           <Link href="/explore">Explore<PendingBar /></Link>
+          <Link href="/founders">Founders<PendingBar /></Link>
           <Link href="/tools">Free tools<PendingBar /></Link>
           <Link href="/seo">SEO<PendingBar /></Link>
           <Link href="/ai-report">AI report<PendingBar /></Link>

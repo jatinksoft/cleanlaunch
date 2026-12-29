@@ -139,6 +139,7 @@ a.maker:hover strong { color: var(--brand); }
 .makerCard { display: grid; gap: var(--space-4); }
 .makerHead { display: flex; align-items: center; gap: var(--space-4); }
 .makerHead > div { display: grid; flex: 1; min-width: 0; }
+.makerHead strong a:hover { color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
 .makerHead span { font-size: var(--text-sm); }
 .makerHead small { font-size: var(--text-xs); }
 .makerNote { margin: 0; padding: var(--space-3) var(--space-4); border-left: 3px solid var(--brand); border-radius: 0 var(--radius) var(--radius) 0; background: var(--surface-2); white-space: pre-line; line-height: 1.7; }

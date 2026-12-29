@@ -5,7 +5,7 @@ import { scoreOf, weightOf, type CheckItem, type Level, type SeoCard, type SeoPr
 export const SECTIONS = [
   { id: "search", name: "Search and indexing", icon: "searchResult", about: "Can Google find, read and list your pages?" },
   { id: "page", name: "On-page SEO", icon: "textCheck", about: "Title, description, headings, links and images." },
-  { id: "speed", name: "Speed", icon: "gauge", about: "What the page loads and how fast your server answers." },
+  { id: "speed", name: "Page weight and server", icon: "gauge", about: "What the page loads and how fast your server answers." },
   { id: "safe", name: "Mobile and security", icon: "shield", about: "Does it work on phones, and is it safe to visit?" },
   { id: "share", name: "Sharing and schema", icon: "linkCard", about: "How links to you look, and facts that machines can read." },
   { id: "ai", name: "AI search", icon: "robot", about: "Can ChatGPT, Claude and others read and quote you?" },

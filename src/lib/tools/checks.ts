@@ -8,7 +8,9 @@ export type CheckList = { label: string; total: number; rows: string[] };
 export type CheckItem = { id: string; group: string; label: string; status: CheckStatus; detail: string; fix?: string; lists?: CheckList[] };
 
 /** Set by the server when this visitor sees only the free part. `hidden` = how many results were left out. */
-export type Locked = { price: number; /** Free: opens with an account. Without it, the tool is paid. */ login?: true; hidden: number; counts?: Record<CheckStatus, number> };
+export type Locked = { price: number; /** Free: opens with an account. Without it, the tool is paid. */ login?: true; /** This is the member's one preview of the month. */ monthly?: true; hidden: number; counts?: Record<CheckStatus, number> };
+/** Not even the free part of a paid tool: log in first, or this month's preview went to another website (`host`, next one on `next`). `site` is what a payment would open. */
+export type Closed = { price: number; site: string; used?: { host: string; next: string } };
 
 export type SiteReport = { url: string; score: number; items: CheckItem[]; locked?: Locked };
 export type PreviewReport = {
@@ -176,12 +178,14 @@ export type VisibilityReport = {
 
 type SpeedMetric = { label: string; value: string; status: CheckStatus };
 type SpeedFix = { title: string; detail: string };
-/** Google's PageSpeed Insights for one page. `real` = what Chrome users saw, when Google has enough of them. */
-export type SpeedReport = { url: string; score: number; seo?: number; real?: { wholeSite: boolean; metrics: SpeedMetric[] }; lab: SpeedMetric[]; fixes: SpeedFix[]; seoFixes: SpeedFix[] };
+/** Google's four scores, 0 to 100, with its own names. */
+export type GoogleScores = { performance: number; accessibility?: number; practices?: number; seo?: number };
+/** Google's PageSpeed Insights for one page. The details are of the mobile test. `real` = what Chrome users saw, when Google has enough of them. */
+export type SpeedReport = { url: string; mobile: GoogleScores; /** Missing when only the mobile test worked. */ desktop?: GoogleScores; real?: { wholeSite: boolean; metrics: SpeedMetric[] }; lab: SpeedMetric[]; fixes: SpeedFix[]; seoFixes: SpeedFix[] };
 
 export type Reports = { speed: SpeedReport; battle: BattleReport; seo: SeoReport; ai: SeoReport; pack: PackReport; aifiles: AiFilesReport; sitemap: SitemapReport; kit: KitReport; site: SiteReport; preview: PreviewReport; redirects: RedirectReport; email: EmailReport };
 export type CheckName = keyof Reports;
-export type CheckResponse<K extends CheckName> = { ok: true; report: Reports[K] } | { ok: false; error: string; /** Which address the problem is about, when two were sent. */ field?: "you" | "rival" };
+export type CheckResponse<K extends CheckName> = { ok: true; report: Reports[K] } | { ok: false; error: string; /** Which address the problem is about, when two were sent. */ field?: "you" | "rival"; closed?: Closed };
 
 const WEIGHT: Record<string, number> = { https: 3, indexable: 3, title: 3, description: 2, h1: 2, viewport: 2, ogImage: 2, bots: 3, listed: 3, text: 3, definition: 2, meta: 2, pagesBroken: 3, robotsGoogle: 3, pagesTitles: 2, httpRedirect: 2, schemaNeeded: 2, schemaValid: 2, sitemapWrong: 2, sitemapHost: 2, insecure: 2, canonicalOnce: 2, ogImageAlt: 0.5, imageSizes: 0.5, zoom: 0.5, linkText: 0.5, scripts: 0.5, keywords: 0.5, reading: 0.5, urlFriendly: 0.5, requests: 0.5, imageFormat: 0.5, domSize: 0.5, serverHeader: 0.5, aboutPage: 0.5, profiles: 0.5, protection: 0.5, charset: 0.5 };
 /** How much a check counts: 1 unless it is named above. */

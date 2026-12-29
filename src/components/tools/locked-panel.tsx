@@ -7,12 +7,12 @@ import { Icon } from "@/components/icon";
 import { openRazorpay } from "@/components/razorpay-checkout";
 import { formatMoney } from "@/lib/format";
 import { CURRENCY } from "@/lib/pricing";
-import { toWebUrl, type Locked } from "@/lib/tools/checks";
+import { toWebUrl, type Closed, type Locked } from "@/lib/tools/checks";
 import { confirmKitCheckout, startKitCheckout } from "./seo-kit-checkout";
 import styles from "./tools.module.css";
 
 type Props = {
-  locked: Locked;
+  locked: Pick<Locked, "price" | "login" | "monthly"> & { /** No preview for this visitor: it needs an account, or this month's went to another website. */ closed?: "login" | NonNullable<Closed["used"]> };
   /** The address that was checked: the payment is for its website. */
   site: string;
   title: string;
@@ -31,15 +31,19 @@ export function LockedPanel({ locked, site, title, includes, query = { q: site }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const host = toWebUrl(site)?.hostname.replace(/^www\./, "") ?? site;
+  const { closed } = locked;
+  const used = typeof closed === "object" ? closed : undefined;
+  const price = formatMoney(locked.price, CURRENCY);
   const search = `?${new URLSearchParams(query)}`;
   const back = `?next=${encodeURIComponent(pathname + search)}`;
   const login = `/login${back}`;
   const reopen = () => { window.location.search = search; }; // reloads and runs the check again
 
+  const stop = (message = "") => { setBusy(false); setError(message); };
+
   async function pay() {
     setError("");
     setBusy(true);
-    const stop = (message = "") => { setBusy(false); setError(message); };
     try {
       const session = await startKitCheckout(site);
       if (!session.ok) {
@@ -70,21 +74,35 @@ export function LockedPanel({ locked, site, title, includes, query = { q: site }
         <Icon name="lock" size={24} />
         <h2>{title}</h2>
         <ul>{includes.map((x) => <li key={x}><Icon name="check" size={16} />{x}</li>)}</ul>
-        <p className={styles.lockedPrint}>Open the full report on www.launchevo.com{pathname}</p>
-        {locked.login ? (
+        <p className={styles.lockedPrint}>Open the full report on <span>www.launchevo.com{pathname}</span></p>
+        {locked.login || closed === "login" ? (
           <>
-            <Link href={login} className="btn btn-primary">Log in to see it all</Link>
-            <p className={styles.note}>It&apos;s free. New here? <Link href={`/signup${back}`} className={styles.textLink}>Create an account</Link></p>
+            <Link href={login} className="btn btn-primary">{locked.login ? "Log in to see it all" : "Log in for your free preview"}</Link>
+            <p className={styles.note}>{locked.login ? "It's free." : `You get a preview of one website a month for free. The full report is ${price} per website.`} New here? <Link href={`/signup${back}`} className={styles.textLink}>Create an account</Link></p>
           </>
         ) : (
           <>
-            <button type="button" className="btn btn-primary" onClick={pay} disabled={busy}>{busy ? "Opening checkout…" : `Unlock for ${formatMoney(locked.price, CURRENCY)}`}</button>
-            <p className={styles.note}>One payment opens all our SEO tools for <span className="ugc">{host}</span>. <Link href="/terms#payments" className={styles.textLink}>Payment terms</Link></p>
-            <button type="button" className={styles.lockedLogin} onClick={() => router.push(login)}>Already paid? Log in</button>
+            {locked.monthly && <p className={styles.note}>This is your free preview of the month. Until the next month it works for <span className="ugc">{host}</span> only.</p>}
+            {used && <p className={styles.note}>You used this month&apos;s free preview for <span className="ugc">{used.host}</span>. The next one is ready on {new Date(used.next).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" })}.</p>}
+            <button type="button" className="btn btn-primary" onClick={pay} disabled={busy}>{busy ? "Opening checkout…" : `Unlock for ${price}`}</button>
+            <p className={styles.note}>One payment opens all our SEO tools for <span className="ugc">{host}</span> for good. <Link href="/refund-policy#seo" className={styles.textLink}>Refund policy</Link></p>
+            <p className={styles.note}>Is it your own product? <Link href="/pricing" className={styles.textLink}>Launch it with Premium</Link> and its full reports are included.</p>
+            {!locked.monthly && !used && <button type="button" className={styles.lockedLogin} onClick={() => router.push(login)}>Already paid? Log in</button>}
           </>
         )}
         {error && <p className={styles.error} role="alert"><Icon name="alert" size={16} />{error}</p>}
       </div>
     </section>
+  );
+}
+
+/** In place of a report, when this visitor may not see any part of it. */
+export function ClosedPanel({ closed, query }: { closed: Closed; query?: Record<string, string> }) {
+  return (
+    <LockedPanel
+      locked={{ price: closed.price, closed: closed.used ?? "login" }} site={closed.site} query={query}
+      title={closed.used ? "Open the full report" : "Your report starts here"}
+      includes={["Every problem, sorted by importance, with how to fix it", "Better versions of your files, ready to copy", "The complete PDF"]}
+    />
   );
 }

@@ -19,7 +19,8 @@ export function siteHost(url: string): string | null {
 const SHARED = new Set(["github.com", "gitlab.com", "apps.apple.com", "play.google.com", "chromewebstore.google.com", "chrome.google.com",
   "addons.mozilla.org", "marketplace.visualstudio.com", "www.figma.com", "figma.com", "producthunt.com", "npmjs.com", "pypi.org",
   "huggingface.co", "notion.site", "vercel.app", "netlify.app", "github.io", "pages.dev", "herokuapp.com", "framer.website",
-  "webflow.io", "carrd.co", "wixsite.com", "substack.com", "medium.com", "gumroad.com", "linktr.ee", "youtube.com", "x.com", "twitter.com", "linkedin.com"]);
+  "webflow.io", "carrd.co", "wixsite.com", "substack.com", "medium.com", "gumroad.com", "linktr.ee", "youtube.com", "x.com", "twitter.com", "linkedin.com",
+  "sites.google.com", "docs.google.com", "notion.so", "facebook.com", "instagram.com", "t.me", "itch.io", "bitbucket.org", "sourceforge.net"]);
 
 /** What makes two websites "the same product": the host, or for shared platforms host + path / subdomain. */
 export function siteKey(url: string): string | null {

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { pageOpenGraph } from "@/lib/seo";
 import Link from "next/link";
+import { CompanyDetails } from "@/components/company-details";
 import { InfoPage } from "@/components/info-page";
+import { COMPANY } from "@/lib/company";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -17,8 +19,13 @@ export default function PrivacyPage() {
       kicker="Legal"
       title="Privacy Policy"
       lead="We collect only what we need to run Launchevo, we never sell your data, and you can ask us to delete it at any time."
-      updated="21 December 2026"
+      updated="29 December 2026"
       sections={[
+        {
+          id: "who",
+          title: "Who is responsible",
+          body: <p>Launchevo is run by {COMPANY.name}, India. We decide how and why your personal data is used, and you can reach us at the address at the end of this page.</p>,
+        },
         {
           id: "collect",
           title: "What we collect",
@@ -75,7 +82,7 @@ export default function PrivacyPage() {
         {
           id: "retention",
           title: "How long we keep it",
-          body: <p>We keep your data while your account is active. Payment records are kept as long as tax and accounting rules require. When you delete your account, we delete or anonymise the rest.</p>,
+          body: <p>We keep your data while your account is active. Payment records are kept as long as tax and accounting rules require. When you delete your account, we delete or anonymise the rest. If you used a free monthly report preview, a code made from your email address stays for up to two months, so it can be used only once a month. It can&apos;t be read as an address.</p>,
         },
         {
           id: "rights",
@@ -84,15 +91,34 @@ export default function PrivacyPage() {
             <ul>
               <li>Edit your profile and products any time from the <Link href="/dashboard">dashboard</Link>.</li>
               <li>Unsubscribe from any email with the link at its bottom.</li>
-              <li>Ask for a copy of your data, or for your account and data to be deleted, from the <Link href="/contact">contact page</Link>.</li>
+              <li>Ask for a copy of your data, or for a mistake in it to be corrected, from the <Link href="/contact">contact page</Link>.</li>
+              <li>Delete your account yourself in <Link href="/settings">Settings</Link>, or ask us to do it.</li>
+              <li>Object to a use of your data, or take back a permission you gave. If you live in the EU or UK, the GDPR gives you these rights; in India, the Digital Personal Data Protection Act does. We treat every request the same way, wherever you live.</li>
+              <li>Not happy with our answer? You can complain to the data protection authority where you live.</li>
             </ul>
           ),
+        },
+        {
+          id: "security",
+          title: "How we protect it",
+          body: <p>Connections are encrypted, access to the database is limited by rules for each account, and card details never reach our servers. No online service can promise perfect security, so please use a strong password that you don&apos;t use elsewhere.</p>,
+        },
+        {
+          id: "transfers",
+          title: "Where it is stored",
+          body: <p>The services listed above may process data outside your country, including outside India and the EU. They may use it only to do their job for us.</p>,
+        },
+        {
+          id: "children",
+          title: "Children",
+          body: <p>Launchevo is made for people building products, not for children. If you believe a child has given us personal data, write to us and we will delete it.</p>,
         },
         {
           id: "changes",
           title: "Changes",
           body: <p>If we change this policy, we will update the date at the top and announce material changes on the site or by email.</p>,
         },
+        { id: "contact", title: "Privacy questions and complaints", body: <CompanyDetails /> },
       ]}
     />
   );

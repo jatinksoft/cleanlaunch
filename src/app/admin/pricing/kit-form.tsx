@@ -8,7 +8,7 @@ import { CURRENCY, LIMITS } from "@/lib/pricing";
 import { isLocked, PAID_TOOLS, type PaidTool } from "@/lib/tools/paid";
 import styles from "@/components/console.module.css";
 
-export function KitForm({ tools, price: cents }: { tools: PaidTool[]; price: number }) {
+export function KitForm({ tools, price: cents, monthly }: { tools: PaidTool[]; price: number; monthly?: boolean }) {
   const [state, action, pending] = useActionState<PlanState, FormData>(updateKitOffer, {});
   const [paid, setPaid] = useState(tools);
   const [price, setPrice] = useState(String(cents / 100));
@@ -35,6 +35,17 @@ export function KitForm({ tools, price: cents }: { tools: PaidTool[]; price: num
       </fieldset>
       {paid.includes("seo-growth-kit") && !paid.includes("ai-seo-kit") && <p className="notice" role="note">The AI SEO kit is still free and makes some of the same files. Lock it too if you want to sell them.</p>}
       {paid.includes("ai-seo-kit") && !paid.includes("ai-website-battle") && <p className="notice" role="note">The AI website battle is still free. It shows which points a website passes, but not how to fix them.</p>}
+      {monthly === undefined ? <p className="muted">Run migration 0044 to limit previews to one website a month.</p> : (
+        <label style={{ display: "flex", gap: "var(--space-2)", alignItems: "flex-start" }}>
+          <input type="checkbox" name="monthly" defaultChecked={monthly} />
+          <span>
+            <strong>One free preview a month</strong><br />
+            <small className="muted">Without a payment, a member sees the preview of one website a month, on the page and in the PDF. Visitors log in first. Switched off, previews have no limit.</small>
+          </span>
+          <input type="hidden" name="monthly_shown" value="1" />
+        </label>
+      )}
+      <p className="muted">Premium includes it: makers with a live Premium listing get the full reports for that product&apos;s own website.</p>
       <div className="field" style={{ maxWidth: 260 }}>
         <label htmlFor="kit-price">Price per website ({CURRENCY})</label>
         <input id="kit-price" className="input" name="price" type="number" inputMode="decimal" min={LIMITS.minPrice / 100} max={LIMITS.maxPrice / 100} step="0.01" required value={price} onChange={(e) => setPrice(e.target.value)} aria-invalid={!valid || undefined} />

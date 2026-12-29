@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { pageOpenGraph } from "@/lib/seo";
 import Link from "next/link";
 import { Icon } from "@/components/icon";
+import { CompanyDetails } from "@/components/company-details";
 import { InfoPage } from "@/components/info-page";
 import { PageLd } from "@/components/json-ld";
+import { SUPPORT_EMAIL as SUPPORT } from "@/lib/company";
 import styles from "@/components/info-page.module.css";
 
 const description = "Get in touch with the Launchevo team about your launch, a payment, partnerships or your account.";
@@ -14,9 +16,6 @@ export const metadata: Metadata = {
   alternates: { canonical: "/contact" },
   openGraph: pageOpenGraph("/contact"),
 };
-
-/** The inbox is configured per deployment (SUPPORT_EMAIL, also the reply-to of our emails). */
-const SUPPORT = process.env.SUPPORT_EMAIL?.trim() || "";
 
 export default function ContactPage() {
   const mail = (subject: string) => `mailto:${SUPPORT}?subject=${encodeURIComponent(subject)}`;
@@ -39,7 +38,7 @@ export default function ContactPage() {
         <div className={styles.card}>
           <span className={styles.cardIcon}><Icon name="wallet" size={20} /></span>
           <h3>Payments &amp; receipts</h3>
-          <p>A charge, a refund or an invoice. Include the receipt number from Billing.</p>
+          <p>A charge, an invoice or a <Link href="/refund-policy">refund</Link>. Include the receipt number from Billing.</p>
           {SUPPORT ? <a href={mail("Payment question")}>Email us</a> : <Link href="/dashboard/billing">Open Billing</Link>}
         </div>
         <div className={styles.card}>
@@ -55,6 +54,10 @@ export default function ContactPage() {
           {SUPPORT ? <a href={mail("Account or privacy request")}>Email us</a> : <Link href="/privacy">Privacy policy</Link>}
         </div>
       </div>
+      <section className={styles.companyBox} aria-labelledby="company-h">
+        <h2 id="company-h">Company details</h2>
+        <CompanyDetails />
+      </section>
     </InfoPage>
   );
 }

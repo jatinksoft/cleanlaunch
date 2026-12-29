@@ -266,9 +266,9 @@ export function ProductView({ data, adminSlot }: { data: ProductPageData; adminS
               <h2 id="maker-title" className={styles.h2}>Meet the maker</h2>
               {maker && (
                 <div className={styles.makerHead}>
-                  <MakerAvatar name={maker.full_name} src={maker.avatar_url} size={56} />
+                  {maker.username ? <Link href={`/u/${maker.username}`} tabIndex={-1} aria-hidden="true"><MakerAvatar name={maker.full_name} src={maker.avatar_url} size={56} /></Link> : <MakerAvatar name={maker.full_name} src={maker.avatar_url} size={56} />}
                   <div className="ugc">
-                    <strong>{maker.full_name ?? `@${maker.username}`}</strong>
+                    <strong>{maker.username ? <Link href={`/u/${maker.username}`}>{maker.full_name ?? `@${maker.username}`}</Link> : maker.full_name}</strong>
                     {maker.headline && <span>{maker.headline}</span>}
                     <small className="muted">{[maker.location, `${makerProducts.length} launch${makerProducts.length === 1 ? "" : "es"}`].filter(Boolean).join(" · ")}</small>
                   </div>

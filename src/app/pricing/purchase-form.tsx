@@ -139,7 +139,7 @@ export function PurchaseForm(props: Props) {
       </button>
       {error && <p role="alert" className={styles.err}>{error}</p>}
       <p className="with-icon muted" style={{ fontSize: "var(--text-xs)", justifyContent: "center" }}>
-        <Icon name="shield" size={12} />One-time payment via Razorpay · UPI, cards, netbanking
+        <Icon name="shield" size={12} />One-time payment via Razorpay · UPI, cards, netbanking · <a href="/refund-policy" target="_blank">Refund policy</a>
       </p>
     </div>
   );

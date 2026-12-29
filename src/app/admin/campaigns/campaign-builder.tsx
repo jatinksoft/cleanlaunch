@@ -54,6 +54,8 @@ const LINKS: { path: string; label: string }[] = [
 ];
 /** Sensible link for each link field, filled in as soon as the design is picked. */
 const DEFAULT_LINK: Record<string, string> = { JOIN_URL: "/launch", LAUNCH_URL: "/submit", OPEN_URL: "/", BUTTON_URL: "/" };
+// So Admin > Sources can tell who signed up from a campaign.
+const LINK_TAGS = "?utm_source=campaign&utm_medium=email&utm_campaign=launch";
 const DEFAULT_LINK_BY_TEMPLATE: Record<string, string> = { "cl-campaign-offer": "/pricing", "cl-campaign-whats-new": "/" };
 
 /** Ready-to-send words, filled in when the design is picked. The admin can change them. */
@@ -288,7 +290,7 @@ export function CampaignBuilder({ templates, counts, templateError, dailyCap, ha
                     setAlias(t.alias);
                     // Links start on the right page, so the admin only writes the words.
                     setVars(Object.fromEntries(t.variables.flatMap(({ key }) => {
-                      const text = isUrlKey(key) ? site + (DEFAULT_LINK_BY_TEMPLATE[t.alias] ?? DEFAULT_LINK[key] ?? "/") : DEFAULT_TEXT[t.alias]?.[key];
+                      const text = isUrlKey(key) ? site + (DEFAULT_LINK_BY_TEMPLATE[t.alias] ?? DEFAULT_LINK[key] ?? "/") + LINK_TAGS : DEFAULT_TEXT[t.alias]?.[key];
                       return text ? [[key, { kind: "static" as const, value: text }]] : [];
                     })));
                   }} />

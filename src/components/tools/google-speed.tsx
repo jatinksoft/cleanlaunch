@@ -1,7 +1,8 @@
 "use client";
 
 import { Icon } from "@/components/icon";
-import type { SpeedReport } from "@/lib/tools/checks";
+import type { GoogleScores, SpeedReport } from "@/lib/tools/checks";
+import { grade } from "@/lib/tools/pagespeed";
 import { STATUS } from "./check-tool";
 import type { useCheck } from "./use-check";
 import tools from "./tools.module.css";
@@ -16,7 +17,7 @@ export function GoogleSpeed({ url, ready, check: { state, run } }: Props) {
   return (
     <div className={styles.google}>
       <h4>Google&apos;s own speed test</h4>
-      {!r && <p className={tools.note}>{ready ? "Google opens your page on a phone, with JavaScript, and measures it. We send Google the address. It takes up to a minute." : "See how fast real visitors get your page, measured by Google."}</p>}
+      {!r && <p className={tools.note}>{ready ? "The checks above read your page's code. They can't see how long it takes to open. Google opens it for real, on a phone and on a computer, and measures that. We send Google the address. It takes up to a minute." : "See how fast real visitors get your page, measured by Google."}</p>}
       {r && <Result r={r} />}
       <div className={styles.googleRow}>
         {ready && <button type="button" className={`btn btn-sm ${r ? "btn-ghost" : "btn-primary"}`} disabled={busy} onClick={() => void run(url)}>{busy ? "Google is testing…" : r ? "Test again" : "Run Google's test"}</button>}
@@ -30,16 +31,32 @@ export function GoogleSpeed({ url, ready, check: { state, run } }: Props) {
 function Result({ r }: { r: SpeedReport }) {
   return (
     <>
-      <p><strong>Speed {r.score} of 100</strong>{r.seo !== undefined && <> · <strong>Google&apos;s SEO test {r.seo} of 100</strong></>}</p>
+      <table className={styles.scores}>
+        <thead><tr><th scope="col">Test</th>{SCORES.map(([id, name]) => <th key={id} scope="col">{name}</th>)}</tr></thead>
+        <tbody>
+          <ScoreRow name="Mobile" scores={r.mobile} />
+          {r.desktop && <ScoreRow name="Desktop" scores={r.desktop} />}
+        </tbody>
+      </table>
+      <p className={tools.note}>Compare mobile with mobile: Google&apos;s test phone is slow on purpose, so it usually scores lower than desktop. Every run is a new test, so Google&apos;s own page can show a few points more or less.{!r.desktop && " The desktop test didn't work this time."}</p>
       {r.real
         ? <Metrics title={`Your real visitors, last 28 days${r.real.wholeSite ? " (whole site)" : ""}`} rows={r.real.metrics} />
         : <p className={tools.note}>Google has too few visits to show real visitors&apos; numbers.</p>}
-      {r.lab.length > 0 && <Metrics title="Google's test phone, just now" rows={r.lab} />}
-      <Fixes title="What slows it down" list={r.fixes} />
+      {r.lab.length > 0 && <Metrics title="Mobile test, just now" rows={r.lab} />}
+      <Fixes title="What slows it down on mobile" list={r.fixes} />
       <Fixes title="What Google's SEO test found" list={r.seoFixes} />
     </>
   );
 }
+
+const SCORES = [["performance", "Performance"], ["accessibility", "Accessibility"], ["practices", "Best practices"], ["seo", "SEO"]] as const;
+
+const ScoreRow = ({ name, scores }: { name: string; scores: GoogleScores }) => (
+  <tr>
+    <th scope="row">{name}</th>
+    {SCORES.map(([id, label]) => { const n = scores[id]; return <td key={id} data-label={label} data-status={n === undefined ? undefined : grade(n / 100)}>{n ?? "–"}</td>; })}
+  </tr>
+);
 
 const Metrics = ({ title, rows }: { title: string; rows: SpeedReport["lab"] }) => (
   <>

@@ -35,6 +35,7 @@ async function buildLlmsTxt() {
 ## Key pages
 - [Today's launches](${site}/launches): products ranked by community upvotes
 - [Explore](${site}/explore): browse new products one at a time
+- [Founders](${site}/founders): the people behind the products and what they launched
 - [Pricing](${site}/pricing): free launch, Premium listing and weekly ad slots
 - [Submit a product](${site}/submit): free, reviewed within 24 hours
 
@@ -76,5 +77,7 @@ function prelaunchLlmsTxt() {
 ## Policies
 - [Privacy policy](${site}/privacy)
 - [Terms of service](${site}/terms)
+- [Refund and cancellation policy](${site}/refund-policy)
+- [Delivery policy](${site}/shipping-policy)
 `;
 }

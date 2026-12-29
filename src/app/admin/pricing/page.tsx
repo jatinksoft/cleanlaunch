@@ -81,7 +81,7 @@ export default async function AdminPricingPage() {
         </header>
         {!kit ? <p className="notice" role="alert">Could not load this setting. Please refresh the page.</p>
           : !kit.ready ? <p className="muted">Run migrations 0042 and 0043 to choose paid tools and a price.</p>
-          : <KitForm key={`${kit.tools.join()}:${kit.price}`} tools={kit.tools} price={kit.price} />}
+          : <KitForm key={`${kit.tools.join()}:${kit.price}:${kit.monthly}`} tools={kit.tools} price={kit.price} monthly={kit.monthly} />}
       </section>
 
       <div className={styles.plans}>

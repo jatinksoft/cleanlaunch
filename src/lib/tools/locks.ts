@@ -7,8 +7,8 @@ import { previewOf } from "./seo-report";
  * locked may reach the browser: the blur on the page covers placeholder bars only.
  */
 
-/** What opens it: an account, or a payment. */
-export type LockedFor = Pick<Locked, "price" | "login">;
+/** What opens it: an account or a payment. */
+export type LockedFor = Pick<Locked, "price" | "login" | "monthly">;
 
 const FREE_FIXES = 3;
 const FREE_POINTS = 5;

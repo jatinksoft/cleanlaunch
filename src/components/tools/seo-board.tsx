@@ -8,6 +8,7 @@ import { SEO_CARDS } from "@/lib/tools/seo-cards";
 import { AI_CARDS, AI_SECTIONS } from "@/lib/tools/seo-report";
 import { loadEdits, saveEdits, type Edits } from "@/lib/tools/seo-edits";
 import { GoogleSpeed } from "./google-speed";
+import { ClosedPanel } from "./locked-panel";
 import { pillStatus, SeoFileView, word } from "./seo-file-view";
 import { SeoReportView } from "./seo-report-view";
 import { fetchCheck, useCheck } from "./use-check";
@@ -27,7 +28,8 @@ export function SeoBoard({ kind, googleSpeed = false, children }: { kind: Kind; 
   const input = useRef<HTMLInputElement>(null);
   const { state, run } = useCheck(kind);
   const loading = state.status === "loading";
-  const error = state.status === "error" ? state.error : undefined;
+  const closed = state.status === "error" ? state.closed : undefined; // not a mistake in the field
+  const error = state.status === "error" && !closed ? state.error : undefined;
 
   // A shared link (?q=…) fills the bar and runs. Read after mount, so the page stays prerendered.
   const startFromLink = useEffectEvent((q: string) => {
@@ -66,6 +68,7 @@ export function SeoBoard({ kind, googleSpeed = false, children }: { kind: Kind; 
           {["40%", "85%", "70%", "78%"].map((w) => <Bone key={w} w={w} h={16} />)}
         </div>
       )}
+      {closed && <ClosedPanel closed={closed} />}
       {state.status === "done" ? <Board key={state.report.checked} kind={kind} first={state.report} googleSpeed={googleSpeed} /> : !loading && (kind === "ai" ? <AiOverview /> : <Overview />)}
     </>
   );
@@ -105,7 +108,11 @@ function Board({ kind, first, googleSpeed }: { kind: Kind; first: SeoReport; goo
   const open = report.cards.find((c) => c.id === openId);
   const shown = kind === "ai" ? report.cards.filter((c) => AI_CARDS.includes(c.id)) : report.cards;
   const ready = shown.filter((c) => c.ready).length;
-  const google = <GoogleSpeed url={report.checked} ready={googleSpeed && !report.locked?.login} check={speed} />;
+  const needsLogin = report.locked?.login;
+  const google = <GoogleSpeed url={report.checked} ready={googleSpeed && !needsLogin} check={speed} />;
+
+  // Google's test can find what our checks can't see, so its bad news shows on the section's button too.
+  const slow = speed.state.status === "done" ? speed.state.report.lab.filter((m) => m.status !== "pass").length || Number(speed.state.report.mobile.performance < 90) : 0;
 
   // Closing a file puts the keyboard back on the button that opened it.
   useEffect(() => {
@@ -135,10 +142,10 @@ function Board({ kind, first, googleSpeed }: { kind: Kind; first: SeoReport; goo
   const note = refresh.note && <p className={refresh.failed ? tools.error : tools.note} role="status">{refresh.note}</p>;
   return (
     <>
-      <SeoReportView report={report} busy={refresh.busy} note={!open && note} onRefresh={runAgain} onOpen={openCard} speed={google} />
+      <SeoReportView report={report} busy={refresh.busy} note={!open && note} onRefresh={runAgain} onOpen={openCard} speed={google} slow={slow} />
       <section className={styles.group} aria-labelledby="seo-files">
         <header><h2 id="seo-files">Your files and better versions</h2><p>open one to edit, copy or download</p></header>
-        {ready > 0 && <p className={tools.note}>{ready} better {ready === 1 ? "version is" : "versions are"} ready{report.locked ? (report.locked.login ? ". Log in to open them" : ". Unlock them to copy") : " to copy"}.</p>}
+        {ready > 0 && <p className={tools.note}>{ready} better {ready === 1 ? "version is" : "versions are"} ready{report.locked ? (needsLogin ? ". Log in to open them" : ". Unlock them to copy") : " to copy"}.</p>}
         <dl className={styles.tally}>
           {(["good", "improve", "missing", "unread"] as const).map((s) => <div key={s} data-status={s}><dt>{s === "unread" ? "Optional or not read" : s === "improve" ? "Can be better" : s}</dt><dd>{shown.filter((c) => pillStatus(c) === s).length}</dd></div>)}
         </dl>

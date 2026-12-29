@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { allowRequest, clientIp } from "@/lib/rate-limit";
-import { gate } from "@/lib/seo-kit";
+import { ClosedError, gate } from "@/lib/seo-kit";
 import { toWebUrl } from "@/lib/tools/checks";
 import { lockVisibility } from "@/lib/tools/locks";
 import { ENGINES, MAX_ANSWER, MAX_QUESTIONS } from "@/lib/tools/visibility";
@@ -36,6 +36,7 @@ export async function POST(request: Request) {
     const report = await gate("ai-visibility-checker", input.host, visibilityReport(input), lockVisibility);
     return send({ ok: true, report });
   } catch (err) {
+    if (err instanceof ClosedError) return send({ ok: false, error: err.message, closed: err.closed }, err.closed.used ? 403 : 401);
     console.error("[tools] visibility", err);
     return fail(500, "Something went wrong on our side. Please try again.");
   }

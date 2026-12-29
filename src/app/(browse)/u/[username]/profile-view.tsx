@@ -52,7 +52,7 @@ export function ProfileView({ data, tab, list }: { data: ProfilePageData; tab: "
         </div>
         <div className={styles.id}>
           <h1 className="ugc">{name}</h1>
-          {products.length > 0 && <span className={styles.role}><Icon name="rocket" size={12} />Founder</span>}
+          {products.length > 0 && <Link href="/founders" className={styles.role} title="See all founders"><Icon name="rocket" size={12} />Founder</Link>}
         </div>
         {profile.headline && <p className={`${styles.headline} ugc`}>{profile.headline}</p>}
         <p className={styles.meta}>

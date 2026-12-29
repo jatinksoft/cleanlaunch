@@ -165,6 +165,8 @@
 
   .top, .google, .fix, .first li, .areas li, .asks > li, .rivals > li, .sites li, .files { break-inside: avoid; }
   .part { display: block; }
+  .asks > li { padding-block: 2mm; }
+  .asks + p { break-before: avoid; }
   .part > * + * { margin-top: var(--space-3); }
   .part > header { break-after: avoid; }
   .areas, .first, .asks, .rivals, .sites, .rows, .known, .list ol, .todo { display: block; }

@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { Icon } from "@/components/icon";
-import type { KitReport, VisibilityReport } from "@/lib/tools/checks";
+import type { Closed, KitReport, VisibilityReport } from "@/lib/tools/checks";
 import { addRun, buildVisibilityPrompt, ENGINES, loadSaved, MAX_ANSWER, MAX_QUESTIONS, save, toRequest, type Engine, type Saved } from "@/lib/tools/visibility";
 import { buyerQuestions } from "@/lib/tools/offer";
 import { CheckTool } from "./check-tool";
+import { ClosedPanel } from "./locked-panel";
 import { AddRow, Row, useRows } from "./rows";
 import { TextField } from "./text-field";
 import { VisibilityReportView } from "./visibility-report-view";
@@ -28,7 +29,7 @@ export default function AiVisibilityChecker() {
   );
 }
 
-type Counted = { ok: true; report: VisibilityReport } | { ok: false; error: string };
+type Counted = { ok: true; report: VisibilityReport } | { ok: false; error: string; closed?: Closed };
 
 /** The server reads and counts the answers, so what it holds back can't be worked out here. It stores nothing. */
 async function count(report: KitReport, saved: Saved): Promise<Counted> {
@@ -88,7 +89,10 @@ function Visibility({ report }: { report: KitReport }) {
     if (!saved) return 0;
     const next = addRun(saved, engine, { at: Date.now(), raw });
     const res = await count(report, next);
-    if (!res.ok) return res.error;
+    if (!res.ok) {
+      if (res.closed) setCounted(res);
+      return res.error;
+    }
     const read = res.report.engines.find((e) => e.engine === engine)?.asked ?? 0;
     if (read) {
       update(next);
@@ -114,7 +118,7 @@ function Visibility({ report }: { report: KitReport }) {
         }}
       />
       {!stored && <p className="notice" role="note">Your browser doesn&apos;t let us save this, so it is gone when you close the page.</p>}
-      {counted?.ok === false && <p className="notice" role="alert">{counted.error}</p>}
+      {counted?.ok === false && (counted.closed ? <ClosedPanel closed={counted.closed} query={{ q: report.checked }} /> : <p className="notice" role="alert">{counted.error}</p>)}
       {!Object.keys(saved.runs).length && <p className={styles.note}>No time to ask now? The <Link href={`/ai-report?q=${encodeURIComponent(report.checked)}`} className={styles.textLink}>AI report</Link> checks your website by itself.</p>}
     </>
   );

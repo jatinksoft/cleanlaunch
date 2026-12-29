@@ -148,7 +148,7 @@ export function OrderForm({ plans, pool }: { plans: DirectoryPlan[]; pool: PoolD
           {busy ? "Opening checkout…" : plan ? `Pay ${formatMoney(plan.price_cents, CURRENCY)} · ${plan.name}` : "Pick a package"}
         </button>
       )}
-      <p className={styles.fine}>One-time payment, secure checkout by Razorpay. Directories decide what they publish, so we promise the work, not approvals. Social profiles are made on your email and handed over: we never ask for passwords.</p>
+      <p className={styles.fine}>One-time payment, secure checkout by Razorpay. Directories decide what they publish, so we promise the work, not approvals. Social profiles are made on your email and handed over: we never ask for passwords. <a href="/refund-policy" target="_blank">Refund policy</a></p>
     </form>
   );
 }

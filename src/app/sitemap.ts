@@ -20,6 +20,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       { url: `${base}/contact`, changeFrequency: "yearly", priority: 0.3 },
       { url: `${base}/terms`, changeFrequency: "yearly", priority: 0.2 },
       { url: `${base}/privacy`, changeFrequency: "yearly", priority: 0.2 },
+      { url: `${base}/refund-policy`, changeFrequency: "yearly", priority: 0.2 },
+      { url: `${base}/shipping-policy`, changeFrequency: "yearly", priority: 0.2 },
     ];
   }
   const [products, makers, categories, directories] = await Promise.all([getAllApprovedSlugs().catch(() => []), getMakerUsernames(), getCategoriesWithCounts().catch(() => []), getDirectories().catch(() => [])]);
@@ -27,6 +29,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/`, changeFrequency: "daily", priority: 1 },
     { url: `${base}/week`, changeFrequency: "hourly", priority: 0.9 },
     { url: `${base}/explore`, changeFrequency: "daily", priority: 0.7 },
+    { url: `${base}/founders`, changeFrequency: "daily", priority: 0.6 },
     { url: `${base}/pricing`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${base}/tools`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${base}/seo`, changeFrequency: "monthly", priority: 0.7 },
@@ -38,6 +41,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/contact`, changeFrequency: "yearly", priority: 0.3 },
     { url: `${base}/terms`, changeFrequency: "yearly", priority: 0.2 },
     { url: `${base}/privacy`, changeFrequency: "yearly", priority: 0.2 },
+    { url: `${base}/refund-policy`, changeFrequency: "yearly", priority: 0.2 },
+    { url: `${base}/shipping-policy`, changeFrequency: "yearly", priority: 0.2 },
     { url: `${base}/directories/autosubmit`, changeFrequency: "monthly", priority: 0.5 },
     ...directories.map((d) => ({ url: `${base}/directories/${d.slug}`, changeFrequency: "monthly" as const, priority: 0.5 })),
     ...TOOLS.map((t) => ({ url: `${base}/tools/${t.slug}`, changeFrequency: "monthly" as const, priority: 0.6 })),

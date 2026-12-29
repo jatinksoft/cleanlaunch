@@ -7,6 +7,7 @@ import { JsonLd } from "@/components/json-ld";
 import { PageSkeleton } from "@/components/skeleton";
 import { ToolRunner } from "@/components/tools/tool-runner";
 import { env } from "@/lib/env";
+import { pageOpenGraph } from "@/lib/seo";
 import { getSiteSettings } from "@/lib/site-settings";
 import { isLocked, isPaidTool } from "@/lib/tools/paid";
 import { getTool, relatedTools, TOOLS } from "@/lib/tools/registry";
@@ -18,7 +19,7 @@ export const generateStaticParams = () => TOOLS.map(({ slug }) => ({ slug }));
 export async function generateMetadata({ params }: PageProps<"/tools/[slug]">): Promise<Metadata> {
   const tool = getTool((await params).slug);
   if (!tool) return { title: "Not found", robots: { index: false } };
-  return { ...tool.seo, alternates: { canonical: `/tools/${tool.slug}` }, openGraph: { type: "website", title: tool.seo.title, description: tool.seo.description, url: `/tools/${tool.slug}` } };
+  return { ...tool.seo, alternates: { canonical: `/tools/${tool.slug}` }, openGraph: pageOpenGraph(`/tools/${tool.slug}`, { title: tool.seo.title, description: tool.seo.description }) };
 }
 
 /** The param is read inside <Suspense>, like the category pages: one prefetched shell serves every tool. */

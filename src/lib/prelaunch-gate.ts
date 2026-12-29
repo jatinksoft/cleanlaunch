@@ -18,7 +18,7 @@ export const previewCookie = (seconds = PREVIEW_DAYS * 86_400) =>
 const OPEN = [
   // /go/ and /badge/: outbound links and badges embedded on makers' sites must keep working.
   "/launch", "/admin", "/api/", "/go/", "/badge/", "/auth/", "/login", "/forgot-password", "/reset-password", "/check-email",
-  "/unsubscribe", "/.well-known/", "/manifest.webmanifest", "/privacy", "/terms", "/about", "/faq", "/contact", "/opengraph-image", "/icon", "/apple-icon", "/robots.txt", "/sitemap.xml", "/llms.txt",
+  "/unsubscribe", "/.well-known/", "/manifest.webmanifest", "/privacy", "/terms", "/refund-policy", "/shipping-policy", "/about", "/faq", "/contact", "/opengraph-image", "/icon", "/apple-icon", "/robots.txt", "/sitemap.xml", "/llms.txt",
 ];
 export const isOpenDuringPrelaunch = (pathname: string) => OPEN.some((p) => (p.endsWith("/") ? pathname.startsWith(p) : pathname === p || pathname.startsWith(`${p}/`)));
 

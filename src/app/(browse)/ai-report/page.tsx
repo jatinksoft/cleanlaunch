@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageOpenGraph } from "@/lib/seo";
 import { DaySky } from "@/components/day-sky";
 import { Icon } from "@/components/icon";
 import { JsonLd } from "@/components/json-ld";
@@ -17,7 +18,7 @@ export const metadata: Metadata = {
   title,
   description,
   alternates: { canonical: "/ai-report" },
-  openGraph: { type: "website", title, description, url: "/ai-report" },
+  openGraph: pageOpenGraph("/ai-report", { title, description }),
 };
 
 const FAQ = [

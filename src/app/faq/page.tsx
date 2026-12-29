@@ -31,7 +31,7 @@ const GROUPS: { title: string; items: QA[] }[] = [
     items: [
       qa("What do paid options include?", <>Premium listings and ads give your product extra visibility, and they are always labelled. Current prices are on the <Link href="/pricing">pricing page</Link>.</>, "Premium listings and ads give your product extra visibility, and they are always labelled. Current prices are on the pricing page."),
       qa("How do I pay?", <>Payments are one-time and processed securely by Razorpay. We never see or store your card details. Receipts are in <Link href="/dashboard/billing">Billing</Link>.</>, "Payments are one-time and processed securely by Razorpay. We never see or store your card details."),
-      qa("Can I get a refund?", <>If something went wrong with a purchase, <Link href="/contact">contact us</Link> and we will look at it with you.</>, "If something went wrong with a purchase, contact us and we will look at it with you."),
+      qa("Can I get a refund?", <>Yes, in the cases our <Link href="/refund-policy">refund policy</Link> lists, such as an ad week that has not started or a listing we did not approve. Approved refunds are processed within 5 to 10 business days.</>, "Yes, in the cases our refund policy lists, such as an ad week that has not started or a listing we did not approve. Approved refunds are processed within 5 to 10 business days."),
     ],
   },
   {
@@ -46,7 +46,7 @@ const GROUPS: { title: string; items: QA[] }[] = [
     title: "Account",
     items: [
       qa("How do I sign in?", <>With email and password, Google or GitHub. <Link href="/login">Log in</Link> or create an account.</>, "With email and password, Google or GitHub."),
-      qa("How do I delete my account or data?", <>Write to us from the <Link href="/contact">contact page</Link> and we will delete your account and its data. See our <Link href="/privacy">privacy policy</Link>.</>, "Write to us from the contact page and we will delete your account and its data."),
+      qa("How do I delete my account or data?", <>Delete it yourself in <Link href="/settings">Settings</Link>, or write to us from the <Link href="/contact">contact page</Link> and we will do it. See our <Link href="/privacy">privacy policy</Link>.</>, "Delete it yourself in Settings, or write to us from the contact page and we will do it."),
     ],
   },
 ];

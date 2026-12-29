@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { cacheLife } from "next/cache";
 import { NewsletterForm } from "./newsletter-form";
+import { COMPANY } from "@/lib/company";
 import styles from "./site-footer.module.css";
 
 /** The year, cached so the footer stays part of the prerendered shell. */
@@ -13,10 +14,10 @@ async function CopyrightYear() {
 }
 
 const COLUMNS: { title: string; links: [string, string][] }[] = [
-  { title: "Product", links: [["/week", "This week"], ["/launches", "Launches"], ["/explore", "Explore"], ["/pricing", "Pricing"]] },
+  { title: "Product", links: [["/week", "This week"], ["/launches", "Launches"], ["/explore", "Explore"], ["/founders", "Founders"], ["/pricing", "Pricing"]] },
   { title: "Makers", links: [["/submit", "Launch a product"], ["/directories", "Directories"], ["/directories/autosubmit", "Done-for-you listing"], ["/tools", "Free tools"], ["/seo", "SEO report"], ["/ai-report", "AI report"], ["/investors", "Investors"]] },
   { title: "Company", links: [["/about", "About"], ["/faq", "FAQ"], ["/contact", "Contact"], ["/dashboard", "Dashboard"]] },
-  { title: "Legal", links: [["/terms", "Terms"], ["/privacy", "Privacy"]] },
+  { title: "Legal", links: [["/terms", "Terms"], ["/privacy", "Privacy"], ["/refund-policy", "Refunds"], ["/shipping-policy", "Delivery"]] },
 ];
 
 /** Night panel with the big fading wordmark, matching the launch page footer. */
@@ -44,7 +45,7 @@ export function SiteFooter() {
         </div>
         <p className={styles.wordmark} aria-hidden="true">Launchevo</p>
         <div className={styles.bottom}>
-          <span>© <CopyrightYear /> Launchevo. Built for makers who ship.</span>
+          <span>© <CopyrightYear /> Launchevo, a {COMPANY.name} product. Built for makers who ship.</span>
           <a href="#main">Back to top ↑</a>
         </div>
       </div>

@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useId, useState } from "react";
 import { Icon, type IconName } from "@/components/icon";
 import { Bone } from "@/components/skeleton";
 import type { CheckItem, CheckName, CheckStatus, Reports } from "@/lib/tools/checks";
+import { ClosedPanel } from "./locked-panel";
 import { useCheck } from "./use-check";
 import styles from "./tools.module.css";
 
@@ -23,6 +24,8 @@ export function CheckTool<K extends CheckName>({ check, label, placeholder, butt
   const [query, setQuery] = useState("");
   const { state, run } = useCheck(check);
   const loading = state.status === "loading";
+  const closed = state.status === "error" ? state.closed : undefined; // not a mistake in the field
+  const failed = state.status === "error" && !closed;
 
   function start(q: string) {
     setQuery(q);
@@ -65,12 +68,12 @@ export function CheckTool<K extends CheckName>({ check, label, placeholder, butt
             spellCheck={false}
             maxLength={500}
             required
-            aria-invalid={state.status === "error" || undefined}
-            aria-describedby={state.status === "error" ? `${id}-error` : undefined}
+            aria-invalid={failed || undefined}
+            aria-describedby={failed ? `${id}-error` : undefined}
           />
           <button type="submit" className="btn btn-primary" disabled={loading}>{loading ? "Checking…" : button}</button>
         </div>
-        {state.status === "error" && <p id={`${id}-error`} className={styles.error} role="alert"><Icon name="alert" size={16} />{state.error}</p>}
+        {failed && <p id={`${id}-error`} className={styles.error} role="alert"><Icon name="alert" size={16} />{state.error}</p>}
       </form>
 
       {loading && (
@@ -79,6 +82,7 @@ export function CheckTool<K extends CheckName>({ check, label, placeholder, butt
           {["40%", "85%", "70%", "78%"].map((w) => <Bone key={w} w={w} h={16} />)}
         </div>
       )}
+      {closed && <ClosedPanel closed={closed} />}
       {state.status === "done" && <section className={styles.report} aria-label="Result">{children(state.report)}</section>}
     </>
   );

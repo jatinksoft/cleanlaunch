@@ -28,10 +28,12 @@ type Props = {
   onOpen: (card: string) => void;
   /** Google's own test, shown with the speed checks. */
   speed: React.ReactNode;
+  /** How many of its measurements are not good. */
+  slow: number;
 };
 
 /** The full report: result, what to fix first, then every check by topic. Prints as a document of its own. */
-export function SeoReportView({ report, busy, note, onRefresh, onOpen, speed }: Props) {
+export function SeoReportView({ report, busy, note, onRefresh, onOpen, speed, slow }: Props) {
   const { ai } = report;
   const name = ai ? "AI report" : "SEO report";
   const { root, print } = usePrint(`${name} ${report.host}`);
@@ -89,7 +91,7 @@ export function SeoReportView({ report, busy, note, onRefresh, onOpen, speed }: 
         <>
           <nav className={styles.nav} aria-label="Parts of the report">
             {sections.map((s) => {
-              const open = s.rows.filter((r) => r.level !== "pass").length;
+              const open = s.rows.filter((r) => r.level !== "pass").length + (s.id === "speed" ? slow : 0);
               return <a key={s.id} href={`#report-${s.id}`}>{s.name}{open > 0 && <b>{open}<span className="sr-only"> to fix</span></b>}</a>;
             })}
           </nav>

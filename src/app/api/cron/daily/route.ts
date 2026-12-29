@@ -15,7 +15,7 @@ export const maxDuration = 300;
  * Daily job (Vercel Cron, see vercel.json; 06:00 UTC). Idempotent: every email claims a key in
  * email_log first, so a re-run or retry never sends twice.
  *
- * Every day:  launch tomorrow · launch day · day-one recap · admin daily summary
+ * Every day:  clean-up of old monthly previews · launch tomorrow · launch day · day-one recap · admin daily summary
  * Mondays:    Product of the week awards · ad starting · ad results · maker weekly stats
  * Mon + Tue:  newsletter digest (Tuesday resumes anything Monday didn't finish)
  */
@@ -44,6 +44,10 @@ export async function GET(request: Request) {
   const lastWeek = shiftWeek(thisWeek, -1);
   const sent: Record<string, number> = {};
   const count = (k: string) => (sent[k] = (sent[k] ?? 0) + 1);
+
+  // Who used the free preview matters for this month only. Older rows go; one extra month keeps clear of the change of month.
+  const { error: tidy } = await admin.from("free_reports").delete().lt("month", iso(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1))));
+  if (tidy && !["42P01", "PGRST205"].includes(tidy.code)) console.error("[cron.monthly-previews]", tidy.code, tidy.message); // before migration 0044 there is no table
 
   // ---------------------------------------------------------------- 1. launch tomorrow
   const { data: soon } = await admin

@@ -216,6 +216,8 @@ export default async function LaunchLandingPage() {
             <Link href="/contact">Contact</Link>
             <Link href="/privacy">Privacy</Link>
             <Link href="/terms">Terms</Link>
+            <Link href="/refund-policy">Refunds</Link>
+            <Link href="/shipping-policy">Delivery</Link>
             <a href="#lp-title">Back to top ↑</a>
           </nav>
         </div>

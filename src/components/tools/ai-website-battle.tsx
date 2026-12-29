@@ -7,7 +7,7 @@ import { Icon } from "@/components/icon";
 import { Bone } from "@/components/skeleton";
 import { toWebUrl, type BattleReport, type BattleRow, type CheckItem } from "@/lib/tools/checks";
 import { STATUS } from "./check-tool";
-import { LockedPanel } from "./locked-panel";
+import { ClosedPanel, LockedPanel } from "./locked-panel";
 import { useCheck } from "./use-check";
 import styles from "./tools.module.css";
 
@@ -20,13 +20,16 @@ export default function AiWebsiteBattle() {
   // Uncontrolled inputs: React would wipe what someone typed before the page finished loading.
   const form = useRef<HTMLFormElement>(null);
   const [same, setSame] = useState(false);
+  const [asked, setAsked] = useState({ you: "", rival: "" }); // brings them back here after login or payment
   const { state, run } = useCheck("battle");
   const loading = state.status === "loading";
-  const failed = state.status === "error" ? state : null;
+  const closed = state.status === "error" ? state.closed : undefined; // not a mistake in the fields
+  const failed = state.status === "error" && !closed ? state : null;
 
   function start(a: string, b: string) {
     const twin = siteOf(a) !== undefined && siteOf(a) === siteOf(b);
     setSame(twin);
+    setAsked({ you: a, rival: b });
     if (!twin) void run(a, b);
   }
 
@@ -88,6 +91,7 @@ export default function AiWebsiteBattle() {
           {["40%", "85%", "70%", "78%"].map((w) => <Bone key={w} w={w} h={16} />)}
         </div>
       )}
+      {!same && closed && <ClosedPanel closed={closed} query={asked} />}
       {!same && state.status === "done" && (
         <section className={styles.report} aria-label="Result"><Result report={state.report} /></section>
       )}

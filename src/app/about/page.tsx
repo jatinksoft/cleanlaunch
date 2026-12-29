@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Icon } from "@/components/icon";
 import { InfoPage } from "@/components/info-page";
 import { PageLd } from "@/components/json-ld";
+import { COMPANY } from "@/lib/company";
 import styles from "@/components/info-page.module.css";
 
 const description = "Launchevo is the startup launch and growth platform: launch your product, then keep improving, growing and getting discovered long after launch day.";
@@ -59,6 +60,11 @@ export default function AboutPage() {
               <li><strong>Maker-first:</strong> your product, your data. You can edit or remove your listing any time.</li>
             </ul>
           ),
+        },
+        {
+          id: "company",
+          title: "Who runs it",
+          body: <p>Launchevo is built and run by {COMPANY.name} in {COMPANY.city}, India, the team behind CleanSignUps. Our address and phone number are on the <Link href="/contact">contact page</Link>.</p>,
         },
       ]}
     >

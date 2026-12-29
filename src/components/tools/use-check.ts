@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { CheckName, CheckResponse, Reports } from "@/lib/tools/checks";
+import type { CheckName, CheckResponse, Closed, Reports } from "@/lib/tools/checks";
 
-type State<K extends CheckName> = { status: "idle" | "loading" } | { status: "error"; error: string; field?: "you" | "rival" } | { status: "done"; report: Reports[K] };
+type State<K extends CheckName> = { status: "idle" | "loading" } | { status: "error"; error: string; field?: "you" | "rival"; closed?: Closed } | { status: "done"; report: Reports[K] };
 
 /** Never throws, except when `signal` stops it. */
 export async function fetchCheck<K extends CheckName>(check: K, params: Record<string, string>, signal?: AbortSignal): Promise<CheckResponse<K>> {
@@ -30,7 +30,7 @@ export function useCheck<K extends CheckName>(check: K) {
     try {
       const body = await fetchCheck(check, { q: query.trim(), ...(rival === undefined ? {} : { rival: rival.trim() }) }, controller.signal);
       if (controller.signal.aborted) return;
-      setState(body.ok ? { status: "done", report: body.report } : { status: "error", error: body.error, field: body.field });
+      setState(body.ok ? { status: "done", report: body.report } : { status: "error", error: body.error, field: body.field, closed: body.closed });
     } catch {
       // stopped by a newer run or by leaving the page
     }

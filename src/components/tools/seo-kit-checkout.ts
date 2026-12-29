@@ -5,7 +5,7 @@ import { getUser } from "@/lib/auth";
 import { createRazorpayOrder, verifyCheckoutSignature } from "@/lib/payments/razorpay";
 import { CURRENCY } from "@/lib/pricing";
 import { allowRequest } from "@/lib/rate-limit";
-import { completeKitOrder, getKitOffer, ownsKit } from "@/lib/seo-kit";
+import { completeKitOrder, getKitOffer, isOpenFor } from "@/lib/seo-kit";
 import { hasServerEnv, serverEnv } from "@/lib/server-env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { toWebUrl } from "@/lib/tools/checks";
@@ -14,23 +14,29 @@ export type KitCheckout =
   | { ok: true; keyId: string; rzpOrderId: string; amount: number; currency: string; description: string; email: string }
   | { ok: false; error: string; login?: boolean; owned?: boolean };
 
+const siteOf = (site: unknown) => {
+  const page = typeof site === "string" && site.length <= 2000 ? toWebUrl(site) : null;
+  const host = page?.hostname.replace(/^www\./, "");
+  return page && host ? { page, host } : null;
+};
+
 /** Buy the SEO pass for one website: it opens every paid tool. The browser sends only the website; the price is read here. */
 export async function startKitCheckout(site: unknown): Promise<KitCheckout> {
   const user = await getUser();
   if (!user) return { ok: false, error: "Log in to continue.", login: true };
   if (!allowRequest(`kit:checkout:${user.id}`, 6, 60_000)) return { ok: false, error: "Too many attempts. Wait a minute." };
   // The kit is sold per website; the exact page is kept so the receipt opens what the buyer checked.
-  const page = typeof site === "string" ? toWebUrl(site) : null;
-  const host = page?.hostname.replace(/^www\./, "");
-  if (!page || !host) return { ok: false, error: "Enter a website address, like example.com." };
+  const target = siteOf(site);
+  if (!target) return { ok: false, error: "Enter a website address, like example.com." };
   if (!hasServerEnv("RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "SUPABASE_SECRET_KEY")) return { ok: false, error: "Payments aren't configured yet. Please try again later." };
 
+  const { page, host } = target;
   const admin = createAdminClient();
   let orderId: string | undefined;
   try {
     const offer = await getKitOffer();
-    // Free again, or bought in another tab: a reload shows everything, so nobody pays for nothing.
-    if (!offer.tools.length || (await ownsKit(user.id, host))) return { ok: false, error: "This is already open for you.", owned: true };
+    // Free again, part of their package, or bought in another tab: a reload shows everything, so nobody pays for nothing.
+    if (!offer.tools.length || (await isOpenFor(user.id, host))) return { ok: false, error: "This is already open for you.", owned: true };
 
     const { data: order, error } = await admin.from("seo_kit_orders").insert({ user_id: user.id, host, page_url: page.toString().slice(0, 2000), amount_cents: offer.price, currency: CURRENCY }).select("id").single();
     if (error) throw error;

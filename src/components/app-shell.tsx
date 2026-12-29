@@ -53,6 +53,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/", label: "All launches", icon: "rocket" },
     { href: "/week", label: "This week", icon: "flame", badge: live.length || undefined },
     { href: "/explore", label: "Explore", icon: "compass" },
+    { href: "/founders", label: "Founders", icon: "users" },
     { href: "/tools", label: "Free tools", icon: "wrench", section: true },
     { label: "Site reports", icon: "gauge", children: [{ href: "/seo", label: "SEO report" }, { href: "/ai-report", label: "AI report" }] },
     { href: "/directories", label: "Directories", icon: "satellite" },
@@ -149,6 +150,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
           <Link href="/pricing">Pricing</Link>
           <Link href="/terms">Terms</Link>
           <Link href="/privacy">Privacy</Link>
+          <Link href="/refund-policy">Refunds</Link>
           <a href="/llms.txt">llms.txt</a>
         </nav>
         <div className={styles.atom} aria-hidden>
